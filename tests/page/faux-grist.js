@@ -57,7 +57,7 @@
   const contacts = { id: [1, 2], Nom: ['Personne A', 'Personne B'] };
 
   // Texte piégé : ni l'image ni le script ne doivent s'exécuter
-  const PIEGE = 'Texte **gras** <img src="x" onerror="window.PIEGE=1"> <script>window.PIEGE=2<\/script> [lien](javascript:window.PIEGE=3)';
+  const PIEGE = 'Texte **gras** <u onclick="window.PIEGE=4" style="color:red">souligné</u> <img src="x" onerror="window.PIEGE=1"> <script>window.PIEGE=2<\/script> [lien](javascript:window.PIEGE=3)';
 
   // Les lignes, telles que Grist les envoie : références sous leur NOM affiché
   const LIGNES = [

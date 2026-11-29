@@ -92,6 +92,10 @@ Banc.lancer(async () => {
   ok('texte piégé : le Markdown reste affiché', rendu?.querySelector('strong')?.textContent === 'gras');
   ok('texte piégé : aucun script exécuté', window.PIEGE === undefined, String(window.PIEGE));
   ok('texte piégé : aucun script ni onerror dans la page', !rendu.querySelector('script, [onerror]'));
+  // Souligné (#278) : la balise <u> passe, sans ses attributs (onclick, style)
+  const u = rendu.querySelector('u');
+  ok('souligné : <u> affiché', u?.textContent === 'souligné');
+  ok('souligné : ni onclick ni style', u && !u.hasAttribute('onclick') && !u.hasAttribute('style'));
   ok('texte piégé : pas de lien javascript:', ![...rendu.querySelectorAll('a')].some(a => /^javascript:/i.test(a.getAttribute('href') || '')));
 
   // Table illisible (droits) : message

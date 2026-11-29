@@ -12,6 +12,7 @@ Banc.lancer(async () => {
   await Banc.attendre(100);
   const rendu = $('.fiche-md-rendu')?.textContent || '';
   ok('fiche : texte affiché converti', rendu.includes('Ancien texte') && !rendu.includes('"ops"'), JSON.stringify(rendu));
+  ok('fiche : souligné de Notepad conservé (#278)', $('.fiche-md-rendu u')?.textContent === 'souligné');
   fermerFiche();
 
   // « Annuler » à la confirmation : rien n'est écrit
@@ -32,7 +33,7 @@ Banc.lancer(async () => {
   ok('conversion : une seule écriture', actions.length === 1 && actions[0].length === 1, JSON.stringify(actions));
   ok('conversion : BulkUpdateRecord de la ligne 2', action && action[0] === 'BulkUpdateRecord'
     && action[1] === 'EPICs' && JSON.stringify(action[2]) === '[2]', JSON.stringify(action));
-  ok('conversion : texte en Markdown', action && String(action[3].Description[0]).trim() === 'Ancien texte',
+  ok('conversion : texte en Markdown', action && String(action[3].Description[0]).trim() === 'Ancien texte <u>souligné</u>',
     JSON.stringify(action && action[3]));
   ok('conversion : bandeau masqué', $('#bandeau-notepad').hidden);
   ok('conversion : message', $('#toast').textContent.includes('converti'), $('#toast').textContent);

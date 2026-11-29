@@ -51,7 +51,7 @@ Banc.lancer(async () => {
   const resume1 = carte(1).querySelector('.carte-resume')?.textContent || '';
   ok('grande : début du texte, sans les symboles du Markdown', resume1.includes('Plan') && resume1.includes('Sommaire')
     && !resume1.includes('[ ]') && !resume1.includes('- '), resume1);
-  ok('grande : ancien texte Notepad lisible', carte(2).querySelector('.carte-resume')?.textContent === 'Ancien texte',
+  ok('grande : ancien texte Notepad lisible', carte(2).querySelector('.carte-resume')?.textContent === 'Ancien texte souligné',
     carte(2).querySelector('.carte-resume')?.textContent);
   ok('grande : pas de résumé sans texte', !carte(4).querySelector('.carte-resume'));
   ok('grande : nombre d\'objets liés (« Tâches 2 »)', carte(1).querySelector('.carte-lies-compte')?.textContent === 'Tâches 2',
