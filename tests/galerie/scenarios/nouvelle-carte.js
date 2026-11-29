@@ -76,7 +76,7 @@ Banc.lancer(async () => {
   await Banc.attendre(100);
   ouvrirReglages();
   $('#reglages-reprendre').click();
-  ok('⚙ : texte Notepad repris en Markdown', $('#reglages-modele').value.trim() === 'Ancien texte',
+  ok('⚙ : texte Notepad repris en Markdown', $('#reglages-modele').value.trim() === 'Ancien texte <u>souligné</u>',
     JSON.stringify($('#reglages-modele').value));
   // Texte repris = modification : « Annuler » demande confirmation (fenetre.js)
   ok('⚙ : texte repris marqué « modifications non appliquées »', $('#reglages').classList.contains('modifiee'));

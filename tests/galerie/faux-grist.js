@@ -117,7 +117,7 @@
   }
 
   // Ancien texte du widget Notepad (JSON), à convertir en Markdown
-  const NOTEPAD = '{"ops":[{"insert":"Ancien texte"},{"insert":"\\n"}]}';
+  const NOTEPAD = '{"ops":[{"insert":"Ancien texte "},{"insert":"souligné","attributes":{"underline":true}},{"insert":"\\n"}]}';
   // 1er janvier 2026, en secondes depuis 1970 (format des dates Grist)
   const JANVIER_2026 = 1767225600;
 
