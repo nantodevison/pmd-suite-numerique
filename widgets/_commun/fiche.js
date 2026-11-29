@@ -256,16 +256,64 @@
     return doc.body.textContent.replace(/\s+/g, ' ').trim();
   }
 
-  /**
-   * Champ Markdown modifiable : affiche le texte mis en forme ; le bouton
-   * « Modifier » (ou un double-clic sur le texte) passe en saisie brute.
-   * Les cases à cocher (« - [ ] ») se cochent directement dans l'aperçu.
+  /*
+   * Aide-mémoire du Markdown (#278) : ce que l'on tape, avec un court libellé.
+   * Pas de colonne « ce que l'on obtient » : l'aperçu est à un clic.
+   */
+  const MEMO_MARKDOWN = [
+    ['Titres', '# Titre 1\n## Titre 2\n### Titre 3'],
+    ['Gras, italique, barré', '**gras**  *italique*\n~~barré~~'],
+    ['Code dans une phrase', 'du `code` ici'],
+    ['Bloc de code', '```\nbloc de code\n```'],
+    ['Liste à puces', '- une puce\n- une autre'],
+    ['Liste numérotée', '1. premier\n2. deuxième'],
+    ['Cases à cocher', '- [ ] à faire\n- [x] fait'],
+    ['Citation', '> citation'],
+    ['Lien', '[texte](https://…)'],
+    ['Tableau', '| A | B |\n|---|---|\n| 1 | 2 |'],
+    ['Séparateur', '---'],
+  ];
+
+  /** Construit l'aide-mémoire : un libellé et sa syntaxe, en texte brut. */
+  function memoMarkdown() {
+    const memo = document.createElement('div');
+    memo.className = 'fiche-md-memo';
+    const titre = document.createElement('div');
+    titre.className = 'fiche-md-memo-titre';
+    titre.textContent = 'Aide-mémoire Markdown';
+    memo.appendChild(titre);
+    MEMO_MARKDOWN.forEach(([libelle, syntaxe]) => {
+      const nom = document.createElement('div');
+      nom.className = 'fiche-md-memo-libelle';
+      nom.textContent = libelle;
+      const code = document.createElement('pre');
+      code.textContent = syntaxe;               // texte brut, jamais interprété
+      memo.append(nom, code);
+    });
+    return memo;
+  }
+
+  /*
+   * Champ Markdown modifiable, en trois onglets (#278) :
+   *   👁 Aperçu   : le texte mis en forme ; les cases (« - [ ] ») s'y cochent ;
+   *   ✏️ Modifier : la saisie brute (aussi par un double-clic sur l'aperçu) ;
+   *   ⓘ Markdown  : l'aide-mémoire de la syntaxe.
+   * Quand le champ est assez large (Page, fiche « au centre »), l'onglet
+   * « Modifier » montre en plus l'aide-mémoire en colonne à droite, et
+   * l'onglet « ⓘ Markdown » disparaît : c'est fiche.css qui en décide, d'après
+   * la largeur du champ lui-même (requête de conteneur), pas celle de l'écran.
    *   valeur        : texte Markdown de départ
    *   surChangement : fonction appelée à chaque frappe ou case cochée, avec
    *                   le nouveau texte (le widget l'enregistre ensuite avec
    *                   le bouton « Sauvegarder » de sa fiche)
    * Renvoie l'élément à insérer dans la fiche.
    */
+  const ONGLETS_MARKDOWN = [
+    ['apercu', '👁 Aperçu', 'Le texte mis en forme'],
+    ['saisie', '✏️ Modifier', 'Modifier le texte (ou double-clic sur l\'aperçu)'],
+    ['memo', 'ⓘ Markdown', 'Aide-mémoire de la mise en forme'],
+  ];
+
   function champMarkdown(valeur, surChangement) {
     // Un ancien texte Notepad se modifie directement en Markdown : il sera
     // enregistré dans ce format à la prochaine sauvegarde.
@@ -274,19 +322,31 @@
     const bloc = document.createElement('div');
     bloc.className = 'fiche-md';
 
+    // Barre des onglets
     const barre = document.createElement('div');
     barre.className = 'fiche-md-barre';
-    const bouton = document.createElement('button');
-    bouton.type = 'button';
-    bouton.className = 'fiche-md-bouton';
-    const aide = document.createElement('span');
-    aide.className = 'fiche-md-aide';
-    aide.textContent = 'Markdown : **gras**, *italique*, # titre, - liste, - [ ] case, [lien](url)';
+    const onglets = {};
+    ONGLETS_MARKDOWN.forEach(([mode, libelle, bulle]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fiche-md-onglet fiche-md-onglet-' + mode;
+      b.dataset.mode = mode;
+      b.textContent = libelle;
+      b.title = bulle;
+      b.addEventListener('click', () => afficher(mode));
+      onglets[mode] = b;
+      barre.appendChild(b);
+    });
     // Message affiché si une case ne peut pas être cochée depuis l'aperçu.
     const alerte = document.createElement('span');
     alerte.className = 'fiche-md-alerte';
     alerte.hidden = true;
-    barre.append(bouton, aide, alerte);
+    barre.appendChild(alerte);
+
+    // Contenu : aperçu, saisie et aide-mémoire ; un seul visible à la fois,
+    // sauf la saisie et l'aide-mémoire côte à côte quand la place le permet.
+    const corps = document.createElement('div');
+    corps.className = 'fiche-md-corps';
 
     const rendu = document.createElement('div');
     rendu.className = 'fiche-md-rendu';
@@ -297,28 +357,36 @@
     saisie.value = texte;
     saisie.addEventListener('input', () => { texte = saisie.value; surChangement(texte); });
 
-    // Bascule entre les deux modes ; le rendu est recalculé à chaque retour
-    // en aperçu, pour refléter ce qui vient d'être saisi.
-    function afficher(enSaisie) {
-      bloc.classList.toggle('en-saisie', enSaisie);
-      bouton.textContent = enSaisie ? '👁 Aperçu' : '✏️ Modifier';
-      aide.hidden = !enSaisie;
+    const memo = memoMarkdown();
+    corps.append(rendu, saisie, memo);
+
+    // Change d'onglet. La classe « en-saisie » (ou « en-memo ») du bloc dit à
+    // fiche.css quoi montrer ; l'aperçu est recalculé à chaque retour, pour
+    // refléter ce qui vient d'être saisi.
+    function afficher(mode) {
+      bloc.classList.toggle('en-saisie', mode === 'saisie');
+      bloc.classList.toggle('en-memo', mode === 'memo');
+      Object.entries(onglets).forEach(([m, b]) => {
+        b.classList.toggle('actif', m === mode);
+        b.setAttribute('aria-pressed', String(m === mode));
+      });
       alerte.hidden = true;
-      if (enSaisie) {
+      if (mode === 'saisie') {
         saisie.focus();
-      } else if (texte.trim()) {
-        rendu.innerHTML = markdownVersHtml(texte);
-        // Le nettoyage grise toutes les cases ; on ne les rend cliquables
-        // qu'ici, dans un champ modifiable (voir basculerCase).
-        rendu.querySelectorAll('input[type="checkbox"]').forEach(c => { c.disabled = false; });
-      } else {
-        rendu.innerHTML = '<p class="fiche-md-vide">Aucune description — cliquez sur « Modifier ».</p>';
+      } else if (mode === 'apercu') {
+        if (texte.trim()) {
+          rendu.innerHTML = markdownVersHtml(texte);
+          // Le nettoyage grise toutes les cases ; on ne les rend cliquables
+          // qu'ici, dans un champ modifiable (voir basculerCase).
+          rendu.querySelectorAll('input[type="checkbox"]').forEach(c => { c.disabled = false; });
+        } else {
+          rendu.innerHTML = '<p class="fiche-md-vide">Aucune description — cliquez sur « Modifier ».</p>';
+        }
       }
     }
 
-    bouton.addEventListener('click', () => afficher(!bloc.classList.contains('en-saisie')));
     // Un double-clic sur une case la coche deux fois : il n'ouvre pas la saisie.
-    rendu.addEventListener('dblclick', (e) => { if (!e.target.matches('input')) afficher(true); });
+    rendu.addEventListener('dblclick', (e) => { if (!e.target.matches('input')) afficher('saisie'); });
     // Case cochée dans l'aperçu : on reporte « [ ] » ↔ « [x] » dans le texte.
     rendu.addEventListener('change', (e) => {
       const caseCliquee = e.target;
@@ -341,8 +409,8 @@
       if (lien) { e.preventDefault(); window.open(lien.href, '_blank', 'noopener'); }
     });
 
-    bloc.append(barre, rendu, saisie);
-    afficher(false);
+    bloc.append(barre, corps);
+    afficher('apercu');
     return bloc;
   }
 

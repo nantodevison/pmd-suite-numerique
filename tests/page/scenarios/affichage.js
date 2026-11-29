@@ -19,7 +19,7 @@ Banc.lancer(async () => {
   ok('pastille : libellé au survol', interne?.title === 'Type : Interne', interne?.title);
   ok('texte : titre Markdown mis en forme', $('.page .fiche-md-rendu h1')?.textContent === 'Objectifs');
   ok('texte : cases à cocher cliquables', $$('.page .fiche-md-rendu input[type="checkbox"]').filter(c => !c.disabled).length === 2);
-  ok('texte : bouton « Modifier »', ($('.page .fiche-md-bouton')?.textContent || '').includes('Modifier'));
+  ok('texte : bouton « Modifier »', ($('.page .fiche-md-onglet-saisie')?.textContent || '').includes('Modifier'));
   ok('barre de sauvegarde cachée', $('#barre-sauver').hidden);
   ok('curseur de Grist placé sur la ligne 1', JSON.stringify(FAUX_GRIST.curseurs) === '[{"rowId":1}]',
     JSON.stringify(FAUX_GRIST.curseurs));
@@ -79,11 +79,11 @@ Banc.lancer(async () => {
   // Texte calculé par une formule : lecture seule, signalée
   await relancer({ criteres: [{ col: 'id', valeur: 1 }], colonnes: { Texte: 'Resume' } });
   ok('texte calculé : affiché', ($('.page .fiche-md-rendu')?.textContent || '').includes('Résumé : Atelier vélo'));
-  ok('texte calculé : pas de « Modifier »', !$('.page .fiche-md-bouton'));
+  ok('texte calculé : pas de « Modifier »', !$('.page .fiche-md-onglet'));
   ok('texte calculé : note 🔒', ($('.page-note')?.textContent || '').includes('🔒'));
   // Colonne vide (formule vide) : modifiable
   await relancer({ criteres: [{ col: 'id', valeur: 1 }], colonnes: { Texte: 'Notes' } });
-  ok('colonne vide : modifiable', Boolean($('.page .fiche-md-bouton')));
+  ok('colonne vide : modifiable', Boolean($('.page .fiche-md-onglet-saisie')));
 
   // Texte piégé : ni script, ni gestionnaire d'événement, ni lien javascript:
   await relancer({ criteres: [{ col: 'id', valeur: 3 }] });

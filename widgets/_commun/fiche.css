@@ -195,7 +195,7 @@ body .fiche-centre .fiche-contexte { grid-template-columns: max-content 1fr max-
 body .fiche-centre {
   position: fixed;
   top: 50%; left: 50%; right: auto;
-  width: min(880px, 94vw);
+  width: min(1200px, 94vw);   /* large : place pour l'aide-mémoire Markdown (#278) */
   height: min(88vh, 940px);
   transform: translate(-50%, -50%);
   border: 1px solid var(--border, #e2e8f0);
@@ -234,9 +234,24 @@ body .fiche-centre.open { transform: translate(-50%, -50%); }
   background: var(--surface, #fff); color: var(--text, #2d3748);
 }
 .fiche-md-bouton:hover { border-color: var(--accent, #667eea); }
-.fiche-md-aide { font-size: 11px; color: var(--text-muted, #718096); }
-.fiche-md-alerte { font-size: 11px; color: #c05621; }
+/* Onglets du champ (#278) : 👁 Aperçu | ✏️ Modifier | ⓘ Markdown */
+.fiche-md-onglet {
+  font-size: 12px; padding: 3px 10px; cursor: pointer;
+  border: 1.5px solid var(--border, #e2e8f0); background: var(--surface, #fff);
+  color: var(--text-muted, #718096);
+}
+.fiche-md-onglet + .fiche-md-onglet { margin-left: -1.5px; }   /* bordures jointes */
+.fiche-md-onglet:first-child { border-radius: 6px 0 0 6px; }
+.fiche-md-onglet-memo { border-radius: 0 6px 6px 0; }
+.fiche-md-onglet:hover { color: var(--text, #2d3748); }
+.fiche-md-onglet.actif {
+  position: relative; z-index: 1;   /* bordure colorée au-dessus des voisines */
+  border-color: var(--accent, #667eea); color: var(--accent, #667eea); font-weight: 600;
+}
+.fiche-md-barre { gap: 0; }
+.fiche-md-alerte { font-size: 11px; color: #c05621; margin-left: 10px; }
 
+/* Un seul contenu visible : l'aperçu, la saisie ou l'aide-mémoire */
 .fiche-md-saisie {
   display: none;
   width: 100%; min-height: 160px; resize: vertical;
@@ -246,8 +261,41 @@ body .fiche-centre.open { transform: translate(-50%, -50%); }
   border: 1.5px solid var(--border, #e2e8f0); border-radius: 7px;
 }
 .fiche-md-saisie:focus { outline: none; border-color: var(--accent, #667eea); }
+.fiche-md-memo { display: none; }
 .fiche-md.en-saisie .fiche-md-saisie { display: block; }
-.fiche-md.en-saisie .fiche-md-rendu  { display: none; }
+.fiche-md.en-memo   .fiche-md-memo   { display: block; }
+.fiche-md.en-saisie .fiche-md-corps > .fiche-md-rendu,
+.fiche-md.en-memo   .fiche-md-corps > .fiche-md-rendu { display: none; }
+
+/* Aide-mémoire : libellé gris, puis la syntaxe en police à chasse fixe.
+   Dans l'onglet, il prend toute la hauteur nécessaire (pas d'ascenseur à lui). */
+.fiche-md-memo {
+  padding: 8px 12px; border-radius: 7px;
+  background: var(--col-bg, #eef0f5); color: var(--text, #2d3748);
+}
+.fiche-md-memo-titre { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.fiche-md-memo-libelle { font-size: 11px; color: var(--text-muted, #718096); margin-top: 8px; }
+.fiche-md-memo pre {
+  font-family: Consolas, 'Courier New', monospace; font-size: 12px; line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 0;
+}
+
+/* Champ assez large (Page, fiche « au centre ») : en saisie, l'aide-mémoire
+   s'affiche en colonne étroite à droite, et reste visible quand on fait
+   défiler (sticky) ; l'onglet « ⓘ Markdown » ferait alors doublon. La
+   requête porte sur la largeur du champ lui-même, pas sur celle de l'écran. */
+.fiche-md { container: fiche-md / inline-size; }
+@container fiche-md (min-width: 700px) {
+  .fiche-md-onglet-memo { display: none; }
+  .fiche-md-onglet-saisie { border-radius: 0 6px 6px 0; }
+  .fiche-md.en-saisie .fiche-md-corps {
+    display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 14px; align-items: start;
+  }
+  .fiche-md.en-saisie .fiche-md-memo {
+    display: block; position: sticky; top: 8px;
+    max-height: calc(100vh - 16px); overflow-y: auto;
+  }
+}
 
 /* Texte mis en forme */
 .fiche-md-rendu {
