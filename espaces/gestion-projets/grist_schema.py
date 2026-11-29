@@ -93,11 +93,13 @@ class EPICs:
   Contributeurs = grist.ReferenceList('Contacts', reverse_of='EPICs_Contributeurs')
 
   def Avancement(rec, table):
+    if len(rec.Taches) == 0:
+      return "0 %"
     cnt=0
     cnt_tot = len([t for t in rec.Taches.statut
       if t in('🖐️ À faire', '♻️ En cours',
       '✅ Fait', '📧Demande envoyée', '💾Data non transmises',
-      '💽Data transmises', '🔎Data vérifées')])
+      '💽Data transmises', '🔎Data vérifées', '🗃️ Archivé')])
 
     for t in rec.Taches.statut :
       if t == '✅ Fait':
@@ -313,10 +315,11 @@ class Projets2:
   Contacts_Projets = grist.ReferenceList('Contacts', reverse_of='Projets')
   Structures = grist.ReferenceList('Structures', reverse_of='Projets')
   Presentation = grist.Text()
+  Chef_de_projet = grist.ReferenceList('Contacts', reverse_of='Projets_Chef_de_projet')
   Documents = grist.ReferenceList('Documents', reverse_of='Projet')
   Type = grist.Choice()
   Couleur = grist.Text()
-  Chef_de_projet = grist.ReferenceList('Contacts', reverse_of='Projets_Chef_de_projet')
+  Statut = grist.Choice()
 
   def Contacts_Email(rec, table):
     return rec.Contacts.Email
