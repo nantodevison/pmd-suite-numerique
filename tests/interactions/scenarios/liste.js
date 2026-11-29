@@ -40,6 +40,16 @@ Banc.lancer(async () => {
   ok('personnes : noms', ligne(1).querySelector('.interaction-personnes')?.textContent === '👤 Personne A, Personne B');
   ok('personne vide : rien', ligne(3).querySelector('.interaction-personnes') === null);
 
+  // Description courte (« hint », #280) : texte sans Markdown, à la suite du
+  // titre, sur une seule ligne ; texte complet au survol ; rien si vide
+  const hint = ligne(1).querySelector('.interaction-hint');
+  ok('hint : texte sans Markdown', hint?.textContent === 'Ancienne note', hint?.textContent);
+  ok('hint : texte complet au survol', hint?.title === 'Ancienne note');
+  ok('hint : sur la ligne du titre', hint && Math.abs(hint.getBoundingClientRect().top
+    - ligne(1).querySelector('.interaction-titre').getBoundingClientRect().top) < 4 || innerWidth <= 520);
+  ok('hint : une seule ligne', hint && hint.getBoundingClientRect().height < 24);
+  ok('description vide : pas de hint', ligne(2).querySelector('.interaction-hint') === null);
+
   // Lien : seulement https, nouvel onglet, sans ouvrir la fiche
   const lien = ligne(1).querySelector('a.interaction-lien');
   ok('lien https : 🔗 nouvel onglet', lien && lien.getAttribute('href') === 'https://docs.exemple.org/docs/note-1/'

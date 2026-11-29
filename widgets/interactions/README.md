@@ -2,8 +2,8 @@
 
 Journal des **interactions d'un projet** (rendez-vous, appels, réunions…),
 ligne à ligne, de la plus récente à la plus ancienne : date, titre, type,
-personnes, et un lien 🔗 vers la note de la réunion (un document Docs, par
-exemple).
+une description courte en gris (quelques mots pour se repérer), personnes,
+et un lien 🔗 vers la note de la réunion (un document Docs, par exemple).
 
 Un bouton **« ＋ Rendez-vous »** en crée une ; un clic sur une ligne ouvre sa
 fiche pour la modifier.
@@ -61,7 +61,7 @@ widget :
 | **Type** | non | Choix | pastille colorée (couleurs des choix de Grist) | `Type` |
 | **Personnes** | non | Liste de références | personnes présentes | `Contacts` |
 | **Lien** | non | Texte | adresse de la note (Docs…) | `url` |
-| **Description** | non | Texte | ancienne description, en lecture seule, montrée dans la fiche si elle est remplie | `Description` |
+| **Description** | non | Texte | description courte (une ou deux phrases) : en gris à la suite du titre dans la liste, coupée par « … » ; modifiable dans la fiche (Markdown). La note complète reste dans Docs (#280) | `Description` |
 
 ### 3. Le projet (⚙)
 

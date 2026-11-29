@@ -35,8 +35,23 @@ Banc.lancer(async () => {
   ok('lien et « Ouvrir la note »', $('#fiche-lien').value === 'https://docs.exemple.org/docs/note-1/'
     && ($('#fiche-corps .champ-aide a')?.getAttribute('href') || '') === 'https://docs.exemple.org/docs/note-1/');
   ok('projet rappelé', ($('#fiche-corps .fiche-rappel')?.textContent || '') === '📁 Atelier vélo');
-  ok('ancienne description, mise en forme', $('#fiche-corps .description-ancienne strong')?.textContent === 'note');
+  ok('description, mise en forme', $('#fiche-corps .description .fiche-md-rendu strong')?.textContent === 'note');
+  ok('description : modifiable (onglet « Modifier »)', Boolean($('#fiche-corps .description .fiche-md-onglet-saisie')));
   ok('sans modification : Sauvegarder grisé', $('#fiche-sauver').disabled && !$('#fiche-modifie').classList.contains('visible'));
+
+  // 1 bis. Description courte modifiée (#280) : seule cette colonne est écrite
+  $('#fiche-corps .description .fiche-md-onglet-saisie').click();
+  const zoneDescription = $('#fiche-corps .description .fiche-md-saisie');
+  zoneDescription.value = 'Point de départ : **périmètre** et calendrier';
+  zoneDescription.dispatchEvent(new Event('input'));
+  ok('description modifiée : indicateur', $('#fiche-modifie').classList.contains('visible'));
+  let avantDescription = FAUX_GRIST.actions.length;
+  await sauver();
+  ok('description : UpdateRecord de la seule description', JSON.stringify(Banc.actionsDepuis(avantDescription))
+    === JSON.stringify([['UpdateRecord', 'Interactions', 1, { Description: 'Point de départ : **périmètre** et calendrier' }]]),
+    JSON.stringify(Banc.actionsDepuis(avantDescription)));
+  ok('description : hint de la liste à jour, sans Markdown',
+    $('.interaction[data-id="1"] .interaction-hint')?.textContent === 'Point de départ : périmètre et calendrier');
 
   // 2. Titre modifié : seule cette colonne est écrite
   saisirTitre('Réunion de lancement (v2)');

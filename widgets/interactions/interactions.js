@@ -67,7 +67,7 @@ grist.ready({
     { name: 'Type',        title: 'Type', type: 'Choice', optional: true },
     { name: 'Personnes',   title: 'Personnes', type: 'RefList', optional: true },
     { name: 'Lien',        title: 'Lien vers la note (Docs…)', type: 'Text', optional: true },
-    { name: 'Description', title: 'Description (lecture seule)', type: 'Text', optional: true },
+    { name: 'Description', title: 'Description courte (aide-mémoire)', type: 'Text', optional: true },
   ],
 });
 
@@ -390,17 +390,30 @@ function ligneInteraction(i) {
   titre.textContent = texteTitre || 'Sans titre';   // textContent : jamais de HTML interprété
   corps.appendChild(titre);
   if (col('Type')) Pastilles.creer(info(col('Type')), brute('Type', i)).forEach(p => corps.appendChild(p));
+  // Description courte (« hint », #280) : à la suite du titre, en gris, sur
+  // une ligne coupée par « … » ; le texte complet s'affiche au survol. Le
+  // Markdown est retiré (markdownVersTexte) : la ligne ne montre que du texte.
+  const hint = col('Description') ? Fiche.markdownVersTexte(String(brute('Description', i) ?? '')) : '';
+  if (hint) {
+    const resume = document.createElement('span');
+    resume.className = 'interaction-hint';
+    resume.textContent = hint;
+    resume.title = hint;
+    corps.appendChild(resume);
+  }
+
+  // Personnes : colonne à part, à droite, avant le lien
+  let personnes = document.createElement('span');   // vide : garde la grille alignée
   if (col('Personnes')) {
     const noms = nomsPersonnes(brute('Personnes', i));
     if (noms.length) {
-      const personnes = document.createElement('span');
       personnes.className = 'interaction-personnes';
       personnes.textContent = '👤 ' + noms.join(', ');
-      corps.appendChild(personnes);
+      personnes.title = noms.join(', ');
     }
   }
 
-  ligne.append(date, corps);
+  ligne.append(date, corps, personnes);
   const adresse = col('Lien') ? lienSur(brute('Lien', i)) : null;
   if (adresse) {
     const lien = document.createElement('a');
@@ -540,19 +553,25 @@ function dessinerFiche() {
   rappel.textContent = '📁 ' + (projets.map(nomProjet).join(', ') || '—');
   ajouterChamp(grille, info(col('Projet')).libelle, rappel);
 
-  // Ancienne description : affichée seulement si elle est remplie, sans
-  // modification possible (la note vit désormais dans Docs).
-  const description = col('Description') && !nouvelle ? String(brute('Description', rangFiche()) ?? '').trim() : '';
-  if (description) {
+  // Description courte (#280) : une ou deux phrases pour se repérer (la note
+  // complète reste dans Docs, derrière le lien). Modifiable avec le champ
+  // Markdown commun, sauf si la colonne est calculée par une formule.
+  if (col('Description')) {
     const bloc = document.createElement('div');
-    bloc.className = 'description-ancienne';
+    bloc.className = 'description';
     const titre = document.createElement('span');
     titre.className = 'fiche-libelle-texte';
-    titre.textContent = `${info(col('Description')).libelle} (ancienne, lecture seule)`;
-    const rendu = document.createElement('div');
-    rendu.className = 'fiche-md-rendu';
-    rendu.innerHTML = Fiche.markdownVersHtml(description);   // HTML nettoyé par DOMPurify
-    bloc.append(titre, rendu);
+    titre.textContent = info(col('Description')).libelle;
+    bloc.appendChild(titre);
+    const texte = String(valeurFiche('Description') ?? '');
+    if (calculee('Description')) {
+      const rendu = document.createElement('div');
+      rendu.className = 'fiche-md-rendu';
+      rendu.innerHTML = Fiche.markdownVersHtml(texte);   // HTML nettoyé par DOMPurify
+      bloc.append(rendu, aide(NOTE_CALCULEE));
+    } else {
+      bloc.appendChild(Fiche.champMarkdown(texte, (v) => modifier('Description', v)));
+    }
     corps.appendChild(bloc);
   }
   majIndicateur();
