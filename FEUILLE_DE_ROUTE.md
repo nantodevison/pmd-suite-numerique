@@ -8,7 +8,7 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-11-22 22:40_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-11-29 23:15_
 
 ### 🖐️ À faire
 - [ ] #242 Proposer un affichage de base commun (Moyenne, EPIC « Mutualiser les fonctions communes du Kanban et de la Galerie »)
@@ -27,6 +27,8 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 ## ⚠️ Prochaine séance
 - [ ] Prévenir Vincent et Elisa des changements de la barre (#214), de la création de carte liée (#222), des attributs dans les filtres (#223, colonnes « EPIC › … ») et de #226 (panneau des filtres compacté, « Afficher ▾ » dans les menus, EPIC / Assigné en pastilles dans « Nouvelle carte »), et recueillir leur avis
 - [ ] Prévenir Andrea des changements de #249 : ⚙ de la Galerie en deux onglets avec « ✓ Appliquer » (puis « Enregistrer » de Grist), « ? » et ⚙ à gauche, titre « 🖼️ Galerie · … », questions « … Les abandonner ? », barre du haut d'Interactions et fiche qui y reste ouverte après « Sauvegarder »
+- [ ] Prévenir Andrea et l'équipe de l'Observatoire des changements du champ Markdown (#278 : onglets « Aperçu / Modifier / ⓘ Markdown », aide-mémoire, souligné `<u>`, fiche centrée du Kanban plus large ; dans la Page, titres hiérarchisés et grande zone de saisie) et de la description courte des Interactions (#280 : modifiable dans la fiche, en gris dans la liste)
+- [ ] Interactions : vérifier dans Grist que la colonne Description reste associée (libellé devenu « Description courte (aide-mémoire) », #280)
 - [ ] Essayer taches.py voir sur un vrai projet Notion (testé sur faux serveur seulement)
 - [ ] MVP Andrea (#247) : structurer les pages Grist d'Andrea avec la Page et les Interactions (par URL) ; la Page peut servir de source « Sélectionner par » pour la Galerie ; passer Page et Interactions « en test » au catalogue une fois branchées ; donner un nom spécifique à chaque Galerie dans ⚙ (#264), y compris sur les pages dupliquées, puis « Enregistrer » ; retirer la pastille `identifiant` des Galeries d'EPICs (doublon du numéro, #244)
 - [ ] Associer `Chef_de_projet` (désormais liste de références) aux Pastilles de la Galerie et de la Page des projets, et `Contributeurs` à celles de la Galerie des EPICs (PR #64)
@@ -172,3 +174,8 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - 2026-11-22 — UX commune des widgets (#249) : barre du haut (type de widget, nom en gris, « ? » et ⚙ à gauche ; recherche et création à droite), réglages dans fenetre.js avec « ✓ Appliquer » puis « Enregistrer » de Grist, mode d'emploi « ? » en texte fixe sans ouverture automatique (hors Kanban), toast et questions « … Les abandonner ? » dans _commun/messages.js, fiche qui reste ouverte après « Sauvegarder » — parcours constant d'un widget à l'autre
 - 2026-11-22 — confirmations d'abandon par la fenêtre confirm() du navigateur, sans fenêtre maison — fonctionne dans Grist et dans les bancs, une fenêtre maison imposerait des appels asynchrones partout
 - 2026-11-22 — emblèmes : 📌 Kanban, 🖼️ Galerie, 🤝 Interactions — choix de Martin
+- 2026-11-29 — champ Markdown commun en trois onglets Aperçu / Modifier / ⓘ Markdown, aide-mémoire sans colonne « vous obtenez », en colonne à droite si le champ fait au moins 700 px (requête de conteneur) — l'aide sert pendant la saisie, les onglets règlent la place dans les fiches étroites (#278)
+- 2026-11-29 — titres et zone de saisie agrandis pour la Page seule, fiche centrée du Kanban à 1200 px — des titres à 24 px seraient trop gros dans les fiches étroites (#278)
+- 2026-11-29 — souligné par la balise <u> (seule balise HTML admise, sans attributs), pas de syntaxe maison ++ — compris par les autres outils Markdown (#278)
+- 2026-11-29 — Interactions : Description = court aide-mémoire de la réunion, modifiable et en gris à la suite du titre dans la liste ; la note complète reste dans Docs — un titre seul ne suffit pas à se repérer, une réunion par ligne (#280) ; revient en partie sur la décision du 2026-11-17
+- 2026-11-29 — bancs d'essai : vérifier la visibilité des éléments, pas seulement leur présence — le bug « Vous obtenez » vide était passé inaperçu
