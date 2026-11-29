@@ -306,14 +306,35 @@ function dessinerPage(ligne) {
       note.textContent = '🔒 Texte calculé par une formule : non modifiable ici';
       page.append(rendu, note);
     } else {
-      page.appendChild(Fiche.champMarkdown(ligne[colTexte] ?? '', (texte) => {
+      const champ = Fiche.champMarkdown(ligne[colTexte] ?? '', (texte) => {
         ETAT.texteModifie = texte;
         majBarreSauver();
-      }));
+      });
+      ajusterHauteurSaisie(champ.querySelector('.fiche-md-saisie'));
+      page.appendChild(champ);
     }
   }
   zone.appendChild(page);
   majBarreSauver();
+}
+
+/**
+ * Zone de saisie qui grandit avec le texte (#278) : pas d'ascenseur dans la
+ * zone, c'est la page entière qui défile. La hauteur minimale (60 % du
+ * widget) est fixée dans index.html. On recalcule à chaque frappe, et au
+ * passage en saisie (focus), car une zone cachée n'a pas de hauteur mesurable.
+ */
+function ajusterHauteurSaisie(zone) {
+  if (!zone) return;
+  const ajuster = () => {
+    const defilement = document.scrollingElement.scrollTop;   // éviter un saut de la page
+    zone.style.height = 'auto';
+    // scrollHeight compte le texte et la marge intérieure, pas la bordure (2 × 1,5 px)
+    zone.style.height = (zone.scrollHeight + 3) + 'px';
+    document.scrollingElement.scrollTop = defilement;
+  };
+  zone.addEventListener('input', ajuster);
+  zone.addEventListener('focus', ajuster);
 }
 
 /**

@@ -61,6 +61,25 @@ body { overflow-y: auto; }
 .page-note { font-size: 11.5px; color: var(--text-muted); }
 .page .fiche-md-rendu { font-size: 14px; }
 
+/* Titres du texte (#278) : une hiérarchie nette, propre à la Page (dans les
+   fiches étroites du Kanban et de la Galerie, ces tailles seraient trop
+   grandes). Le titre de la page (28 px) reste le plus grand. Plus d'espace
+   au-dessus qu'en dessous : le titre « attache » le paragraphe qui le suit. */
+.page .fiche-md-rendu h1, .page .fiche-md-rendu h2, .page .fiche-md-rendu h3 {
+  margin: 24px 0 8px; line-height: 1.3; font-weight: 700;
+}
+.page .fiche-md-rendu h1 { font-size: 24px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.page .fiche-md-rendu h2 { font-size: 20px; }
+.page .fiche-md-rendu h3 { font-size: 16.5px; color: #4a5568; }
+.page .fiche-md-rendu > :first-child { margin-top: 0; }
+
+/* Zone de saisie : au moins 60 % de la hauteur du widget, puis elle grandit
+   avec le texte (page.js) au lieu d'afficher son propre ascenseur. */
+.page .fiche-md-saisie { min-height: 60vh; font-size: 13.5px; resize: none; overflow: hidden; }
+/* En saisie, la colonne s'élargit pour loger l'aide-mémoire à droite
+   (fiche.css) sans réduire la zone de saisie : la marge de droite sert. */
+.page:has(.fiche-md.en-saisie) { max-width: 1100px; }
+
 /* Message à la place de la page (rien à afficher, critère à revoir…) */
 .page-message {
   max-width: 560px; margin: 60px auto; padding: 0 20px;

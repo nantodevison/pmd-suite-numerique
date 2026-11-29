@@ -10,7 +10,7 @@ Banc.lancer(async () => {
   /** Passe en saisie et remplace le texte. */
   const saisir = (texte) => {
     const zone = $('.page .fiche-md-saisie');
-    if (!$('.page .fiche-md').classList.contains('en-saisie')) $('.page .fiche-md-bouton').click();
+    if (!$('.page .fiche-md').classList.contains('en-saisie')) $('.page .fiche-md-onglet-saisie').click();
     zone.value = texte;
     zone.dispatchEvent(new Event('input'));
   };
@@ -55,6 +55,48 @@ Banc.lancer(async () => {
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true }));
   await Banc.attendre(100);
   ok('Ctrl + S sans modification : rien d\'écrit', FAUX_GRIST.actions.length === avant);
+
+  // Onglets « Aperçu | Modifier | ⓘ Markdown » (#278). La Page fait plus de
+  // 700 px à 1200 px de large : l'aide-mémoire est alors en colonne à droite
+  // de la saisie, et l'onglet « ⓘ Markdown » disparaît. À 480 px, c'est un
+  // onglet. On vérifie ce qui est VISIBLE, pas seulement présent.
+  const visible = (el) => Boolean(el) && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  const large = $('.page .fiche-md').offsetWidth >= 700;
+  const memo = $('.page .fiche-md-memo');
+  const ongletMemo = $('.page .fiche-md-onglet-memo');
+  saisir('Essai');
+  ok('onglets : « Modifier » actif en saisie', $('.page .fiche-md-onglet-saisie').classList.contains('actif'));
+  ok('aide-mémoire : syntaxe en texte brut', memo.querySelector('pre')?.textContent === '# Titre 1\n## Titre 2\n### Titre 3');
+  ok('aide-mémoire : liste numérotée, barré, code, tableau…', ['1. premier', '~~barré~~', '`code`', '| A | B |', '---']
+    .every(t => memo.textContent.includes(t)));
+  if (large) {
+    ok('large : aide-mémoire visible à droite de la saisie', visible(memo)
+      && memo.getBoundingClientRect().left >= $('.page .fiche-md-saisie').getBoundingClientRect().right);
+    ok('large : onglet « ⓘ Markdown » masqué', !visible(ongletMemo));
+  } else {
+    ok('étroit : aide-mémoire caché en saisie', !visible(memo));
+    ok('étroit : onglet « ⓘ Markdown » visible', visible(ongletMemo));
+    ongletMemo.click();
+    ok('étroit : onglet « ⓘ Markdown » → aide-mémoire seul', visible(memo)
+      && !visible($('.page .fiche-md-saisie')) && !visible($('.page .fiche-md-corps > .fiche-md-rendu')));
+    $('.page .fiche-md-onglet-saisie').click();
+  }
+  // Hauteur de la zone : au moins 60 % du widget, puis elle grandit avec le texte
+  const zone = $('.page .fiche-md-saisie');
+  ok('saisie : au moins 60 % de la hauteur', zone.offsetHeight >= innerHeight * 0.6 - 1, `${zone.offsetHeight} px pour ${innerHeight} px`);
+  saisir(Array.from({ length: 80 }, (_, i) => 'ligne ' + (i + 1)).join('\n'));
+  ok('saisie : grandit avec le texte, sans ascenseur', zone.scrollHeight <= zone.clientHeight + 1 && zone.offsetHeight > innerHeight * 0.6,
+    `${zone.scrollHeight} / ${zone.clientHeight}`);
+  // Hiérarchie des titres dans l'aperçu : h1 > h2 > h3 > texte
+  saisir('# Un\n\n## Deux\n\n### Trois\n\ntexte');
+  $('.page .fiche-md-onglet-apercu').click();
+  ok('aperçu : texte visible, saisie et aide-mémoire cachés', visible($('.page .fiche-md-corps > .fiche-md-rendu'))
+    && !visible(zone) && !visible(memo));
+  const taille = (sel) => parseFloat(getComputedStyle($('.page .fiche-md-rendu ' + sel)).fontSize);
+  ok('titres : tailles nettement décroissantes', taille('h1') - taille('h2') >= 3 && taille('h2') - taille('h3') >= 3 && taille('h3') - taille('p') >= 2,
+    ['h1', 'h2', 'h3', 'p'].map(taille).join(' > '));
+  Banc.repondre(true);
+  $('#bouton-annuler').click();
 
   // Case cochée dans l'aperçu, puis sauvegardée
   await relancer({ criteres: [{ col: 'id', valeur: 1 }] });
