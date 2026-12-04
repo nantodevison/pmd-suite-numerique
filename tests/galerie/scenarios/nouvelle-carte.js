@@ -19,6 +19,29 @@ Banc.lancer(async () => {
   ok('ni objets liés ni contexte', !$('.fiche-lies') && !$('.fiche-contexte'));
   ok('« Sauvegarder » actif (création possible telle quelle)', !$('#fiche-sauver').disabled);
 
+  // Fiche au centre, en saisie : le champ prend toute la largeur de la fiche,
+  // l'aide-mémoire Markdown tout à droite (autrefois borné à 110 caractères,
+  // il laissait un grand vide à droite). Seul le texte affiché reste borné.
+  const auCentre = Fiche.disposition($('#fiche')) === 'centre';
+  if (!auCentre) $('#fiche .fiche-bascule').click();
+  await Banc.attendre(50);
+  const champ = $('#fiche-corps .fiche-md');
+  const corps = $('#fiche-corps');
+  const marges = parseFloat(getComputedStyle(corps).paddingLeft) + parseFloat(getComputedStyle(corps).paddingRight);
+  // Avec un modèle, la fiche s'ouvre sur l'aperçu : on passe en « Modifier »
+  const enApercu = !champ.classList.contains('en-saisie');
+  if (enApercu) champ.querySelector('.fiche-md-onglet-saisie').click();
+  if (champ.offsetWidth >= 700) {
+    ok('centre : le champ occupe toute la largeur de la fiche', Math.abs(champ.offsetWidth - (corps.clientWidth - marges)) <= 2,
+      `${champ.offsetWidth} px pour ${corps.clientWidth - marges} px`);
+    ok('centre : aide-mémoire collé au bord droit', Math.abs(
+      champ.querySelector('.fiche-md-memo').getBoundingClientRect().right - champ.getBoundingClientRect().right) <= 2);
+  } else {
+    ok('fiche étroite : vérification de largeur sans objet', window.innerWidth < 800, `${champ.offsetWidth} px`);
+  }
+  if (enApercu) champ.querySelector('.fiche-md-onglet-apercu').click();
+  if (!auCentre) $('#fiche .fiche-bascule').click();
+
   // Sans titre : rien n'est créé
   let avant = FAUX_GRIST.actions.length;
   $('#fiche-sauver').click();
