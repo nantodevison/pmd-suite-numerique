@@ -272,10 +272,12 @@ button.carte-couleur:hover, button.carte-couleur:focus-visible {
 #fiche .fiche-panneau-corps { scrollbar-gutter: stable; }
 
 /* Fiche au centre : presque tout le cadre du widget (la Galerie sert à
-   lire des fiches). Les lignes de la description restent d'une longueur
-   lisible (~110 caractères), même sur un très grand écran. */
+   lire des fiches). Les lignes du texte AFFICHÉ restent d'une longueur
+   lisible (~110 caractères), même sur un très grand écran. La saisie, elle,
+   prend toute la largeur, l'aide-mémoire Markdown tout à droite : on ne
+   limite donc que le rendu, pas le champ entier (.fiche-md). */
 body #fiche.fiche-centre { width: calc(100vw - 32px); height: calc(100vh - 32px); }
-#fiche.fiche-centre .fiche-md, #fiche.fiche-centre .fiche-md-rendu { max-width: 110ch; }
+#fiche.fiche-centre .fiche-md-rendu { max-width: 110ch; }
 
 /* Objets liés : sous l'en-tête, sur toute la largeur de la fiche.
    « TÂCHES 12 ……… Afficher ▾ » puis la liste, « + n autres ▾ » bien visible. */

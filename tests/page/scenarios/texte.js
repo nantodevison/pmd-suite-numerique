@@ -73,6 +73,16 @@ Banc.lancer(async () => {
     ok('large : aide-mémoire visible à droite de la saisie', visible(memo)
       && memo.getBoundingClientRect().left >= $('.page .fiche-md-saisie').getBoundingClientRect().right);
     ok('large : onglet « ⓘ Markdown » masqué', !visible(ongletMemo));
+    // En saisie, la page prend toute la largeur : aide-mémoire tout à droite,
+    // la saisie occupe le reste (pas de colonne bornée à 1100 px).
+    const champ = $('.page .fiche-md').getBoundingClientRect();
+    const page = $('.page');
+    const marges = parseFloat(getComputedStyle(page).paddingLeft) + parseFloat(getComputedStyle(page).paddingRight);
+    ok('large : en saisie, le champ occupe toute la largeur du widget',
+      Math.abs(champ.width - (document.documentElement.clientWidth - marges)) <= 2,
+      `${champ.width} px pour ${document.documentElement.clientWidth} px`);
+    ok('large : aide-mémoire collé au bord droit du champ',
+      Math.abs(memo.getBoundingClientRect().right - champ.right) <= 2);
   } else {
     ok('étroit : aide-mémoire caché en saisie', !visible(memo));
     ok('étroit : onglet « ⓘ Markdown » visible', visible(ongletMemo));
@@ -95,6 +105,20 @@ Banc.lancer(async () => {
   const taille = (sel) => parseFloat(getComputedStyle($('.page .fiche-md-rendu ' + sel)).fontSize);
   ok('titres : tailles nettement décroissantes', taille('h1') - taille('h2') >= 3 && taille('h2') - taille('h3') >= 3 && taille('h3') - taille('p') >= 2,
     ['h1', 'h2', 'h3', 'p'].map(taille).join(' > '));
+  ok('aperçu : colonne de lecture étroite revenue', $('.page').offsetWidth <= 860, $('.page').offsetWidth);
+  // Toute la syntaxe de l'aide-mémoire est rendue. Une liste blanche
+  // incomplète (fiche.js) avait retiré les balises des listes, citations,
+  // liens et blocs de code : leurs textes se collaient en un paragraphe.
+  saisir('1. premier\n2. deuxième\n\n- une puce\n- une autre\n\n> citation\n\n'
+    + '[lien](https://exemple.org)\n\n```\nbloc de code\n```');
+  $('.page .fiche-md-onglet-apercu').click();
+  const rendu = $('.page .fiche-md-corps > .fiche-md-rendu');
+  const items = (sel) => [...rendu.querySelectorAll(sel)].map(e => e.textContent).join('|');
+  ok('aperçu : liste numérotée', items('ol > li') === 'premier|deuxième', rendu.innerHTML);
+  ok('aperçu : liste à puces', items('ul > li') === 'une puce|une autre', rendu.innerHTML);
+  ok('aperçu : citation', items('blockquote').trim() === 'citation', rendu.innerHTML);
+  ok('aperçu : lien', rendu.querySelector('a')?.getAttribute('href') === 'https://exemple.org', rendu.innerHTML);
+  ok('aperçu : bloc de code', items('pre > code').trim() === 'bloc de code', rendu.innerHTML);
   Banc.repondre(true);
   $('#bouton-annuler').click();
 

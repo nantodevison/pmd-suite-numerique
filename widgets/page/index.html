@@ -76,9 +76,10 @@ body { overflow-y: auto; }
 /* Zone de saisie : au moins 60 % de la hauteur du widget, puis elle grandit
    avec le texte (page.js) au lieu d'afficher son propre ascenseur. */
 .page .fiche-md-saisie { min-height: 60vh; font-size: 13.5px; resize: none; overflow: hidden; }
-/* En saisie, la colonne s'élargit pour loger l'aide-mémoire à droite
-   (fiche.css) sans réduire la zone de saisie : la marge de droite sert. */
-.page:has(.fiche-md.en-saisie) { max-width: 1100px; }
+/* En saisie, la page occupe toute la largeur du widget : l'aide-mémoire
+   (fiche.css) se range tout à droite et la zone de saisie prend le reste.
+   La colonne de lecture étroite revient avec l'aperçu. */
+.page:has(.fiche-md.en-saisie) { max-width: none; }
 
 /* Message à la place de la page (rien à afficher, critère à revoir…) */
 .page-message {

@@ -171,7 +171,9 @@
    * des balises retirées est conservé.
    */
   const BALISES_MARKDOWN = ['p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-    'strong', 'em', 'del', 'u', 'code',   // u : souligné, écrit <u>…</u> (#278) 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'img',
+    'strong', 'em', 'del',
+    'u',   // souligné, écrit <u>…</u> (#278)
+    'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'img',
     'table', 'thead', 'tbody', 'tr', 'th', 'td',
     'input'];   // uniquement les cases à cocher des listes « - [ ] » (voir plus bas)
   const ATTRIBUTS_MARKDOWN = ['href', 'title', 'src', 'alt', 'align', 'start',
