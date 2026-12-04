@@ -2,13 +2,24 @@
    FILTRES — règle de filtrage commune aux widgets (Kanban, Galerie…)
    ══════════════════════════════════════════════════════════════
 
-   Un filtre est une condition { col, op, valeurs } :
+   Un filtre est une condition { col, ou, op, valeurs } :
      col     : identifiant Grist de la colonne (ex. 'EPIC', 'qui_') ;
+     ou      : (facultatif) autres colonnes lues avec `col` (#281), ex.
+               { col: 'Chef_de_projet', ou: ['Contributeurs'] } ;
      op      : 'est' ou 'nestpas' ;
      valeurs : valeurs cochées ; Filtres.VIDE désigne les cellules vides.
    Une ligne respecte une condition si l'UNE de ses valeurs est cochée
    (« ou » entre les valeurs) ; elle doit respecter TOUTES les conditions
    (« et » entre les filtres). Une condition sans valeur cochée est ignorée.
+
+   Filtre sur plusieurs colonnes (#281) : les valeurs des colonnes `col`
+   et `ou` sont réunies, comme si elles formaient une seule cellule.
+   « Chef de projet ou Contributeurs est : Alice » garde les lignes où
+   Alice figure dans l'une OU l'autre colonne ; « n'est pas : Alice »,
+   celles où il ne figure dans aucune ; « est : (vide) », celles où toutes
+   sont vides. Les colonnes réunies sont de même nature (même table visée,
+   ou des choix) : voir natureColonne. Un widget plus ancien qui ignore
+   `ou` filtre simplement sur `col`.
 
    Attributs d'une référence (#223, #226) : à côté de chaque valeur d'une
    référence (ex. un EPIC), on peut afficher des attributs de l'objet visé
@@ -63,6 +74,35 @@
   }
 
   /**
+   * Colonnes lues par un filtre : `col`, puis celles de `ou` (#281), sans doublon.
+   * ex. { col: 'Chef_de_projet', ou: ['Contributeurs'] } → ['Chef_de_projet', 'Contributeurs']
+   */
+  function colonnesDe(filtre) {
+    const autres = Array.isArray(filtre.ou) ? filtre.ou : [];
+    return [...new Set([filtre.col, ...autres])];
+  }
+
+  /**
+   * Nature d'une colonne, d'après son type Grist : deux colonnes de même
+   * nature peuvent être réunies dans un filtre (#281).
+   *   'Ref:Personnes' et 'RefList:Personnes' → 'ref:Personnes' (mêmes objets visés) ;
+   *   'Choice' et 'ChoiceList' → 'choix' ;
+   *   autre type (ou type inconnu) → le type lui-même.
+   */
+  function natureColonne(type) {
+    const t = String(type || '');
+    const ref = t.match(/^Ref(?:List)?:(.+)$/);
+    if (ref) return 'ref:' + ref[1];
+    if (t === 'Choice' || t === 'ChoiceList') return 'choix';
+    return t;
+  }
+
+  /** Valeurs d'une ligne pour un filtre : celles de toutes ses colonnes, réunies sans doublon. */
+  function valeursLigne(ligne, colonnes) {
+    return [...new Set(colonnes.flatMap(c => valeursCellule(ligne[c])))];
+  }
+
+  /**
    * Une ligne respecte-t-elle un filtre ?
    * @param {(valeurs: string[]) => string[]} [remplacer] - transforme les
    *   valeurs cochées avant la comparaison : c'est là qu'un widget remplace
@@ -71,7 +111,7 @@
   function ligneRespecte(ligne, filtre, remplacer = (v) => v) {
     if (filtre.valeurs.length === 0) return true; // condition incomplète : ignorée
     const valeurs = remplacer(filtre.valeurs);
-    const vals = valeursCellule(ligne[filtre.col]);
+    const vals = valeursLigne(ligne, colonnesDe(filtre));
     const cochee = vals.length === 0
       ? valeurs.includes(VIDE)
       : vals.some(v => valeurs.includes(v));
@@ -83,15 +123,19 @@
    * leur nombre de lignes, plus les valeurs déjà cochées (pour pouvoir les
    * décocher même si plus aucune ligne ne les porte), sauf les `speciales`,
    * que le widget ajoute lui-même.
+   * @param {string|string[]} colId - une colonne, ou les colonnes d'un filtre
+   *   (#281) : leurs valeurs sont réunies, et une ligne qui porte la même
+   *   valeur dans deux colonnes n'est comptée qu'une fois
    * @param {string[]} [choix] - choix déclarés dans Grist (colonne Choix) :
    *   ils passent dans leur ordre, avant les autres valeurs (#236)
    * @returns {Array<{valeur:string, nb:number}>} « (vide) » en tête, puis les
    *   choix dans l'ordre de Grist, puis les autres valeurs de A à Z
    */
   function valeursProposees(lignes, colId, dejaCochees = [], speciales = [], choix = []) {
+    const colonnes = [].concat(colId);
     const comptes = new Map();
     lignes.forEach(l => {
-      const vals = valeursCellule(l[colId]);
+      const vals = valeursLigne(l, colonnes);
       (vals.length ? vals : [VIDE]).forEach(v => comptes.set(v, (comptes.get(v) || 0) + 1));
     });
     dejaCochees.forEach(v => { if (!speciales.includes(v) && !comptes.has(v)) comptes.set(v, 0); });
@@ -106,16 +150,33 @@
       .sort((a, b) => (rang(a.valeur) - rang(b.valeur)) || a.valeur.localeCompare(b.valeur, 'fr'));
   }
 
-  /** Copie indépendante d'une liste de filtres (pour une vue, une annulation…). */
+  /**
+   * Copie indépendante d'une liste de filtres (pour une vue, une annulation…).
+   * `ou` n'est recopié que s'il contient une colonne (#281) : un filtre sur
+   * une seule colonne garde exactement son ancien format.
+   */
   function copier(filtres) {
-    return (filtres || []).map(f => ({ col: f.col, op: f.op, valeurs: [...f.valeurs] }));
+    return (filtres || []).map(f => {
+      const copie = { col: f.col, op: f.op, valeurs: [...f.valeurs] };
+      const autres = colonnesDe(f).slice(1);
+      if (autres.length) copie.ou = autres;
+      return copie;
+    });
   }
 
-  /** Résumé comparable d'une liste de filtres (filtres vides et ordre des valeurs ignorés). */
+  /**
+   * Résumé comparable d'une liste de filtres (filtres vides et ordre des
+   * valeurs ignorés). Les colonnes `ou` n'y figurent que si elles existent,
+   * triées : une vue enregistrée avant #281 garde la même signature.
+   */
   function signature(filtres) {
     return JSON.stringify((filtres || [])
       .filter(f => f.valeurs.length > 0)
-      .map(f => [f.col, f.op, [...f.valeurs].sort()]));
+      .map(f => {
+        const autres = colonnesDe(f).slice(1).sort();
+        const resume = [f.col, f.op, [...f.valeurs].sort()];
+        return autres.length ? [...resume, autres] : resume;
+      }));
   }
 
   /* ── 2. Attributs d'une référence (#223, #226) ─────────────── */
@@ -235,6 +296,8 @@
    * Valeurs à préremplir dans une nouvelle carte : pour chaque filtre
    * « est » qui ne coche qu'une valeur (autre que « (vide) »), cette valeur.
    * Un filtre à plusieurs valeurs ne préremplit rien : on ne sait pas laquelle choisir.
+   * Un filtre sur plusieurs colonnes (#281) non plus : on ne sait pas laquelle
+   * remplir (chef de projet ou contributeur ?).
    * @param {(valeurs: string[]) => string[]} [remplacer] - valeurs spéciales
    *   du widget (« 👤 Moi » → nom de la personne déclarée)
    * @returns {Object<string, string>} { colId: valeur }
@@ -242,7 +305,7 @@
   function valeursAPreremplir(filtres, remplacer = (v) => v) {
     const resultat = {};
     (filtres || []).forEach(f => {
-      if (f.op !== 'est' || f.col in resultat) return;
+      if (f.op !== 'est' || f.col in resultat || colonnesDe(f).length > 1) return;
       const valeurs = remplacer(f.valeurs);
       if (valeurs.length === 1 && valeurs[0] !== VIDE) resultat[f.col] = valeurs[0];
     });
@@ -252,20 +315,24 @@
   /**
    * Une carte qui porte `valeur` dans la colonne `colId` passerait-elle les
    * filtres de cette colonne ? (Les filtres des autres colonnes ne comptent pas.)
+   * Un filtre sur plusieurs colonnes (#281) est jugé sur `colId` seule : avec
+   * « Chef de projet ou Contributeurs est : Alice », Alice passe en tête du
+   * menu du chef de projet, même si un contributeur suffirait à garder la carte.
    */
   function valeurDansLaVue(filtres, colId, valeur, remplacer = (v) => v) {
-    return (filtres || []).every(f => f.col !== colId || ligneRespecte({ [colId]: valeur }, f, remplacer));
+    return (filtres || []).every(f =>
+      !colonnesDe(f).includes(colId) || ligneRespecte({ [colId]: valeur }, f, remplacer));
   }
 
   /**
    * Filtres qu'une carte en préparation ne respecte pas. Seuls sont jugés
-   * les filtres d'une colonne dont la carte donne la valeur (clé présente
-   * dans `carte`, '' si elle restera vide) : une colonne calculée par une
-   * formule, inconnue avant la création, est laissée de côté.
+   * les filtres dont la carte donne la valeur de TOUTES les colonnes (clé
+   * présente dans `carte`, '' si elle restera vide) : une colonne calculée
+   * par une formule, inconnue avant la création, est laissée de côté.
    */
   function filtresNonRespectes(carte, filtres, remplacer = (v) => v) {
     return (filtres || []).filter(f =>
-      f.valeurs.length > 0 && (f.col in carte) && !ligneRespecte(carte, f, remplacer));
+      f.valeurs.length > 0 && colonnesDe(f).every(c => c in carte) && !ligneRespecte(carte, f, remplacer));
   }
 
   /** Libellé du séparateur des menus, entre les valeurs de la vue et les autres. */
@@ -330,13 +397,15 @@
    *
    * @param {object} o
    * @param {HTMLElement} o.zone - où construire le panneau
-   * @param {() => Array<{colId, label}>} o.colonnes - colonnes filtrables
+   * @param {() => Array<{colId, label, type}>} o.colonnes - colonnes filtrables ;
+   *   `type` (type Grist) dit quelles colonnes peuvent être réunies par « ou » (#281)
    * @param {() => object[]} o.filtres - liste des filtres du widget (lue à chaque fois)
    * @param {(liste) => void} o.remplacerFiltres - remplace cette liste
    * @param {() => object[]} o.lignes - lignes comptées et lues pour les attributs
-   * @param {(colId, cochees) => Array<{valeur, nb}>} [o.valeursProposees] - à
-   *   fournir pour ajouter des valeurs spéciales (« 👤 Moi ») ; par défaut,
-   *   Filtres.valeursProposees sur o.lignes() et o.choixDe(colId)
+   * @param {(colonnes: string[], cochees) => Array<{valeur, nb}>} [o.valeursProposees] - à
+   *   fournir pour ajouter des valeurs spéciales (« 👤 Moi ») ; reçoit les
+   *   colonnes du filtre (une seule, ou plusieurs réunies par « ou ») ; par
+   *   défaut, Filtres.valeursProposees sur o.lignes() et les choix o.choixDe
    * @param {(colId) => string[]|undefined} [o.choixDe] - choix déclarés (ordre, #236)
    * @param {(colId, texte) => ({fond, texte}|null)} [o.styleChoix] - couleur Grist d'un choix
    * @param {(valeur, detaille) => string} [o.libelleValeur] - texte d'une valeur
@@ -354,8 +423,10 @@
     const attributsDe   = o.attributsDe   || (() => []);
     const surChangement = o.surChangement || (() => {});
     const surEtiquettes = o.surEtiquettes || (() => {});
+    // Choix déclarés de toutes les colonnes du filtre, dans l'ordre des colonnes
+    const choixDesColonnes = (colonnes) => [...new Set(colonnes.flatMap(c => choixDe(c) || []))];
     const proposer = o.valeursProposees
-      || ((colId, cochees) => valeursProposees(o.lignes(), colId, cochees, [], choixDe(colId)));
+      || ((colonnes, cochees) => valeursProposees(o.lignes(), colonnes, cochees, [], choixDesColonnes(colonnes)));
 
     let edite = null;   // filtre en cours de modification (null : panneau fermé)
     let ordre = [];     // valeurs du panneau : [{ valeur, nb, morceaux, detail }]
@@ -364,6 +435,9 @@
     const etiquettes = el('div', { id: 'filtres-actifs', className: 'filtres-actifs' });
     const ajouter = el('button', { id: 'filtre-ajouter', className: 'filtre-ajouter', type: 'button', textContent: '＋ Filtre' });
     const colonne = el('select', { id: 'filtre-colonne', className: 'filter-select', title: 'Colonne' });
+    // Autres colonnes réunies par « ou » (#281) : « ou [colonne ▾] ✕ », puis « ＋ ou »
+    const autres = el('span', { id: 'filtre-autres', className: 'filtre-autres' });
+    const ajouterOu = el('button', { id: 'filtre-ajouter-ou', className: 'filtre-lien', type: 'button', textContent: '＋ ou' });
     const ops = el('div', { className: 'filtre-ops' });
     [['est', 'est'], ['nestpas', "n'est pas"]].forEach(([op, texte]) => {
       const b = el('button', { className: 'filtre-op', type: 'button', textContent: texte });
@@ -381,8 +455,8 @@
     const supprimerBouton = el('button', { id: 'filtre-supprimer', className: 'filtre-lien danger', type: 'button',
       textContent: 'Supprimer le filtre' });
     const pop = el('div', { id: 'filtre-popover', className: 'filtre-popover hidden' },
-      // Ligne 1 (#226) : colonne, opérateur, recherche (qui passe à la ligne si la place manque)
-      el('div', { className: 'filtre-entete' }, colonne, ops, recherche),
+      // Ligne 1 (#226) : colonne(s), opérateur, recherche (qui passe à la ligne si la place manque)
+      el('div', { className: 'filtre-entete' }, colonne, autres, ajouterOu, ops, recherche),
       // Ligne 2 (#226) : outils et compteur à gauche, « Afficher » à droite
       el('div', { className: 'filtre-outils' }, tout, aucun, compte, afficher),
       valeurs,
@@ -392,10 +466,15 @@
     const libelleColonne = (colId) => (o.colonnes().find(c => c.colId === colId) || {}).label || colId;
     const texteOp = (op) => op === 'est' ? 'est' : "n'est pas";
 
+    /** Colonnes d'un filtre en toutes lettres : « Chef de projet ou Contributeurs » (#281). */
+    function libelleColonnes(filtre) {
+      return colonnesDe(filtre).map(libelleColonne).join(' ou ');
+    }
+
     /** Résumé d'un filtre : « EPIC est : A, B » (… si aucune valeur cochée). */
     function resume(filtre, vide = '…') {
       const noms = filtre.valeurs.map(v => libelleValeur(v));
-      return `${libelleColonne(filtre.col)} ${texteOp(filtre.op)} : ${noms.join(', ') || vide}`;
+      return `${libelleColonnes(filtre)} ${texteOp(filtre.op)} : ${noms.join(', ') || vide}`;
     }
 
     // ── Attributs (#223, #226)
@@ -463,7 +542,7 @@
       const colonnes = o.colonnes();
       if (colonnes.length === 0) return;
       fermer();
-      const dejaFiltrees = o.filtres().map(f => f.col);
+      const dejaFiltrees = o.filtres().flatMap(colonnesDe);
       const c = colonnes.find(c => !dejaFiltrees.includes(c.colId)) || colonnes[0];
       const filtre = { col: c.colId, op: 'est', valeurs: [] };
       o.filtres().push(filtre);
@@ -483,6 +562,7 @@
       colonne.replaceChildren(...o.colonnes().map(c => el('option', { value: c.colId, textContent: c.label })));
       colonne.value = filtre.col;
       recherche.value = '';
+      dessinerAutres();
       calculerOrdre();
       remplir();
       pop.classList.remove('hidden');
@@ -500,6 +580,56 @@
       dessinerEtiquettes();
     }
 
+    // ── Autres colonnes, réunies par « ou » (#281)
+
+    /** Type Grist d'une colonne filtrable ('' s'il est inconnu). */
+    const typeColonne = (colId) => (o.colonnes().find(c => c.colId === colId) || {}).type || '';
+
+    /**
+     * Colonnes qui peuvent rejoindre le filtre édité : même nature que sa
+     * première colonne (même table visée, ou des choix), pas déjà dans le filtre.
+     * `garder` : colonne à garder dans la liste (celle d'une liste déroulante déjà posée).
+     */
+    function colonnesReunissables(garder) {
+      const nature = natureColonne(typeColonne(edite.col));
+      const deja = colonnesDe(edite);
+      return o.colonnes().filter(c =>
+        c.colId === garder || (!deja.includes(c.colId) && natureColonne(c.type) === nature));
+    }
+
+    /** Remplace les colonnes « ou » du filtre édité ; une liste vide retire la propriété. */
+    function definirAutres(liste) {
+      if (liste.length) edite.ou = liste;
+      else delete edite.ou;
+      dessinerAutres();
+      calculerOrdre();
+      remplir();
+      dessinerEtiquettes();
+      surChangement();
+    }
+
+    /** (Re)dessine « ou [colonne ▾] ✕ » pour chaque colonne réunie, et l'état de « ＋ ou ». */
+    function dessinerAutres() {
+      autres.replaceChildren();
+      const liste = colonnesDe(edite).slice(1);
+      liste.forEach((colId, i) => {
+        const choix = el('select', { className: 'filter-select', title: 'Autre colonne lue par ce filtre' });
+        choix.append(...colonnesReunissables(colId).map(c => el('option', { value: c.colId, textContent: c.label })));
+        choix.value = colId;
+        // Changer de colonne garde les valeurs cochées : les deux colonnes visent les mêmes objets
+        choix.addEventListener('change', () => definirAutres(liste.map((c, j) => j === i ? choix.value : c)));
+        const retirer = el('button', { className: 'filtre-ou-x', type: 'button', textContent: '✕',
+          title: 'Ne plus lire cette colonne' });
+        retirer.addEventListener('click', () => definirAutres(liste.filter((c, j) => j !== i)));
+        autres.append(el('span', { className: 'filtre-ou' }, el('span', { className: 'filtre-ou-mot', textContent: 'ou' }), choix, retirer));
+      });
+      const possibles = colonnesReunissables();
+      ajouterOu.disabled = possibles.length === 0;
+      ajouterOu.title = possibles.length
+        ? 'Lire aussi une autre colonne : une carte passe si l\'une OU l\'autre porte une valeur cochée'
+        : 'Aucune autre colonne de même nature (mêmes objets visés, ou des choix)';
+    }
+
     // ── Valeurs
 
     /**
@@ -508,7 +638,7 @@
      * sous la souris à chaque case cochée.
      */
     function calculerOrdre() {
-      const proposees = proposer(edite.col, edite.valeurs);
+      const proposees = proposer(colonnesDe(edite), edite.valeurs);
       ordre = [
         ...proposees.filter(p => edite.valeurs.includes(p.valeur)),
         ...proposees.filter(p => !edite.valeurs.includes(p.valeur)),
@@ -535,8 +665,10 @@
         caseACocher.addEventListener('change', () => basculer(valeur, caseACocher.checked));
         const texte = libelleValeur(valeur, true);
         const nom = el('span', { className: 'filtre-valeur-nom', title: texte });
-        // Choix coloré dans Grist (#236) : en pastille, comme dans Grist
-        const style = valeur === VIDE || special ? null : styleChoix(edite.col, valeur);
+        // Choix coloré dans Grist (#236) : en pastille, comme dans Grist ;
+        // filtre sur plusieurs colonnes (#281) : couleur de la première qui en a une
+        const style = valeur === VIDE || special ? null
+          : colonnesDe(edite).map(c => styleChoix(c, valeur)).find(Boolean) || null;
         if (style) {
           const pastille = el('span', { className: 'filtre-valeur-pastille', textContent: texte });
           pastille.style.background = style.fond || '';
@@ -584,10 +716,13 @@
     // ── Événements
     ajouter.addEventListener('click', ajouterFiltre);
     colonne.addEventListener('change', () => {
-      // Nouvelle colonne : les valeurs cochées n'ont plus de sens, on repart de zéro
+      // Nouvelle colonne : les valeurs cochées n'ont plus de sens, on repart de
+      // zéro ; les colonnes « ou » aussi, qui ne sont peut-être plus de même nature
       edite.col = colonne.value;
       edite.valeurs = [];
+      delete edite.ou;
       recherche.value = '';
+      dessinerAutres();
       calculerOrdre();
       remplir();
       surChangement();
@@ -597,6 +732,11 @@
       remplir();
       surChangement();
     }));
+    // « ＋ ou » : ajoute la première colonne de même nature pas encore lue (#281)
+    ajouterOu.addEventListener('click', () => {
+      const premiere = colonnesReunissables()[0];
+      if (premiere) definirAutres([...colonnesDe(edite).slice(1), premiere.colId]);
+    });
     recherche.addEventListener('input', remplir);
     tout.addEventListener('click', () => cocherVisibles(true));
     aucun.addEventListener('click', () => cocherVisibles(false));
@@ -615,7 +755,7 @@
     });
 
     return {
-      ouvrir, fermer, supprimer, resume, dessinerEtiquettes, definirAttributs, attributsAffiches,
+      ouvrir, fermer, supprimer, resume, libelleColonnes, dessinerEtiquettes, definirAttributs, attributsAffiches,
       ajouter: ajouterFiltre,
       /** Filtre en cours de modification, ou null. */
       edite: () => edite,
@@ -625,7 +765,7 @@
   // Seul objet rendu visible au reste de la page.
   window.Filtres = {
     VIDE, LIBELLE_VIDE,
-    valeursCellule, ligneRespecte, valeursProposees, copier, signature,
+    valeursCellule, colonnesDe, natureColonne, ligneRespecte, valeursProposees, copier, signature,
     texteAttribut, morceauxParValeur, texteMorceaux, memoireAttributs,
     valeursAPreremplir, valeurDansLaVue, filtresNonRespectes, rangerSelonVue, dessinerAvisVue, HORS_VUE,
     creerPanneau,

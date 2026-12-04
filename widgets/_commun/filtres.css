@@ -48,6 +48,17 @@
    de 160 px, elle passe à la ligne et occupe toute la largeur */
 .filtre-entete { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .filtre-entete .filter-select { flex: 0 1 auto; max-width: 200px; }
+/* Autres colonnes réunies par « ou » (#281) : « ou [colonne ▾] ✕ » */
+.filtre-autres { display: contents; }
+.filtre-autres:empty { display: none; }
+.filtre-ou { display: inline-flex; align-items: center; gap: 4px; }
+.filtre-ou-mot { font-size: 12px; color: var(--text-muted); font-style: italic; }
+.filtre-ou-x {
+  border: none; background: none; cursor: pointer; padding: 0 2px;
+  font-size: 11px; color: var(--text-muted);
+}
+.filtre-ou-x:hover { color: var(--danger); }
+#filtre-ajouter-ou:disabled { opacity: .5; cursor: default; text-decoration: none; }
 .filtre-entete .filtre-recherche { flex: 1 1 160px; width: auto; min-width: 0; }
 .filtre-ops { display: flex; border: 1.5px solid var(--border); border-radius: 8px; overflow: hidden; flex-shrink: 0; }
 .filtre-op {
