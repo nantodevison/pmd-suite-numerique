@@ -287,7 +287,8 @@
     <button id="fv-supprimer" class="filtre-lien danger fv-supprimer">🗑 Supprimer la vue</button>`;
   const HTML_ONGLET_FILTRES = `
     <h3 class="config-etape">Filtres</h3>
-    <p class="config-aide">Une carte doit respecter tous les filtres. Cliquez sur une étiquette pour la modifier.</p>`;
+    <p class="config-aide">Une carte doit respecter tous les filtres. Cliquez sur une étiquette pour la modifier.
+      « ＋ ou » fait lire plusieurs colonnes à un même filtre (ex. chef de projet ou contributeur).</p>`;
 
   /**
    * Construit l'interface des vues d'un widget, branchée sur le registre `R`.

@@ -1655,7 +1655,8 @@ function majAvisVue(ligne) {
     preremplies: Object.keys(vue.affichees)
       .filter(colId => !pastilles.includes(colId))
       .map(colId => ({ libelle: libelleFiltre(colId), valeur: elementsAffiches(colId, ligne[colId]).join(', ') })),
-    masqueePar: [...new Set(masquee.map(f => libelleFiltre(f.col)))],
+    // « Chef de projet ou Contributeurs » pour un filtre sur plusieurs colonnes (#281)
+    masqueePar: [...new Set(masquee.map(f => Filtres.colonnesDe(f).map(libelleFiltre).join(' ou ')))],
   });
 }
 

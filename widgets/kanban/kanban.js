@@ -1227,16 +1227,20 @@ function carteRespecte(record, filtre) {
 }
 
 /**
- * Valeurs proposées pour une colonne : celles des cartes du projet, avec
+ * Valeurs proposées pour un filtre : celles des cartes du projet, avec
  * leur nombre de cartes, plus les valeurs déjà cochées.
+ * @param {string|string[]} colonnes - colonne du filtre, ou ses colonnes
+ *   réunies par « ou » (#281) : leurs valeurs sont réunies
  * @returns {Array<{valeur:string, nb:number}>} « 👤 Moi » puis « (vide) » en tête, puis
  *   les choix dans l'ordre de Grist (#236), puis les autres valeurs de A à Z
  */
-function valeursProposees(colId, dejaCochees) {
-  const proposees = Filtres.valeursProposees(recordsDuProjet(), colId, dejaCochees, [MOI], STATE.choix[colId]);
-  // « 👤 Moi » tout en tête pour la colonne « Assigné à » (#202), avec le
-  // nombre de cartes de la personne déclarée
-  if ((colId === STATE.mapping.assigne && REFS.assigne) || dejaCochees.includes(MOI)) {
+function valeursProposees(colonnes, dejaCochees) {
+  const cols = [].concat(colonnes);
+  const choix = [...new Set(cols.flatMap(c => STATE.choix[c] || []))];
+  const proposees = Filtres.valeursProposees(recordsDuProjet(), cols, dejaCochees, [MOI], choix);
+  // « 👤 Moi » tout en tête quand le filtre lit la colonne « Assigné à » (#202),
+  // avec le nombre de cartes de la personne déclarée
+  if ((cols.includes(STATE.mapping.assigne) && REFS.assigne) || dejaCochees.includes(MOI)) {
     const nom = nomMoi();
     const sienne = nom ? proposees.find(p => p.valeur === nom) : null;
     proposees.unshift({ valeur: MOI, nb: sienne ? sienne.nb : 0 });
@@ -2099,7 +2103,8 @@ function majAvisVue() {
   const masquee = Filtres.filtresNonRespectes(carteDuFormulaire(), STATE.filters, remplacerMoi);
   Filtres.dessinerAvisVue(zone, {
     preremplies: STATE.addModal.vue.cachees.map(c => ({ libelle: c.libelle, valeur: c.affichee })),
-    masqueePar:  [...new Set(masquee.map(f => libelleColonne(f.col)))],
+    // « Chef de projet ou Contributeurs » pour un filtre sur plusieurs colonnes (#281)
+    masqueePar:  [...new Set(masquee.map(f => Filtres.colonnesDe(f).map(libelleColonne).join(' ou ')))],
   });
 }
 

@@ -164,7 +164,10 @@ la place manque), « ＋ Vue », « 🔽 Filtres », « ⇅ Trier » et « ▤ R
 - **Filtres** : sur toute colonne Choix, Choix multiple, Référence ou Liste de
   références de la table, associée au widget ou non (Projet, Assigné à,
   Priorité…). « est » / « n'est pas », plusieurs valeurs cochées (« ou »),
-  plusieurs filtres (« et »). Les choix suivent l'ordre et les couleurs de
+  plusieurs filtres (« et »). **＋ ou** (#281) réunit plusieurs colonnes de
+  même nature dans un filtre (« Chef de projet ou Contributeurs est :
+  Alice ») : une carte passe si l'une d'elles porte une valeur cochée ;
+  un tel filtre ne préremplit pas « + Nouvelle carte ». Les choix suivent l'ordre et les couleurs de
   Grist. Pour une référence, « Afficher ▾ » montre des attributs de l'objet
   visé, lus dans les colonnes rapportées de la table (`$Projet.Etat`).
 - **Tri** (#232) : sur n'importe quelle colonne de la table, ou le numéro de
