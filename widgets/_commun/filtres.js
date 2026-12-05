@@ -30,6 +30,10 @@
    des filtres, « ＋ Filtre » et l'éditeur d'un filtre ; styles dans
    filtres.css. Un choix coloré dans Grist s'y affiche en pastille, et les
    valeurs d'une colonne Choix suivent l'ordre des choix (#236).
+   Toutes les valeurs possibles sont proposées (#302) : celles des lignes,
+   avec leur nombre, puis, grisées à 0, les choix déclarés et les lignes
+   de la table visée par une référence qu'aucune ligne ne porte encore
+   (option valeursPossibles, fournie par le widget).
 
    Nouvelle carte (#186) : préremplissage d'après les filtres « est »,
    menus rangés « dans la vue » / « hors de la vue », avis si la carte
@@ -148,6 +152,32 @@
     return [...comptes.entries()]
       .map(([valeur, nb]) => ({ valeur, nb }))
       .sort((a, b) => (rang(a.valeur) - rang(b.valeur)) || a.valeur.localeCompare(b.valeur, 'fr'));
+  }
+
+  /**
+   * Valeurs possibles qu'aucune ligne ne porte (#302) : à ajouter, avec 0,
+   * en fin de liste du panneau. Exemple : un filtre sur « Projet » propose
+   * aussi les projets qui n'ont encore aucune carte, pour préparer une vue
+   * avant la première carte. Rangées comme les autres : les choix dans
+   * l'ordre de Grist, puis le reste de A à Z.
+   * @param {Array<{valeur}>} proposees - valeurs déjà proposées (valeursProposees)
+   * @param {string[]} possibles - toutes les valeurs possibles (choix déclarés,
+   *   noms des lignes de la table visée par une référence)
+   * @param {string[]} [choix] - choix déclarés, pour l'ordre
+   * @returns {Array<{valeur:string, nb:0}>}
+   */
+  function valeursAbsentes(proposees, possibles, choix = []) {
+    const deja = new Set(proposees.map(p => p.valeur));
+    const absentes = [...new Set((possibles || [])
+      .flatMap(v => valeursCellule(v)))]          // nettoyées comme celles des lignes
+      .filter(v => !deja.has(v));
+    const rang = (v) => {
+      const i = (choix || []).indexOf(v);
+      return i === -1 ? Infinity : i;
+    };
+    return absentes
+      .sort((a, b) => (rang(a) - rang(b)) || a.localeCompare(b, 'fr'))
+      .map(valeur => ({ valeur, nb: 0 }));
   }
 
   /**
@@ -407,6 +437,12 @@
    *   colonnes du filtre (une seule, ou plusieurs réunies par « ou ») ; par
    *   défaut, Filtres.valeursProposees sur o.lignes() et les choix o.choixDe
    * @param {(colId) => string[]|undefined} [o.choixDe] - choix déclarés (ordre, #236)
+   * @param {(colonnes: string[]) => string[]|Promise<string[]>} [o.valeursPossibles] -
+   *   toutes les valeurs que peuvent prendre les colonnes du filtre (#302),
+   *   même si aucune ligne ne les porte : celles qui manquent sont ajoutées
+   *   en fin de liste, avec 0, en grisé. Peut être une promesse (lecture de
+   *   la table visée par une référence) : la liste se complète à son arrivée.
+   *   Par défaut, les choix déclarés (o.choixDe)
    * @param {(colId, texte) => ({fond, texte}|null)} [o.styleChoix] - couleur Grist d'un choix
    * @param {(valeur, detaille) => string} [o.libelleValeur] - texte d'une valeur
    * @param {(valeur) => string} [o.classeValeur] - classe CSS en plus pour une valeur ('moi'…)
@@ -427,9 +463,11 @@
     const choixDesColonnes = (colonnes) => [...new Set(colonnes.flatMap(c => choixDe(c) || []))];
     const proposer = o.valeursProposees
       || ((colonnes, cochees) => valeursProposees(o.lignes(), colonnes, cochees, [], choixDesColonnes(colonnes)));
+    const possiblesDe = o.valeursPossibles || choixDesColonnes;
 
     let edite = null;   // filtre en cours de modification (null : panneau fermé)
     let ordre = [];     // valeurs du panneau : [{ valeur, nb, morceaux, detail }]
+    let calcul = 0;     // numéro du dernier calcul de l'ordre (voir completerOrdre)
 
     // ── Construction (mêmes identifiants et classes que l'ancien HTML du Kanban)
     const etiquettes = el('div', { id: 'filtres-actifs', className: 'filtres-actifs' });
@@ -644,6 +682,31 @@
         ...proposees.filter(p => !edite.valeurs.includes(p.valeur)),
       ];
       calculerDetails();
+      completerOrdre();
+    }
+
+    /**
+     * Ajoute en fin de liste les valeurs possibles qu'aucune ligne ne porte
+     * (#302). Les valeurs possibles peuvent arriver plus tard (promesse) :
+     * on ne les ajoute que si le panneau montre encore le même calcul (même
+     * filtre, mêmes colonnes), sinon elles sont simplement oubliées.
+     */
+    async function completerOrdre() {
+      const numero = ++calcul;
+      const colonnes = colonnesDe(edite);
+      let possibles;
+      try {
+        possibles = await possiblesDe(colonnes);
+      } catch (err) {
+        console.warn('Filtres – valeurs possibles illisibles, seules celles des lignes sont proposées :', err);
+        return;
+      }
+      if (numero !== calcul || !edite) return;   // panneau fermé ou recalculé entre-temps
+      const absentes = valeursAbsentes(ordre, possibles, choixDesColonnes(colonnes));
+      if (!absentes.length) return;
+      ordre.push(...absentes);
+      calculerDetails();
+      remplir();
     }
 
     /** Valeurs affichées compte tenu de la recherche (qui porte aussi sur les attributs, #223). */
@@ -681,8 +744,11 @@
         const attributs = el('span', { className: 'filtre-valeur-detail', title: detail || '' });
         if (window.Fiche) Fiche.dessinerAttributs(attributs, morceaux || []);
         const nombre = el('span', { className: 'filtre-valeur-nb', textContent: nb });
+        // Valeur qu'aucune ligne ne porte (0) : grisée (#302)
+        const classe = valeur === VIDE ? ' vide' : special ? ' ' + special : nb === 0 ? ' absente' : '';
         valeurs.append(el('label', {
-          className: 'filtre-valeur' + (valeur === VIDE ? ' vide' : special ? ' ' + special : ''),
+          className: 'filtre-valeur' + classe,
+          title: classe === ' absente' ? 'Aucune ligne ne porte cette valeur pour l\'instant' : '',
         }, caseACocher, nom, attributs, nombre));
       });
       if (liste.length === 0) {
@@ -765,7 +831,7 @@
   // Seul objet rendu visible au reste de la page.
   window.Filtres = {
     VIDE, LIBELLE_VIDE,
-    valeursCellule, colonnesDe, natureColonne, ligneRespecte, valeursProposees, copier, signature,
+    valeursCellule, colonnesDe, natureColonne, ligneRespecte, valeursProposees, valeursAbsentes, copier, signature,
     texteAttribut, morceauxParValeur, texteMorceaux, memoireAttributs,
     valeursAPreremplir, valeurDansLaVue, filtresNonRespectes, rangerSelonVue, dessinerAvisVue, HORS_VUE,
     creerPanneau,

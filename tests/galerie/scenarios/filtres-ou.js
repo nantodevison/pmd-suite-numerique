@@ -29,7 +29,10 @@ Banc.lancer(async () => {
   ok('« ou [Thèmes ▾] ✕ » affiché', autres().length === 1 && visible(autres()[0]) && autres()[0].value === 'Themes');
   ok('liste « ou » : les choix seulement (ni Projet, ni Rédacteurs…)',
     [...autres()[0].options].map(o => o.textContent).join() === 'Thèmes', [...autres()[0].options].map(o => o.textContent).join());
-  ok('valeurs des deux colonnes réunies, dans l\'ordre des choix', noms().join('|') === '(vide)|Now|Later|Guide', noms().join('|'));
+  ok('valeurs des deux colonnes réunies, dans l\'ordre des choix', noms().join('|') === '(vide)|Now|Later|Guide|Site|Formation', noms().join('|'));
+  // #302 : les choix déclarés qu'aucune carte ne porte viennent en fin de liste, grisés, à 0
+  const absentes = () => $$('#filtre-valeurs .filtre-valeur.absente .filtre-valeur-nom').map(n => n.textContent);
+  ok('#302 : choix jamais utilisés grisés en fin de liste', absentes().join('|') === 'Site|Formation', absentes().join('|'));
 
   await cocher('Guide');
   ok('« Guide » (dans Thèmes) : carte 1', cartes() === '1', cartes());

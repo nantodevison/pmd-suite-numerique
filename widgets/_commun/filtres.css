@@ -88,6 +88,9 @@
 .filtre-valeur.vide .filtre-valeur-nom { font-style: italic; color: var(--text-muted); }
 .filtre-valeur-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filtre-valeur-nb { font-size: 11px; color: var(--text-muted); }
+/* Valeur possible qu'aucune ligne ne porte encore (#302) : grisée, en fin de liste */
+.filtre-valeur.absente .filtre-valeur-nom { color: var(--text-muted); }
+.filtre-valeur.absente .filtre-valeur-pastille { opacity: .55; }
 /* Ligne 2 du panneau (#226) : le compteur suit « Aucun », le bouton
    « Afficher » est poussé à droite ; il passe à la ligne si la place manque */
 #filtre-popover .filtre-outils { flex-wrap: wrap; row-gap: 4px; }

@@ -1463,6 +1463,8 @@ function creerPanneauFiltres(zone) {
     attributsDe,
     // « 👤 Moi » (#297) : proposé en tête sur les colonnes des personnes
     valeursProposees,
+    // Toutes les valeurs possibles, même sans carte (#302)
+    valeursPossibles,
     libelleValeur:    (v, detaille) => (v === MOI ? Moi.libelle(detaille, nomMoi())
       : v === Filtres.VIDE ? Filtres.LIBELLE_VIDE : v),
     classeValeur:     (v) => (v === MOI ? 'speciale moi' : ''),
@@ -2419,6 +2421,29 @@ function valeursProposees(colonnes, dejaCochees) {
     proposees.unshift({ valeur: MOI, nb: sienne ? sienne.nb : 0 });
   }
   return proposees;
+}
+
+/**
+ * Toutes les valeurs que peuvent prendre les colonnes d'un filtre (#302),
+ * même si aucune carte ne les porte : les choix déclarés d'une colonne
+ * Choix, toutes les lignes de la table visée par une référence (ex. tous
+ * les projets, pas seulement ceux qui ont déjà un EPIC). Le panneau
+ * (../_commun/filtres.js) ajoute celles qui manquent, grisées, à 0.
+ * La structure est relue à chaque fois : une ligne ajoutée dans Grist
+ * depuis l'ouverture du widget est proposée.
+ * @param {string[]} colonnes - colonne(s) du filtre, réunies par « ou » (#281)
+ */
+async function valeursPossibles(colonnes) {
+  const choix = colonnes.flatMap(c => info(c).choix || []);
+  const references = colonnes.filter(c => /^Ref(List)?:/.test(info(c).type || ''));
+  if (!references.length) return choix;
+  const doc = await Colonnes.lireDocument();
+  const noms = [];
+  for (const c of references) {
+    const ref = await Colonnes.lireReference(doc, ETAT.table, c);
+    if (ref) noms.push(...ref.options.map(o => o.nom));
+  }
+  return [...choix, ...noms];
 }
 
 /* ══════════════════════════════════════════════════════════════
