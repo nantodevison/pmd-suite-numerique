@@ -188,8 +188,9 @@ grist.onRecords(async (lignes, colonnes) => {
   ETAT.lignes = completes;
   afficherGrille();
   // Fiche ouverte sans modification en cours : on la rafraîchit avec les
-  // nouvelles valeurs (par exemple juste après une sauvegarde).
-  if (ETAT.fiche.id !== null && !ficheModifiee()) remplirFiche(ETAT.fiche.id);
+  // nouvelles valeurs (par exemple juste après une sauvegarde). Pas pendant
+  // la consultation d'un objet lié (#240) : elle remplacerait l'objet par la carte.
+  if (ETAT.fiche.id !== null && !ficheModifiee() && !ETAT.fiche.consultation) remplirFiche(ETAT.fiche.id);
 }, { includeColumns: 'normal' });
 
 // Réglages du widget, enregistrés dans le document Grist (grist.setOption) :
@@ -269,30 +270,15 @@ async function completerLignes(lignes) {
 }
 
 /** Liste « encodée » par Grist ['L', a, b…] → [a, b…] ; autre valeur inchangée. */
-function decoderListe(v) {
-  return Array.isArray(v) && v[0] === 'L' ? v.slice(1) : v;
-}
+const decoderListe = (v) => Colonnes.decoderListe(v);
 
 /**
  * Fonction (valeur, rang) → valeur au format d'onRecords, pour la colonne `c`
- * lue par fetchTable dans `table`.
+ * lue par fetchTable dans `table` (module commun ../_commun/colonnes.js) :
+ * référence sous son nom, liste décodée.
  */
-async function convertisseur(c, table) {
-  const estRef = c.typeBase === 'Ref' || c.typeBase === 'RefList';
-  // Une référence qui n'affiche aucune colonne montre son numéro : rien à traduire.
-  if (!estRef || !c.colAffichee) return (v) => decoderListe(v);
-  // 1. Le nom affiché, déjà calculé par Grist dans sa colonne cachée
-  const noms = c.colAffichage && table[c.colAffichage];
-  if (noms) return (v, i) => (estErreur(v) ? v : decoderListe(noms[i]));
-  // 2. À défaut, on lit la table visée. Lecture mémorisée avec la structure :
-  //    un nom changé dans Grist n'apparaît qu'au rechargement du widget.
-  const ref = await Colonnes.lireReference(ETAT.doc, ETAT.table, c.colId);
-  const nom = (id) => (id ? ref.nom(id) || String(id) : '');
-  return (v) => {
-    if (estErreur(v)) return v;
-    const brute = decoderListe(v);
-    return Array.isArray(brute) ? brute.map(nom) : nom(brute);
-  };
+function convertisseur(c, table) {
+  return Colonnes.convertisseur(ETAT.doc, ETAT.table, c, table);
 }
 
 /**
@@ -1547,6 +1533,7 @@ function panneauOuvert() {
    ══════════════════════════════════════════════════════════════ */
 
 const panneau = () => document.getElementById('fiche');
+const piedFiche = () => panneau().querySelector('.fiche-panneau-pied');
 
 function ficheModifiee() { return Object.keys(ETAT.fiche.modifs).length > 0; }
 
@@ -1670,9 +1657,12 @@ function remplirFiche(id) {
   if (!ligne) { fermerFiche(true); return; }   // ligne supprimée ou filtrée entre-temps
   // Pastilles choisies mais pas encore sauvegardées (#206) : on repart de Grist
   ETAT.fiche.apercu = {};
+  // Pied « Sauvegarder / Annuler » : masqué pendant une consultation (#240)
+  piedFiche().hidden = false;
 
   // (« enteteFiche » et non « libelle » : ce nom désigne déjà une fonction)
   const enteteFiche = document.getElementById('fiche-libelle');
+  enteteFiche.classList.remove('en-consultation');
   enteteFiche.textContent = nouvelle ? 'Nouvelle carte' : 'Fiche';
   // Numéro de la carte (#244), comme dans la barre de la fiche du Kanban
   if (!nouvelle) {
@@ -1840,7 +1830,8 @@ function ligneEntete(colId, elements) {
    - objets triés selon ces attributs, dans l'ordre des choix de Grist ;
    - au survol : tous les attributs de l'objet, avec leur libellé ;
    - au-delà de 2 lignes : « + n autres ▾ » ouvre la liste complète ;
-   - objet de la même table que la Galerie : un clic ouvre sa fiche. */
+   - objet de la même table que la Galerie : un clic ouvre sa fiche ;
+   - objet d'une autre table : un clic l'affiche en lecture seule (#240). */
 
 /** Ligne d'objets liés de la colonne `colId` pour la carte `ligne`. */
 function ligneObjetsLies(colId, ligne) {
@@ -1956,7 +1947,9 @@ function dessinerObjetsLies(bloc, colId, ligne) {
     bloc.appendChild(vide);
     return;
   }
-  const ouvrable = info(colId).tableVisee === ETAT.table;
+  // Tout objet d'une référence s'ouvre : sa fiche s'il est de la même table
+  // (#184), sinon sa fiche de consultation, en lecture seule (#240)
+  const ouvrable = Boolean(info(colId).tableVisee);
   const puces = objets.map(o => {
     const puce = document.createElement(ouvrable ? 'button' : 'span');
     puce.className = 'fiche-liste-element fiche-lie' + (ouvrable ? ' fiche-lie-ouvrable' : '');
@@ -2034,16 +2027,22 @@ function limiterADeuxLignes(bloc, puces, plus) {
 }
 
 /**
- * Ouvre la fiche d'un objet lié de la même table que la Galerie (#184).
+ * Ouvre un objet lié de la fiche : sa fiche s'il est de la même table que
+ * la Galerie (#184), sinon sa fiche de consultation (#240).
  * Grist envoie les objets sous leur nom ; on relit la carte pour avoir leur
  * NUMÉRO, au même rang : deux objets homonymes ne se confondent pas.
+ * (Une référence simple donne un numéro seul, une liste une liste.)
  */
 async function ouvrirObjetLie(idCarte, colId, rang) {
   try {
     const table = await grist.docApi.fetchTable(ETAT.table);
     const ids = decoderListe(table[colId][table.id.indexOf(idCarte)]);
-    const id = Array.isArray(ids) ? ids[rang] : null;
-    if (!id) return;
+    const id = Array.isArray(ids) ? ids[rang] : (rang === 0 ? ids : null);
+    if (typeof id !== 'number' || !id) return;   // vide ou cellule en erreur
+    if (info(colId).tableVisee !== ETAT.table) {
+      await consulterObjet(idCarte, colId, id);
+      return;
+    }
     if (!ETAT.lignes.some(l => l.id === id)) {
       afficherToast('Cette carte n\'est pas envoyée à la Galerie (« Sélectionner par » ou filtre de la vue Grist)', 4000);
       return;
@@ -2053,6 +2052,61 @@ async function ouvrirObjetLie(idCarte, colId, rang) {
     console.warn('Galerie – objet lié introuvable :', err);
     afficherToast('⚠️ Impossible d\'ouvrir cet élément', 3000);
   }
+}
+
+/* ── Consultation d'un objet lié d'une autre table (#240) ────────
+   Un clic sur une tâche d'un EPIC l'affiche dans la fiche, à la place de la
+   carte, en LECTURE SEULE, avec « ← Retour à « … » » (ou Échap). Le dessin
+   est commun (../_commun/consultation.js) : tout est déduit de la structure
+   de la table visée. La modification viendra avec #300.
+   ETAT.fiche.consultation = { table, id, colId } pendant la consultation ;
+   ETAT.fiche.id reste celui de la carte, pour y revenir. */
+
+/**
+ * Affiche l'objet n° `id` de la colonne `colId` de la carte `idCarte`.
+ * L'objet est lu d'abord : si la lecture échoue, la carte reste telle quelle.
+ * Une carte modifiée demande confirmation : ses modifications seraient perdues.
+ */
+async function consulterObjet(idCarte, colId, id) {
+  const tableVisee = info(colId).tableVisee;
+  const objet = ETAT.doc ? await Consultation.lire(ETAT.doc, tableVisee, id) : null;
+  if (!objet) {
+    afficherToast('⚠️ Cet élément est introuvable (supprimé entre-temps ?)', 3500);
+    return;
+  }
+  if (ficheModifiee() && !Messages.abandonner('fiche')) return;
+  const carte = ETAT.lignes.find(l => l.id === idCarte);
+  ETAT.fiche = { id: idCarte, nouvelle: false, modifs: {}, consultation: { table: tableVisee, id, colId } };
+  majIndicateur();
+  piedFiche().hidden = true;   // rien à sauvegarder
+
+  // Barre de la fiche : « ← Retour à « carte » · Tâches #12 »
+  const entete = document.getElementById('fiche-libelle');
+  entete.classList.add('en-consultation');
+  const titreCarte = (carte && String(carte[ETAT.colonnes.Titre] ?? '').trim()) || `#${idCarte}`;
+  const retour = document.createElement('button');
+  retour.type = 'button';
+  retour.className = 'fiche-retour';
+  retour.textContent = `← Retour à « ${titreCarte} »`;
+  retour.title = `Revenir à la carte « ${titreCarte} » (Échap)`;
+  retour.addEventListener('click', retourCarte);
+  const numero = document.createElement('span');
+  numero.className = 'fiche-numero';
+  numero.textContent = `· ${libelle(colId)} #${id}`;
+  entete.replaceChildren(retour, numero);
+
+  // L'objet, avec pour titre la colonne qu'affiche la référence (ex. « Nom »)
+  Consultation.dessiner(document.getElementById('fiche-corps'), ETAT.doc, tableVisee, objet,
+    { colTitre: info(colId).colAffichee });
+  document.getElementById('fiche-corps').scrollTop = 0;
+}
+
+/** Quitte la consultation : la carte revient, relue (valeurs à jour). */
+function retourCarte() {
+  if (!ETAT.fiche.consultation) return;
+  const id = ETAT.fiche.id;
+  ETAT.fiche = { id, nouvelle: false, modifs: {} };
+  remplirFiche(id);
 }
 
 /**
@@ -2431,6 +2485,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (fenetreReglages().estOuverte() || fenetreAide().estOuverte() || UI_VUES.fenetre.estOuverte()) return;
     // Un panneau des vues ou un filtre ouvert : on le ferme, lui seul
     if (panneauOuvert()) { UI_VUES.fermerMenus(); return; }
+    // Consultation d'un objet lié (#240) : Échap ramène à la carte
+    if (ETAT.fiche.consultation) { retourCarte(); return; }
     if (panneau().classList.contains('open')) fermerFiche();
   });
 });

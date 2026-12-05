@@ -324,7 +324,17 @@ Associer une colonne **pièce jointe** (par exemple `Image`) au champ
     la liste complète, avec recherche ; un nom est coupé à ~40 caractères
     (en entier dans la bulle) ;
   - un objet de la **même table** que la Galerie (une carte qui renvoie à
-    une autre) s'ouvre d'un clic dans sa fiche.
+    une autre) s'ouvre d'un clic dans sa fiche ;
+  - un objet d'une **autre table** (une tâche d'un EPIC) s'affiche d'un clic
+    dans la fiche, **en lecture seule** (#240) : « ← Retour à « … » » (ou
+    Échap) ramène à la carte, avec demande de confirmation si la carte a
+    des modifications non sauvegardées. Tout est déduit de la structure de
+    sa table, rien n'est à régler : titre (la colonne qu'affiche la
+    référence), pastilles (choix, références, cases à cocher, dates, %),
+    « libellé : valeur » pour le reste, textes en Markdown. Colonnes vides,
+    pièces jointes et colonnes internes ne sont pas affichées ; la ligne
+    est relue à chaque clic. Dessin commun dans `_commun/consultation.js` ;
+    la modification depuis cette fiche est prévue (#300).
 - Les **cases à cocher** du texte principal (`- [ ] à faire`) se cochent d'un
   clic dans l'aperçu, puis s'enregistrent avec « ✓ Sauvegarder » ; elles
   restent grisées si la colonne est calculée par une formule.

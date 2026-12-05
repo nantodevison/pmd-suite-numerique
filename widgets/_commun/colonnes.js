@@ -23,6 +23,8 @@
        → { estListe: true, tableVisee: 'Contacts', options: [{ id, nom }…], nom(id), id(nom) }
      const lignes = await Colonnes.lireLignes(doc, 'EPICs');   // comme fetchTable, lu une fois
      await Colonnes.valeurAEcrire(doc, 'Taches', 'EPIC', 'Refonte')  → 12 (numéro à écrire)
+     const f = await Colonnes.convertisseur(doc, 'Taches', doc.colonne('Taches', 'EPIC'), table);
+     f(table.EPIC[i], i)  → 'Refonte' (valeur de fetchTable → valeur d'onRecords)
 
    FRAÎCHEUR : un `doc` est une photo du document à l'instant de sa lecture
    (structure, et tables lues ensuite par lireLignes / lireReference). Pour
@@ -230,6 +232,51 @@
     return c.estListe ? ['L', id] : id;
   }
 
+  /* ── Valeurs lues par fetchTable → valeurs affichées ──────────────
+     fetchTable donne les valeurs « brutes » : référence sous son NUMÉRO,
+     liste encodée ['L', a, b…]. onRecords, lui, donne le NOM affiché et une
+     liste simple. convertisseur passe du premier format au second, pour
+     qu'un widget puisse afficher une ligne lue par fetchTable comme une
+     ligne reçue de Grist (Galerie : colonnes non associées, #239 ; fiche de
+     consultation d'un objet lié, #240). */
+
+  /** Liste « encodée » par Grist ['L', a, b…] → [a, b…] ; autre valeur inchangée. */
+  function decoderListe(v) {
+    return Array.isArray(v) && v[0] === 'L' ? v.slice(1) : v;
+  }
+
+  /** Cellule en erreur, telle que la renvoie Grist : ['E', …] ou { name, message }. */
+  function estErreur(v) {
+    if (Array.isArray(v)) return v[0] === 'E';
+    return Boolean(v) && typeof v === 'object' && typeof v.name === 'string' && 'message' in v;
+  }
+
+  /**
+   * Fonction (valeur brute, rang) → valeur au format d'onRecords, pour la
+   * colonne `c` (description de doc.colonne) de la table `tableId`, lue par
+   * fetchTable dans `table`. Une référence devient son nom affiché :
+   *   1. lu dans la colonne cachée que Grist tient à jour (colAffichage),
+   *      si fetchTable l'a renvoyée — rien à lire de plus ;
+   *   2. sinon, dans la table visée (lireReference, lue une fois par `doc`).
+   * Une cellule en erreur est gardée telle quelle (Pastilles l'affiche « ⚠️ invalide »).
+   */
+  async function convertisseur(doc, tableId, c, table) {
+    const estRef = c.typeBase === 'Ref' || c.typeBase === 'RefList';
+    // Une référence qui n'affiche aucune colonne montre son numéro : rien à traduire.
+    if (!estRef || !c.colAffichee) return (v) => decoderListe(v);
+    const noms = c.colAffichage && table[c.colAffichage];
+    if (noms) return (v, i) => (estErreur(v) ? v : decoderListe(noms[i]));
+    // Lecture mémorisée avec la structure : un nom changé dans Grist
+    // n'apparaît qu'à la prochaine lecture du document.
+    const ref = await lireReference(doc, tableId, c.colId);
+    const nom = (id) => (id ? ref.nom(id) || String(id) : '');
+    return (v) => {
+      if (estErreur(v)) return v;
+      const brute = decoderListe(v);
+      return Array.isArray(brute) ? brute.map(nom) : nom(brute);
+    };
+  }
+
   // Seul objet rendu visible au reste de la page.
-  window.Colonnes = { lireDocument, lireLignes, lireReference, valeurAEcrire };
+  window.Colonnes = { lireDocument, lireLignes, lireReference, valeurAEcrire, decoderListe, convertisseur };
 })();

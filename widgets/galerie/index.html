@@ -398,7 +398,9 @@ button.fiche-lie-ouvrable:hover, button.fiche-lie-ouvrable:focus-visible { borde
       <ol class="aide-etapes">
         <li><strong>Cartes</strong> : cliquez sur une carte pour ouvrir sa <strong>fiche</strong>, lire et
           modifier son titre et son texte (en Markdown). Les <strong>pastilles</strong> (priorité, projet…)
-          se changent d'un clic, sur la carte comme dans la fiche ; la pastille ● change la couleur.</li>
+          se changent d'un clic, sur la carte comme dans la fiche ; la pastille ● change la couleur.
+          Dans la fiche, un clic sur un <strong>objet lié</strong> (une tâche d'un EPIC…) l'affiche
+          en lecture seule ; « ← Retour » ou Échap ramène à la carte.</li>
         <li><strong>+ Nouvelle carte</strong> : ouvre une fiche vide, préremplie avec le modèle de texte de ⚙.
           Un titre est exigé.</li>
         <li><strong>＋ Vue</strong> : crée une vue à partir de l'affichage actuel, <strong>🔒 pour vous</strong>
@@ -461,6 +463,8 @@ button.fiche-lie-ouvrable:hover, button.fiche-lie-ouvrable:focus-visible { borde
   <script src="../_commun/pastilles.js"></script>
   <!-- Structure du document (libellés, types, couleurs des choix), commune aux widgets -->
   <script src="../_commun/colonnes.js"></script>
+  <!-- Fiche de consultation d'un objet lié d'une autre table, en lecture seule (#240) -->
+  <script src="../_commun/consultation.js"></script>
   <!-- Condition de liste déroulante de Grist (#238) -->
   <script src="../_commun/condition.js"></script>
   <!-- Couleurs nommées des cartes (#241) -->

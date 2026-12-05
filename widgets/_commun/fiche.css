@@ -178,6 +178,31 @@ body .fiche-centre .fiche-contexte { grid-template-columns: max-content 1fr max-
   color: var(--text-muted, #718096);
 }
 
+/* ── Consultation d'un objet lié, en lecture seule (consultation.js, #240) ──
+   Titre, pastilles, paires « libellé : valeur », puis les textes en Markdown. */
+.consultation { display: flex; flex-direction: column; gap: 14px; }
+.consultation-titre { overflow-wrap: anywhere; }
+.consultation-pastilles { display: flex; flex-wrap: wrap; gap: 6px; }
+.fiche-contexte.consultation-paires { display: flex; flex-wrap: wrap; gap: 7px 22px; }
+.consultation-paires .fiche-contexte-paire { display: flex; align-items: baseline; gap: 8px; min-width: 0; max-width: 100%; }
+.consultation-texte { display: flex; flex-direction: column; gap: 6px; }
+.consultation-vide { font-size: 12.5px; color: var(--text-muted, #718096); }
+/* « ← Retour à « … » », dans la barre de la fiche : un lien, pas un gros bouton */
+.fiche-retour {
+  max-width: 100%; padding: 0; border: none; background: none; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--accent, #667eea);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fiche-retour:hover { text-decoration: underline; }
+/* Libellé de la barre en consultation : « ← Retour à « … » · Tâches #12 » sur une ligne */
+.fiche-panneau-libelle.en-consultation {
+  display: flex; align-items: baseline; gap: 6px; min-width: 0;
+}
+.fiche-panneau-libelle.en-consultation .fiche-retour { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.fiche-panneau-libelle.en-consultation > :last-child { flex-shrink: 0; }
+/* Pied masqué (consultation : rien à sauvegarder) ; sans cette règle, display: flex l'emporte sur hidden */
+.fiche-panneau-pied[hidden] { display: none; }
+
 .fiche-panneau-pied {
   display: flex; gap: 8px; flex-shrink: 0;
   padding: 12px 16px; border-top: 1px solid var(--border, #e2e8f0);
