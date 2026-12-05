@@ -256,7 +256,10 @@ valeurs d'un même filtre, c'est un « ou » ; entre filtres, c'est un « et ».
 valeurs vides (cellule vide, liste vide…) sont regroupées sous « (vide) ». Les
 valeurs d'une colonne Choix suivent l'ordre des choix de Grist, et un choix
 coloré dans Grist s'affiche à sa couleur (#236) ; les autres valeurs sont
-rangées de A à Z. Le panneau propose une recherche (même règle que 🔍, ci-dessous) et « Tout cocher » /
+rangées de A à Z. Viennent ensuite, grisées et à 0 (#302), les valeurs
+possibles qu'aucune carte ne porte encore : choix déclarés, EPICs du projet
+du Kanban, personnes de l'équipe (⚙), lignes de la table visée par une autre
+référence ; on peut ainsi préparer une vue avant sa première carte. Le panneau propose une recherche (même règle que 🔍, ci-dessous) et « Tout cocher » /
 « Aucun ».
 
 **＋ ou** (#281) réunit plusieurs colonnes dans un même filtre : « Chef de

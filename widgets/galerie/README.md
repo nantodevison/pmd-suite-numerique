@@ -172,6 +172,11 @@ la place manque), « ＋ Vue », « 🔽 Filtres », « ⇅ Trier » et « ▤ R
   un tel filtre ne préremplit pas « + Nouvelle carte ». Les choix suivent l'ordre et les couleurs de
   Grist. Pour une référence, « Afficher ▾ » montre des attributs de l'objet
   visé, lus dans les colonnes rapportées de la table (`$Projet.Etat`).
+  Toutes les valeurs possibles sont proposées (#302) : après celles des
+  cartes viennent, grisées et à 0, les choix déclarés et les lignes de la
+  table visée qu'aucune carte ne porte encore (ex. un projet sans EPIC),
+  pour préparer une vue avant sa première carte. La table visée est relue
+  à chaque ouverture du filtre : une ligne ajoutée dans Grist y figure.
 - **Tri** (#232) : sur n'importe quelle colonne de la table, ou le numéro de
   la ligne, jusqu'à 10 critères (« Par…, puis… »). Chaque type est rangé à sa
   façon : choix dans l'ordre de Grist, nombres et dates, textes de A à Z

@@ -1237,6 +1237,32 @@ function valeursProposees(colonnes, dejaCochees) {
   return proposees;
 }
 
+/**
+ * Toutes les valeurs que peuvent prendre les colonnes d'un filtre (#302),
+ * même si aucune carte ne les porte ; le panneau (../_commun/filtres.js)
+ * ajoute celles qui manquent, grisées, à 0 :
+ *   - colonne Choix : ses choix déclarés ;
+ *   - EPIC, Assigné à, Projet : les mêmes listes que les menus de la carte
+ *     (EPICs du projet du Kanban, équipe choisie dans ⚙…) ;
+ *   - autre référence : toutes les lignes de la table visée.
+ * Lu dans la structure du document chargée par assurerReferences (DOC).
+ * @param {string[]} colonnes - colonne(s) du filtre, réunies par « ou » (#281)
+ */
+async function valeursPossibles(colonnes) {
+  const valeurs = [];
+  for (const col of colonnes) {
+    valeurs.push(...(STATE.choix[col] || []));
+    const champ = ['epic', 'assigne', 'projet'].find(k => STATE.mapping[k] === col);
+    if (champ && REFS[champ]) {
+      valeurs.push(...optionsProposees(champ, []).map(o => o.nom));
+    } else if (DOC && /^Ref(List)?:/.test((STATE.infosColonnes[col] || {}).type || '')) {
+      const ref = await Colonnes.lireReference(DOC, getTableName(), col);
+      if (ref) valeurs.push(...ref.options.map(o => o.nom));
+    }
+  }
+  return valeurs;
+}
+
 /* ── Attributs d'une référence (#223, #226) ──
    Dans le panneau d'un filtre sur une référence (ex. EPIC), et dans les
    menus de choix d'une référence (fiche, « Nouvelle carte »), on peut
@@ -1359,7 +1385,8 @@ function creerPanneauFiltres(zone) {
     remplacerFiltres: (liste) => { STATE.filters = liste; },
     lignes:           recordsDuProjet,
     valeursProposees,                       // avec « 👤 Moi » en tête pour Assigné à
-    choixDe:          (colId) => STATE.choix[colId],
+    valeursPossibles,                       // même sans carte, grisées (#302)
+    choixDe:         (colId) => STATE.choix[colId],
     styleChoix,
     libelleValeur,
     classeValeur:     (v) => v === MOI ? 'speciale moi' : '',

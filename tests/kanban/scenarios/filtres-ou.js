@@ -87,7 +87,10 @@ Banc.lancer(async () => {
   ok('liste « ou » : seulement les colonnes de même nature', [...autres()[0].options].map(o => o.value).join() === 'Bloquee_par',
     [...autres()[0].options].map(o => o.value).join());
   ok('plus aucune colonne à ajouter : « ＋ ou » grisé', plusOu().disabled);
-  ok('valeurs des deux colonnes réunies', noms().join('|') === '(vide)|Carte statique|Rédiger le guide', noms().join('|'));
+  ok('valeurs des deux colonnes réunies', noms().join('|') === '(vide)|Carte statique|Rédiger le guide|Ranger les fichiers|Sans EPIC', noms().join('|'));
+  // #302 : les tâches qu'aucune carte ne cite viennent en fin de liste, grisées, à 0
+  const absentes = () => $$('#filtre-valeurs .filtre-valeur.absente .filtre-valeur-nom').map(n => n.textContent);
+  ok('#302 : tâches jamais citées grisées en fin de liste', absentes().join('|') === 'Ranger les fichiers|Sans EPIC', absentes().join('|'));
 
   await cocher('Rédiger le guide');
   ok('« Rédiger le guide » (dans Bloquée par) : carte 2', Banc.cartes().join() === '2', Banc.cartes().join());
