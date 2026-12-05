@@ -23,7 +23,8 @@ combinables, recherche, tri sur n'importe quelle colonne, vues enregistrées
 | [`../_commun/fiche.js`](../_commun/fiche.js), [`fiche.css`](../_commun/fiche.css) | Fiche partagée avec la Galerie : disposition côté / centre, Markdown, menus |
 | [`../_commun/liens.js`](../_commun/liens.js), [`liens.css`](../_commun/liens.css) | Liens « Bloque / Bloquée par » entre cartes (bande « enchaînement », recherche, boucles) |
 | [`../_commun/recherche.js`](../_commun/recherche.js) | Règle de recherche commune avec la Galerie : 🔍, menus et panneaux de recherche |
-| [`../_commun/filtres.js`](../_commun/filtres.js), [`filtres.css`](../_commun/filtres.css) | Filtres : règle (« ou » entre les valeurs, « et » entre les filtres, `(vide)`, colonnes réunies par « ou », #281), valeurs proposées (choix dans l'ordre de Grist et à leur couleur, #236), attributs d'une référence et leur mémoire, nouvelle carte d'après la vue (#186), panneau (étiquettes, « ＋ Filtre », éditeur) ; « 👤 Moi » reste propre au Kanban |
+| [`../_commun/filtres.js`](../_commun/filtres.js), [`filtres.css`](../_commun/filtres.css) | Filtres : règle (« ou » entre les valeurs, « et » entre les filtres, `(vide)`, colonnes réunies par « ou », #281), valeurs proposées (choix dans l'ordre de Grist et à leur couleur, #236), attributs d'une référence et leur mémoire, nouvelle carte d'après la vue (#186), panneau (étiquettes, « ＋ Filtre », éditeur) |
+| [`../_commun/moi.js`](../_commun/moi.js) | « Qui suis-je ? » : mémoire de la personne déclarée et valeur « 👤 Moi » des filtres, communes avec la Galerie (#297) ; le panneau « Qui suis-je ? » reste propre au Kanban |
 | [`../_commun/colonnes.js`](../_commun/colonnes.js) | Structure du document (libellés, types, choix et couleurs, colonnes rapportées, noms des lignes visées), commune avec la Galerie |
 | [`../_commun/vues.js`](../_commun/vues.js), [`vues.css`](../_commun/vues.css) | Vues (#231) : registre (« Toutes les cartes », vues partagées et perso, vue active, rangement par projet) et interface (onglets ou sélecteur, menu ⋯, « ＋ Vue », fenêtre « Gérer la vue » : onglets Vue et Filtres) ; les onglets Tri et Colonnes, leurs boutons-résumés et « Mes tâches » restent propres au Kanban |
 | [`../_commun/tri.js`](../_commun/tri.js), [`tri.css`](../_commun/tri.css) | Comparaison de deux valeurs selon le type de leur colonne, et panneau du tri ⇅ (onglet Tri de « Gérer la vue »), communs avec la Galerie (#232) |
@@ -386,7 +387,8 @@ reste ainsi visible dans la vue).
 
 - Le nom est retenu par **votre navigateur** (`localStorage`), pas par le
   document : rien à enregistrer dans Grist, et chacun a le sien. Il vaut pour
-  tous les Kanban du document qui visent la même table de personnes.
+  tous les Kanban **et toutes les Galeries** du document qui visent la même
+  table de personnes (mémoire commune, [`../_commun/moi.js`](../_commun/moi.js), #297).
 - Sur un autre poste, un autre navigateur ou en navigation privée, il faut se
   déclarer à nouveau.
 - Tant que personne n'est déclaré, « est 👤 Moi » ne retient aucune carte (un

@@ -74,6 +74,11 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 /* « ? » et ⚙ : petits boutons carrés, en gris comme dans le Kanban */
 .bouton-icone { padding: 5px 10px; font-size: 14px; line-height: 1; color: var(--text-muted); }
 .bouton-icone:hover { color: var(--text); }
+/* 👤 « Qui suis-je ? » (#297), comme dans le Kanban : rouge si un filtre
+   « 👤 Moi » est actif sans personne déclarée */
+.bouton-moi { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bouton-moi[hidden] { display: none; }
+.bouton-moi.a-declarer { border-color: var(--danger); color: var(--danger); }
 .bouton-nouvelle { border: none; background: var(--accent); color: #fff; font-weight: 600; }
 
 /* Barre des vues (#204) : onglets, « ＋ Vue » et « 🔽 Filtres » sont
@@ -321,6 +326,8 @@ button.fiche-lie-ouvrable:hover, button.fiche-lie-ouvrable:focus-visible { borde
     <button type="button" class="bouton-barre bouton-icone" id="btn-reglages" title="Réglages de la Galerie">⚙</button>
     <input type="search" class="recherche" id="recherche" placeholder="🔍 Rechercher… ou #numéro"
            title="Tous les mots, dans n'importe quelle colonne (accents ignorés) ; #12 : ligne n° 12" />
+    <!-- « Qui suis-je ? » (#297) : caché tant qu'aucune table des personnes n'est réglée dans ⚙ -->
+    <button type="button" class="bouton-barre bouton-moi" id="btn-moi" hidden>👤 Qui suis-je ?</button>
     <button type="button" class="bouton-barre bouton-nouvelle" id="btn-nouvelle">+ Nouvelle carte</button>
   </header>
 
@@ -357,9 +364,10 @@ button.fiche-lie-ouvrable:hover, button.fiche-lie-ouvrable:focus-visible { borde
     </section>
   </div>
 
-  <!-- Réglages : nom de la Galerie (#264) et modèle de texte des nouvelles
-       cartes, enregistrés dans le document Grist (propres à chaque Galerie). -->
-  <!-- Deux onglets de la fenêtre ⚙, construite par ../_commun/fenetre.js
+  <!-- Réglages : nom de la Galerie (#264), modèle de texte des nouvelles
+       cartes et table des personnes (#297), enregistrés dans le document
+       Grist (propres à chaque Galerie). -->
+  <!-- Trois onglets de la fenêtre ⚙, construite par ../_commun/fenetre.js
        (comme le Kanban, la Page et Interactions, #249) : galerie.js les y
        déplace ; la fenêtre porte l'identifiant « reglages ». -->
   <section class="reglages-onglet" id="reglages-onglet-nom" hidden>
@@ -382,6 +390,20 @@ button.fiche-lie-ouvrable:hover, button.fiche-lie-ouvrable:focus-visible { borde
     <textarea class="fiche-md-saisie reglages-modele" id="reglages-modele"
               placeholder="## 1- Source de l'idée&#10;&#10;## 2- …"></textarea>
     <button type="button" class="fiche-md-bouton" id="reglages-reprendre"></button>
+    <p class="reglages-aide reglages-rappel">Après « Appliquer », cliquez sur <strong>Enregistrer</strong> dans
+      Grist (en haut du widget) pour garder ces réglages dans le document.</p>
+  </section>
+
+  <!-- Table des personnes du filtre « 👤 Moi » (#297) : la liste est remplie par galerie.js -->
+  <section class="reglages-onglet" id="reglages-onglet-moi" hidden>
+    <h3 class="config-etape">Qui suis-je ?</h3>
+    <label class="reglages-libelle" for="reglages-personnes">Table des personnes</label>
+    <select class="reglages-nom" id="reglages-personnes"></select>
+    <p class="reglages-aide">Elle donne son sens au filtre <strong>« 👤 Moi »</strong> : chacun s'y déclare
+      avec le bouton 👤 de la barre, et une vue « Chef de projet est 👤 Moi » montre à chacun ses
+      propres cartes. « 👤 Moi » est proposé sur toutes les colonnes qui visent cette table.</p>
+    <p class="reglages-aide">Chacun est retenu par son navigateur, rien n'est écrit dans le document.
+      La déclaration est commune avec le Kanban : déclaré dans l'un, on l'est dans l'autre.</p>
     <p class="reglages-aide reglages-rappel">Après « Appliquer », cliquez sur <strong>Enregistrer</strong> dans
       Grist (en haut du widget) pour garder ces réglages dans le document.</p>
   </section>
@@ -416,8 +438,12 @@ button.fiche-lie-ouvrable:hover, button.fiche-lie-ouvrable:focus-visible { borde
           n° 12. La recherche s'ajoute aux filtres et ne s'enregistre nulle part.</li>
         <li><strong>⚙ Réglages</strong> : le <strong>nom de la Galerie</strong>, utile si plusieurs Galeries
           montrent la même table (chacune garde alors ses vues 🔒 et sa taille), et le <strong>modèle de
-          texte</strong> des nouvelles cartes. Cliquez sur <strong>Appliquer</strong>, puis sur
+          texte</strong> des nouvelles cartes et la <strong>table des personnes</strong> du filtre
+          « 👤 Moi » (onglet « Qui suis-je ? »). Cliquez sur <strong>Appliquer</strong>, puis sur
           <strong>Enregistrer</strong>, en haut à droite de Grist.</li>
+        <li><strong>👤 Qui suis-je ?</strong> : une fois la table des personnes réglée dans ⚙, indiquez qui
+          vous êtes ; un filtre « Chef de projet est <strong>👤 Moi</strong> » montre alors à chacun ses
+          propres cartes. Votre navigateur s'en souvient, pour la Galerie comme pour le Kanban.</li>
         <li><strong>⚠️ Deux « Enregistrer »</strong> : celui de la Galerie (💾) garde les réglages dans la
           vue ; celui de Grist, en haut à droite, les inscrit dans le document, pour tous. Sans ce dernier
           clic, une vue 👥 partagée ou un réglage de ⚙ est perdu au rechargement de la page. Les cartes,
@@ -473,6 +499,8 @@ button.fiche-lie-ouvrable:hover, button.fiche-lie-ouvrable:focus-visible { borde
        comparaison des valeurs et panneau du tri (#232) -->
   <script src="../_commun/fenetre.js"></script>
   <script src="../_commun/filtres.js"></script>
+  <!-- « Qui suis-je ? » et « 👤 Moi », communs avec le Kanban (#297) -->
+  <script src="../_commun/moi.js"></script>
   <script src="../_commun/tri.js"></script>
   <script src="../_commun/vues.js"></script>
   <script src="galerie.js"></script>

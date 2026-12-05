@@ -8,8 +8,9 @@ Banc.lancer(async () => {
 
   // 1. Ordre de la règle R1, et rien qui déborde
   const ordre = [...document.querySelectorAll('.barre > *')].map(e => e.id).join('|');
-  ok('barre : titre, nombre, ?, ⚙, recherche puis « + Nouvelle carte »',
-    ordre === 'titre-table|compte|btn-aide|btn-reglages|recherche|btn-nouvelle', ordre);
+  // 👤 « Qui suis-je ? » (#297) : entre la recherche et « + Nouvelle carte », caché sans table des personnes
+  ok('barre : titre, nombre, ?, ⚙, recherche, 👤 puis « + Nouvelle carte »',
+    ordre === 'titre-table|compte|btn-aide|btn-reglages|recherche|btn-moi|btn-nouvelle', ordre);
   const barre = $('.barre');
   ok('barre : rien ne déborde', barre.scrollWidth <= barre.clientWidth, `${barre.scrollWidth} > ${barre.clientWidth}`);
   const droite = (id) => $(id).getBoundingClientRect().right;

@@ -25,6 +25,7 @@ EPICs, objectifs et résultats clés, projets… Les tâches restent gérées pa
 | [`../_commun/tri.js`](../_commun/tri.js), [`tri.css`](../_commun/tri.css) | Comparaison des valeurs selon le type de leur colonne, et panneau du tri ⇅, communs avec le Kanban |
 | [`../_commun/vues.js`](../_commun/vues.js), [`vues.css`](../_commun/vues.css) | Vues enregistrées : barre des vues et fenêtre « Gérer la vue », communes avec le Kanban |
 | [`../_commun/fenetre.js`](../_commun/fenetre.js), [`fenetre.css`](../_commun/fenetre.css) | Fenêtre à onglets (« Gérer la vue », ⚙ et mode d'emploi « ? ») |
+| [`../_commun/moi.js`](../_commun/moi.js) | « Qui suis-je ? » et la valeur « 👤 Moi » des filtres, communs avec le Kanban (#297) |
 | [`../_commun/messages.js`](../_commun/messages.js), [`messages.css`](../_commun/messages.css) | Petit message (toast) et questions d'abandon « … Les abandonner ? », communs aux widgets (#249) |
 
 ## La barre du haut
@@ -32,8 +33,9 @@ EPICs, objectifs et résultats clés, projets… Les tâches restent gérées pa
 Même disposition que le Kanban et Interactions (#249) : à gauche, **🖼️ Galerie**
 (le type de widget, comme « 📌 Kanban »), suivi en gris du nom de la Galerie
 s'il est réglé, sinon du nom de la table (visible aussi au survol), le nombre de
-cartes affichées, **?** et **⚙** ; à droite, **🔍 Rechercher** et
-**+ Nouvelle carte**.
+cartes affichées, **?** et **⚙** ; à droite, **🔍 Rechercher**,
+**👤** (« Qui suis-je ? », seulement si une table des personnes est réglée
+dans ⚙, voir plus bas) et **+ Nouvelle carte**.
 
 Le bouton **?** ouvre un court mode d'emploi (cartes, nouvelle carte, vues,
 filtres, recherche, ⚙, les deux « Enregistrer »), avec un lien vers ce README.
@@ -205,6 +207,33 @@ Le filtrage natif de Grist (« Sélectionner par », filtres de la vue Grist)
 reste possible : il choisit les lignes envoyées au widget, et nos filtres
 s'appliquent ensuite.
 
+### Qui suis-je ? et le filtre « 👤 Moi » (#297)
+
+Comme dans le Kanban : une vue partagée « Chef de projet est **👤 Moi** »
+montre à chacun **ses** cartes.
+
+1. Dans **⚙**, onglet **« Qui suis-je ? »**, choisir la **table des
+   personnes** (Personnes, Contacts…) parmi les tables que visent les
+   colonnes Référence de la Galerie (chacune est suivie de ces colonnes,
+   pour aider à choisir). « Appliquer », puis « Enregistrer » dans Grist.
+   Si votre navigateur vous connaît déjà pour une de ces tables (déclaré
+   dans le Kanban, par exemple), elle est présélectionnée.
+2. Chacun clique sur **👤 Qui suis-je ?** dans la barre et choisit son nom
+   (avec une recherche au-delà de 12 personnes). Le bouton se réduit
+   ensuite à **👤** ; il permet de changer de nom ou de l'oublier.
+3. Dans les filtres, **« 👤 Moi »** est proposé en tête sur **toutes** les
+   colonnes qui visent cette table (Chef de projet, Contributeurs…).
+
+- Le **navigateur** de chacun retient son nom, par document et par table
+  des personnes ; rien n'est écrit dans le document. La mémoire est
+  **commune avec le Kanban** : déclaré dans l'un, on l'est dans l'autre.
+- Personne n'est déclaré : un filtre « 👤 Moi » ne retient aucune carte,
+  le bouton 👤 passe en rouge et la grille dit quoi faire.
+- « + Nouvelle carte » dans une vue « … est 👤 Moi » préremplit la colonne
+  avec votre nom.
+- Le filtre compare des **noms** : deux personnes homonymes dans la table
+  ne sont pas distinguées.
+
 ### Nom de la Galerie (#264)
 
 Plusieurs Galeries sur la **même table** (par exemple une page par projet,
@@ -349,10 +378,11 @@ Associer une colonne **pièce jointe** (par exemple `Image`) au champ
   principal prérempli avec le modèle. Rien n'est créé dans Grist avant
   « ✓ Sauvegarder » (un titre est alors exigé) ; fermer la fiche ne laisse
   aucune ligne vide. La fiche reste ensuite ouverte sur la carte créée.
-- **⚙** : fenêtre commune aux widgets (`fenetre.js`, #249), en deux onglets,
-  « Nom de la Galerie » (voir plus haut ; ℹ️ tant qu'il est vide) et
+- **⚙** : fenêtre commune aux widgets (`fenetre.js`, #249), en trois onglets,
+  « Nom de la Galerie » (voir plus haut ; ℹ️ tant qu'il est vide),
   « Modèle de texte » des nouvelles cartes, en Markdown, enregistré dans
-  le document Grist (chaque Galerie a le sien ; rien dans le dépôt).
+  le document Grist (chaque Galerie a le sien ; rien dans le dépôt), et
+  « Qui suis-je ? » (table des personnes, voir plus haut).
   « Reprendre le texte de … » copie le texte de la carte ouverte ou
   sélectionnée, pour en faire un squelette. « ✓ Appliquer », puis
   « Enregistrer » dans Grist ; fermer sans appliquer demande confirmation.

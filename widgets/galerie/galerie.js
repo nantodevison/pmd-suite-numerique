@@ -85,6 +85,12 @@ const ETAT = {
   // Nom de cette Galerie (réglage ⚙, #264), '' si aucun : il entre dans les
   // clés de mémoire du navigateur (voir cleMemoire)
   nomGalerie: '',
+  // « Qui suis-je ? » (#297, voir la section 5 bis) : table des personnes
+  // (réglage ⚙, '' si aucune), sa référence lue par ../_commun/colonnes.js
+  // (noms et numéros des personnes), et le numéro de la personne déclarée
+  personnes:  '',
+  refMoi:     null,
+  moi:        null,
 };
 
 /* Registre des vues enregistrées (#204), commun avec le Kanban : voir
@@ -182,6 +188,8 @@ grist.onRecords(async (lignes, colonnes) => {
     // pas de filtre (on ne sait pas quelles colonnes sont des choix).
     console.error('Galerie – lecture de la structure impossible :', err);
   }
+  // Table des personnes réglée mais pas encore lue (structure lue juste avant) (#297)
+  if (ETAT.personnes && !ETAT.refMoi) await chargerMoi();
   const completes = await completerLignes(lignes);
   await preparerImages(completes);       // jeton d'accès et types des pièces jointes (#241)
   if (envoi !== _dernierEnvoi) return;   // un envoi plus récent est arrivé entre-temps
@@ -206,7 +214,10 @@ grist.onOptions(async (options) => {
   // Nom de la Galerie (#264), lu lui aussi à l'ouverture seulement : il
   // change les clés de mémoire, un rappel tardif ne doit pas les déplacer.
   ETAT.nomGalerie = nettoyerNomGalerie(options && options.nom);
+  // Table des personnes du filtre « 👤 Moi » (#297) ; changée ensuite par ⚙ seulement
+  ETAT.personnes = (options && typeof options.personnes === 'string') ? options.personnes : '';
   await _identitePrete;           // les clés de mémoire en dépendent
+  await chargerMoi();             // sans effet si la structure n'est pas encore lue
   VUES.charger(options && options.vues);
   appliquerVue();
   afficherGrille();
@@ -225,7 +236,7 @@ grist.onRecord((ligne) => {
  */
 async function chargerInfosColonnes() {
   const table = await grist.getTable().getTableId();
-  if (table !== ETAT.table) { ETAT.table = table; ETAT.doc = null; }
+  if (table !== ETAT.table) { ETAT.table = table; ETAT.doc = null; ETAT.refMoi = null; }
   if (!ETAT.doc) {
     ETAT.doc = await Colonnes.lireDocument();
     preparerColonnesFiltrables();
@@ -785,6 +796,7 @@ function afficherGrille() {
   // Taille des cartes (#237) : la grille la porte, le CSS règle la largeur
   grille.dataset.taille = ETAT.taille = tailleCartes();
   majBoutonTaille();
+  majBoutonMoi();
 
   if (!ETAT.colonnes || !ETAT.colonnes.Titre) {
     grille.appendChild(message('Associez au moins la colonne « Titre » dans le panneau de droite de Grist '
@@ -803,9 +815,9 @@ function afficherGrille() {
     ? String(ETAT.lignes.length) : `${visibles.length} / ${ETAT.lignes.length}`;
 
   if (!visibles.length) {
-    grille.appendChild(message(ETAT.lignes.length
-      ? 'Aucune carte ne correspond aux filtres ou à la recherche.'
-      : 'Aucune ligne à afficher.'));
+    grille.appendChild(message(!ETAT.lignes.length ? 'Aucune ligne à afficher.'
+      : (filtreMoiActif() && !nomMoi()) ? aideMoiNonDeclare()
+      : 'Aucune carte ne correspond aux filtres ou à la recherche.'));
     return;
   }
   if (ETAT.groupe) dessinerGroupes(grille, visibles);
@@ -831,10 +843,10 @@ function lignesVisibles() {
 /**
  * Règle commune avec le Kanban (../_commun/filtres.js) : une carte doit
  * respecter tous les filtres (« et ») ; dans un filtre, une seule des
- * valeurs cochées suffit (« ou »).
+ * valeurs cochées suffit (« ou »). « 👤 Moi » devient le nom déclaré (#297).
  */
 function respecteFiltres(ligne) {
-  return ETAT.filtres.every(f => Filtres.ligneRespecte(ligne, f));
+  return ETAT.filtres.every(f => Filtres.ligneRespecte(ligne, f, remplacerMoi));
 }
 
 /**
@@ -1449,6 +1461,11 @@ function creerPanneauFiltres(zone) {
     choixDe:          (colId) => info(colId).choix,   // ordre des choix de Grist (#236)
     styleChoix,
     attributsDe,
+    // « 👤 Moi » (#297) : proposé en tête sur les colonnes des personnes
+    valeursProposees,
+    libelleValeur:    (v, detaille) => (v === MOI ? Moi.libelle(detaille, nomMoi())
+      : v === Filtres.VIDE ? Filtres.LIBELLE_VIDE : v),
+    classeValeur:     (v) => (v === MOI ? 'speciale moi' : ''),
     // Attributs affichés (#223) : retenus par le navigateur, comme les vues perso
     memoire:          MEMOIRE_ATTRIBUTS,
     surChangement:    afficherGrille,
@@ -1585,7 +1602,7 @@ async function ouvrirNouvelleFiche() {
 async function preparerVueNouvelleCarte() {
   const vue = { ecrites: {}, affichees: {}, vides: [] };
   if (!ETAT.doc || !ETAT.colonnes) return vue;
-  const valeurs = Filtres.valeursAPreremplir(ETAT.filtres);
+  const valeurs = Filtres.valeursAPreremplir(ETAT.filtres, remplacerMoi);
   // Structure relue s'il faut retrouver des numéros de références : une
   // ligne ajoutée entre-temps dans la table visée doit être trouvée.
   let doc = ETAT.doc;
@@ -1620,7 +1637,7 @@ function libelleFiltre(colId) {
 
 /** La valeur affichée `valeur` de la colonne `colId` garde-t-elle la carte dans la vue ? */
 function dansLaVue(colId, valeur) {
-  return Filtres.valeurDansLaVue(ETAT.filtres, colId, valeur);
+  return Filtres.valeurDansLaVue(ETAT.filtres, colId, valeur, remplacerMoi);
 }
 
 /**
@@ -1636,7 +1653,7 @@ function majAvisVue(ligne) {
   const carte = {};
   vue.vides.forEach(colId => { carte[colId] = ''; });
   Object.assign(carte, vue.affichees, ETAT.fiche.apercu);
-  const masquee = Filtres.filtresNonRespectes(carte, ETAT.filtres);
+  const masquee = Filtres.filtresNonRespectes(carte, ETAT.filtres, remplacerMoi);
   const pastilles = colonnesPastilles();
   Filtres.dessinerAvisVue(zone, {
     preremplies: Object.keys(vue.affichees)
@@ -2239,7 +2256,174 @@ function afficherToast(texte, duree = 2200) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   6. RÉGLAGES (bouton ⚙) : NOM DE LA GALERIE, MODÈLE DES NOUVELLES CARTES
+   5 bis. QUI SUIS-JE ? ET LE FILTRE « 👤 MOI » (#297), comme le Kanban
+   La table des personnes (Personnes, Contacts…) se règle dans ⚙, parmi
+   les tables que visent les colonnes Référence de la Galerie. Chacun s'y
+   déclare avec le bouton 👤 de la barre ; son navigateur retient le numéro
+   de sa ligne, dans la MÊME mémoire que le Kanban (../_commun/moi.js) :
+   déclaré dans l'un, on l'est dans l'autre. « 👤 Moi » est alors proposé
+   dans les filtres de toutes les colonnes qui visent cette table (Chef de
+   projet, Contributeurs…) ; au moment de filtrer, il est remplacé par le
+   nom déclaré. Rien n'est écrit dans le document, sauf le réglage de ⚙.
+   ══════════════════════════════════════════════════════════════ */
+
+const MOI = Moi.VALEUR;
+
+/**
+ * Tables de personnes possibles : celles que visent les colonnes Référence
+ * ou Liste de références de la table affichée (sauf elle-même), chacune
+ * avec les libellés de ces colonnes, pour aider à choisir dans ⚙.
+ * @returns {Array<{table: string, colonnes: string[]}>}
+ */
+function tablesPersonnesPossibles() {
+  if (!ETAT.doc || !ETAT.table) return [];
+  const parTable = new Map();
+  ETAT.doc.colonnes(ETAT.table).forEach(c => {
+    if (!c.tableVisee || c.tableVisee === ETAT.table) return;
+    if (!parTable.has(c.tableVisee)) parTable.set(c.tableVisee, []);
+    parTable.get(c.tableVisee).push(libelleFiltre(c.colId));
+  });
+  return [...parTable].map(([table, colonnes]) => ({ table, colonnes }))
+    .sort((a, b) => a.table.localeCompare(b.table, 'fr'));
+}
+
+/** Colonnes de la table affichée qui visent la table des personnes : là où « 👤 Moi » a un sens. */
+function colonnesPersonnes() {
+  if (!ETAT.personnes) return [];
+  return ETAT.colonnesTable
+    .filter(c => Filtres.natureColonne(c.type) === `ref:${ETAT.personnes}`)
+    .map(c => c.colId);
+}
+
+/** Lit la table des personnes (noms et numéros), par une colonne qui la vise ; null si impossible. */
+async function lireReferenceMoi(doc) {
+  const col = colonnesPersonnes()[0];
+  return col ? Colonnes.lireReference(doc, ETAT.table, col) : null;
+}
+
+/**
+ * Relit la table des personnes et l'identité retenue par le navigateur.
+ * Sans table réglée, ou si plus aucune colonne ne la vise, pas de « Moi ».
+ * L'identité est ignorée si la personne n'existe plus dans la table.
+ * Sans effet tant que la structure du document n'est pas lue.
+ */
+async function chargerMoi() {
+  ETAT.refMoi = null;
+  ETAT.moi = null;
+  if (!ETAT.doc) return;
+  try {
+    ETAT.refMoi = await lireReferenceMoi(ETAT.doc);
+  } catch (err) {
+    console.warn('Galerie – table des personnes illisible :', err);
+    return;
+  }
+  const id = Moi.lire(ETAT.docNom, ETAT.personnes);
+  ETAT.moi = ETAT.refMoi && ETAT.refMoi.options.some(o => o.id === id) ? id : null;
+}
+
+/** Nom de la personne déclarée, nettoyé comme les valeurs des cellules ('' si personne). */
+function nomMoi() {
+  return ETAT.moi && ETAT.refMoi ? (Filtres.valeursCellule(ETAT.refMoi.nom(ETAT.moi))[0] || '') : '';
+}
+
+/** « 👤 Moi » remplacé par le nom déclaré ; sans personne déclarée, il ne retient aucune carte. */
+function remplacerMoi(valeurs) {
+  return Moi.remplacer(valeurs, nomMoi());
+}
+
+/** Un filtre affiché utilise-t-il « 👤 Moi » ? */
+function filtreMoiActif() {
+  return ETAT.filtres.some(f => f.valeurs.includes(MOI));
+}
+
+/** Message de la grille vide quand « 👤 Moi » ne peut rien retenir : dit quoi faire. */
+function aideMoiNonDeclare() {
+  return ETAT.refMoi
+    ? 'Le filtre « 👤 Moi » ne retient aucune carte tant que vous n\'avez pas indiqué qui vous êtes : '
+      + 'cliquez sur « 👤 Qui suis-je ? », en haut à droite.'
+    : 'Le filtre « 👤 Moi » ne retient aucune carte : choisissez d\'abord la table des personnes '
+      + 'dans ⚙ (onglet « Qui suis-je ? »), puis indiquez qui vous êtes avec le bouton 👤.';
+}
+
+/** Bouton 👤 de la barre : caché sans table des personnes ; nom déclaré, ou invitation à se déclarer. */
+function majBoutonMoi() {
+  const btn = document.getElementById('btn-moi');
+  btn.hidden = !ETAT.refMoi;
+  const nom = nomMoi();
+  // Une fois déclaré, le bouton se réduit pour laisser la place à la barre (comme le Kanban)
+  btn.textContent = nom ? '👤' : '👤 Qui suis-je ?';
+  btn.title = nom
+    ? `Vous êtes ${nom} (retenu par ce navigateur). Cliquer pour changer.`
+    : 'Indiquez qui vous êtes pour utiliser le filtre « 👤 Moi »';
+  // Un filtre « Moi » est actif mais personne n'est déclaré : on attire l'œil
+  btn.classList.toggle('a-declarer', !nom && filtreMoiActif());
+}
+
+/**
+ * Menu « Qui suis-je ? » sous le bouton 👤 : les personnes de la table, de
+ * A à Z (avec un champ de recherche au-delà de SEUIL_RECHERCHE), et
+ * « — oublier mon nom — » si l'on est déclaré. La table est relue à chaque
+ * ouverture : une personne ajoutée entre-temps doit être proposée.
+ */
+async function ouvrirMoi(ancre) {
+  let ref = null;
+  try {
+    ref = await lireReferenceMoi(await Colonnes.lireDocument());
+  } catch (err) {
+    console.error('Galerie – lecture de la table des personnes impossible :', err);
+  }
+  if (!ref) { afficherToast('⚠️ Impossible de lire la liste des personnes', 3000); return; }
+  ETAT.refMoi = ref;
+  if (!ancre.isConnected) return;
+  const options = ref.options
+    .map(o => ({ valeur: o.id, libelle: o.nom || `n° ${o.id}` }))
+    .sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
+  const oublier = '— oublier mon nom —';
+  if (options.length > SEUIL_RECHERCHE) {
+    Fiche.menuRecherche(ancre, {
+      options: ETAT.moi ? [{ valeur: 0, libelle: oublier }, ...options] : options,
+      placeholder: 'Qui êtes-vous ? (rechercher)',
+      surChoix: choisirMoi,
+    });
+  } else {
+    Fiche.menuChoix(ancre, {
+      options, selection: [ETAT.moi],
+      vide: ETAT.moi ? oublier : undefined, valeurVide: 0,
+      surChoix: choisirMoi,
+    });
+  }
+}
+
+/** Retient l'identité (numéro de ligne, ou 0 pour l'oublier), puis redessine. */
+function choisirMoi(id) {
+  ETAT.moi = Number(id) || null;
+  const retenu = Moi.retenir(ETAT.docNom, ETAT.personnes, ETAT.moi);
+  afficherGrille();
+  afficherToast(!retenu ? '⚠️ Ce navigateur ne peut pas retenir votre nom : il sera oublié au rechargement.'
+    : ETAT.moi ? `✓ Vous êtes ${nomMoi()}` : '✓ Nom oublié', retenu ? 2200 : 3500);
+}
+
+/**
+ * Valeurs proposées dans le panneau d'un filtre (../_commun/filtres.js) :
+ * celles des cartes, plus « 👤 Moi » tout en tête quand le filtre lit une
+ * colonne des personnes, avec le nombre de cartes de la personne déclarée.
+ * @param {string[]} colonnes - colonne(s) du filtre, réunies par « ou » (#281)
+ */
+function valeursProposees(colonnes, dejaCochees) {
+  const choix = [...new Set(colonnes.flatMap(c => info(c).choix || []))];
+  const proposees = Filtres.valeursProposees(ETAT.lignes, colonnes, dejaCochees, [MOI], choix);
+  const personnes = colonnesPersonnes();
+  if ((ETAT.refMoi && colonnes.some(c => personnes.includes(c))) || dejaCochees.includes(MOI)) {
+    const nom = nomMoi();
+    const sienne = nom ? proposees.find(p => p.valeur === nom) : null;
+    proposees.unshift({ valeur: MOI, nb: sienne ? sienne.nb : 0 });
+  }
+  return proposees;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   6. RÉGLAGES (bouton ⚙) : NOM DE LA GALERIE, MODÈLE DES NOUVELLES
+   CARTES, TABLE DES PERSONNES (#297)
    ══════════════════════════════════════════════════════════════ */
 
 const LONGUEUR_NOM_GALERIE = 60;   // assez pour « EPICs Observatoire des trafics »
@@ -2305,6 +2489,10 @@ function fenetreReglages() {
         etat: () => (document.getElementById('reglages-modele').value.trim()
           ? { etat: 'ok', aide: 'Modèle rempli' }
           : { etat: '', aide: 'Facultatif : texte proposé dans les nouvelles cartes' }) },
+      { id: 'moi', libelle: 'Qui suis-je ?', contenu: document.getElementById('reglages-onglet-moi'),
+        etat: () => (document.getElementById('reglages-personnes').value
+          ? { etat: 'ok', aide: 'Table des personnes choisie : filtre « 👤 Moi » proposé' }
+          : { etat: '', aide: 'Facultatif : table des personnes du filtre « 👤 Moi »' }) },
     ],
     actions: [
       { libelle: 'Annuler', classe: 'btn-ghost', fermer: true },
@@ -2333,7 +2521,32 @@ function ouvrirReglages() {
   bouton.textContent = bouton.disabled
     ? 'Reprendre le texte d\'une carte : ouvrez ou sélectionnez-la d\'abord'
     : `↧ Reprendre le texte de « ${source[ETAT.colonnes.Titre] || '(sans titre)'} »`;
+  remplirTablesPersonnes();
   fenetreReglages().ouvrir('nom');
+}
+
+/**
+ * Liste des tables de personnes de l'onglet « Qui suis-je ? » (#297). Est
+ * sélectionnée la table réglée ; à défaut, celle où ce navigateur est déjà
+ * déclaré (par le Kanban, par exemple) : il ne reste qu'à « Appliquer ».
+ * Noms de tables et de colonnes posés en texte (textContent), jamais en HTML.
+ */
+function remplirTablesPersonnes() {
+  const select = document.getElementById('reglages-personnes');
+  const possibles = tablesPersonnesPossibles();
+  select.textContent = '';
+  const ajouter = (valeur, texte) => {
+    const option = document.createElement('option');
+    option.value = valeur;
+    option.textContent = texte;
+    select.appendChild(option);
+  };
+  ajouter('', possibles.length ? '(aucune : pas de filtre « 👤 Moi »)' : '(aucune colonne Référence dans cette table)');
+  possibles.forEach(p => ajouter(p.table, `${p.table} (${p.colonnes.join(', ')})`));
+  const dejaDeclare = possibles.find(p => Moi.lire(ETAT.docNom, p.table));
+  select.value = possibles.some(p => p.table === ETAT.personnes) ? ETAT.personnes
+    : (!ETAT.personnes && dejaDeclare) ? dejaDeclare.table : '';
+  select.disabled = !possibles.length;
 }
 
 function reprendreTexteCarte() {
@@ -2350,9 +2563,17 @@ function reprendreTexteCarte() {
 async function enregistrerReglages() {
   const modele = document.getElementById('reglages-modele').value;
   const nom = nettoyerNomGalerie(document.getElementById('reglages-nom').value);
+  const personnes = document.getElementById('reglages-personnes').value;
   try {
     await grist.setOption('modele', modele);
     ETAT.modele = modele;
+    // Table des personnes (#297) : relue avec l'identité qui lui correspond
+    if (personnes !== ETAT.personnes) {
+      await grist.setOption('personnes', personnes);
+      ETAT.personnes = personnes;
+      await chargerMoi();
+      afficherGrille();
+    }
     if (nom !== ETAT.nomGalerie) {
       await grist.setOption('nom', nom);
       changerNomGalerie(nom);
@@ -2471,6 +2692,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-nouvelle').addEventListener('click', ouvrirNouvelleFiche);
   document.getElementById('btn-reglages').addEventListener('click', ouvrirReglages);
   document.getElementById('btn-aide').addEventListener('click', () => fenetreAide().ouvrir());
+  document.getElementById('btn-moi').addEventListener('click', (e) => ouvrirMoi(e.currentTarget));
   document.getElementById('reglages-reprendre').addEventListener('click', reprendreTexteCarte);
   document.getElementById('bandeau-notepad-bouton').addEventListener('click', () =>
     convertirNotepad().catch(err => afficherToast(`⚠️ Erreur : ${err.message || err}`, 4000)));
