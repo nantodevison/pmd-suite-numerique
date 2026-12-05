@@ -739,12 +739,12 @@ function cleMemoire(nom) {
    déclaration sert donc à tous les Kanban du document qui visent cette table.
    Elle donne son sens au filtre « 👤 Moi » (voir MOI) : une vue partagée
    « Assigné à est Moi » montre à chacun ses propres cartes.
-   Rien n'est écrit dans le document. */
+   Rien n'est écrit dans le document. La mémoire est commune avec la
+   Galerie (../_commun/moi.js, #297). */
 
-/** Clé de mémoire de l'identité, ou null si le document ou la table des personnes est inconnu. */
-function memoireMoi() {
-  if (!_docName || !REFS.assigne) return null;
-  return `kanban.moi.${_docName}.${REFS.assigne.tableVisee}`;
+/** Table des personnes (celle que vise « Assigné à »), ou null. */
+function tablePersonnes() {
+  return REFS.assigne ? REFS.assigne.tableVisee : null;
 }
 
 /**
@@ -754,23 +754,15 @@ function memoireMoi() {
  */
 async function chargerMoi() {
   await _docNamePret;
-  const cle = memoireMoi();
-  if (!cle) { STATE.moi = null; return; }
-  let id;
-  try { id = Number(localStorage.getItem(cle)); }
-  catch (err) { return; }
+  if (!Moi.cle(_docName, tablePersonnes())) { STATE.moi = null; return; }
+  const id = Moi.lire(_docName, tablePersonnes());
   STATE.moi = REFS.assigne.options.some(o => o.id === id) ? id : null;
 }
 
 /** Retient l'identité (numéro de ligne, ou null pour l'oublier), puis redessine. */
 function choisirMoi(id) {
   STATE.moi = id;
-  const cle = memoireMoi();
-  try {
-    if (!cle)    throw new Error('document inconnu');
-    if (id)      localStorage.setItem(cle, String(id));
-    else         localStorage.removeItem(cle);
-  } catch (err) {
+  if (!Moi.retenir(_docName, tablePersonnes(), id)) {
     showToast('⚠️ Ce navigateur ne peut pas retenir votre nom : il sera oublié au rechargement.', 3500);
   }
   fermerPopovers();
@@ -1144,10 +1136,9 @@ const VIDE = Filtres.VIDE;
 const LIBELLE_VIDE = Filtres.LIBELLE_VIDE;
 
 /** Valeur « 👤 Moi » du filtre « Assigné à » (#202) : remplacée, au moment de
-    filtrer, par le nom de la personne déclarée (« Qui suis-je ? »). Elle
-    commence par un caractère invisible, qu'aucune vraie valeur ne contient. */
-const MOI = '\u0000moi';
-const LIBELLE_MOI = '👤 Moi';
+    filtrer, par le nom de la personne déclarée (« Qui suis-je ? »).
+    Voir ../_commun/moi.js. */
+const MOI = Moi.VALEUR;
 
 /**
  * Texte affiché pour une valeur de filtre. `detaille` ajoute, pour « Moi »,
@@ -1156,9 +1147,7 @@ const LIBELLE_MOI = '👤 Moi';
 function libelleValeur(valeur, detaille = false) {
   if (valeur === VIDE) return LIBELLE_VIDE;
   if (valeur !== MOI) return valeur;
-  if (!detaille) return LIBELLE_MOI;
-  const nom = nomMoi();
-  return nom ? `${LIBELLE_MOI} (${nom})` : `${LIBELLE_MOI} (à déclarer avec 👤)`;
+  return Moi.libelle(detaille, nomMoi());
 }
 
 /**
@@ -1218,7 +1207,7 @@ function valeursCellule(valeur) {
 
 /** « 👤 Moi » devient le nom de la personne déclarée ; si personne n'est déclaré, il ne correspond à aucune carte. */
 function remplacerMoi(valeurs) {
-  return valeurs.includes(MOI) ? valeurs.filter(v => v !== MOI).concat(nomMoi() || []) : valeurs;
+  return Moi.remplacer(valeurs, nomMoi());
 }
 
 /** Une carte respecte-t-elle un filtre ? */

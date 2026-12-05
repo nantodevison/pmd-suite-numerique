@@ -47,8 +47,8 @@ Banc.lancer(async () => {
   ok('⚙ : fenêtre commune, titre « Réglages de la Galerie »', $('#reglages').classList.contains('fenetre')
     && $('#reglages .fenetre-titre').textContent === '⚙️ Réglages de la Galerie', $('#reglages .fenetre-titre')?.textContent);
   const onglets = [...document.querySelectorAll('#reglages .fenetre-onglet')];
-  ok('⚙ : onglets « Nom de la Galerie » et « Modèle de texte »', onglets.map(o => o.querySelector('.fenetre-onglet-libelle').textContent).join('|')
-    === 'Nom de la Galerie|Modèle de texte');
+  ok('⚙ : onglets « Nom de la Galerie », « Modèle de texte » et « Qui suis-je ? » (#297)', onglets.map(o => o.querySelector('.fenetre-onglet-libelle').textContent).join('|')
+    === 'Nom de la Galerie|Modèle de texte|Qui suis-je ?');
   ok('⚙ : sans nom, onglet Nom en ℹ️', onglets[0].dataset.etat === 'info', onglets[0].dataset.etat);
   ok('⚙ : ouverte sur l\'onglet Nom', fenetreReglages().ongletActif() === 'nom');
   // La frappe met à jour l'état de l'onglet et la marque « modifiée »
