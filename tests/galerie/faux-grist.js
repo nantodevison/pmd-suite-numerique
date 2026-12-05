@@ -7,7 +7,9 @@
    donnée réelle) :
      - EPICs    : la table affichée par la Galerie (4 cartes) ;
      - Projets  : visée par la référence EPICs.Projet ;
-     - Taches   : visée par la liste de références EPICs.Taches ;
+     - Taches   : visée par la liste de références EPICs.Taches ; ses
+                  colonnes (note, échéance, responsable, pilote…) servent
+                  à la fiche de consultation d'un objet lié (#240) ;
      - Personnes : visée par la liste de références EPICs.Redacteurs
                   (14 lignes, plus que le seuil de la recherche, dont deux
                   homonymes : « Personne 02 », numéros 2 et 14).
@@ -77,6 +79,17 @@
     [21, 2, 'Etat',        'Text',           'État',        '',                 false, '', 0],
     [30, 3, 'Nom',         'Text',           'Nom',         '',                 false, '', 0],
     [31, 3, 'statut',      'Choice',         'Statut',      '',                 false, choixStatut, 0],
+    // Colonnes d'une tâche, pour sa fiche de consultation (#240) : texte en
+    // Markdown, date, deux références (nom lu dans la table visée / dans la
+    // colonne cachée de Grist), pourcentage, nombre, pièce jointe (jamais affichée)
+    [32, 3, 'Note',        'Text',           'Note',        '',                 false, '', 0],
+    [33, 3, 'Echeance',    'Date',           'Échéance',    '',                 false, '', 0],
+    [34, 3, 'Responsable', 'Ref:Personnes',  'Responsable', '',                 false, '', 60],
+    [35, 3, 'Pilote',      'Ref:Personnes',  'Pilote',      '',                 false, '', 60, 36],
+    [36, 3, 'gristHelper_Display2', 'Any',   'gristHelper_Display2', '$Pilote.Nom', true, '', 0],
+    [37, 3, 'Avancement',  'Numeric',        'Avancement',  '',                 false, '{"numMode":"percent"}', 0],
+    [38, 3, 'Duree',       'Numeric',        'Durée (jours)', '',               false, '', 0],
+    [39, 3, 'Fichier',     'Attachments',    'Fichier',     '',                 false, '', 0],
     [40, 4, 'Nom',         'Text',           'Nom',         '',                 false, '', 0],
     [41, 4, 'Projet',      'Ref:Projets',    'Projet',      '',                 false, '', 20],
     [60, 5, 'Nom',         'Text',           'Nom',         '',                 false, '', 0],
@@ -97,8 +110,20 @@
   // Tables visées par les références
   const donnees = {
     Projets: { id: [1, 2], Nom: ['Atelier', 'Vitrine'], Etat: ['Ouvert', 'Fermé'] },
+    // Comme fetchTable : références sous leur NUMÉRO, nom du pilote dans la
+    // colonne cachée gristHelper_Display2 ; 1er janvier 2026 en secondes.
+    // Tâche 1 : tout rempli (Responsable 14 = le second « Personne 02 ») ;
+    // tâche 2 : rien d'autre que son statut ; tâche 3 : une note piégée.
     Taches:  { id: [1, 2, 3], Nom: ['Rédiger le guide', 'Relire le guide', 'Copier les pages'],
-               statut: ['Fait', 'En cours', 'À faire'] },
+               statut: ['Fait', 'En cours', 'À faire'],
+               Note: ['**Plan** validé\n\n- [x] Introduction', '', '<img src=x onerror="window.PIEGE=1">Texte'],
+               Echeance: [1767225600, null, null],
+               Responsable: [14, 0, 0],
+               Pilote: [3, 0, 0],
+               gristHelper_Display2: ['Personne 03', '', ''],
+               Avancement: [0.5, null, null],
+               Duree: [3, null, null],
+               Fichier: [['L', 1], null, null] },
     // Comme fetchTable : une référence sous son NUMÉRO (Version A → Atelier, Version B → Vitrine)
     Versions:  { id: [1, 2], Nom: ['Version A', 'Version B'], Projet: [1, 2] },
     // Personne 01 … Personne 13, puis un homonyme de Personne 02 (numéro 14)

@@ -42,7 +42,8 @@ Banc.lancer(async () => {
     taches.querySelector('.fiche-lies-afficher')?.textContent === 'Afficher ▾');
   ok('bulle : tous les attributs avec leur libellé, même non cochés',
     taches.querySelector('.fiche-lie').title === 'Rédiger le guide\nStatut : Fait', taches.querySelector('.fiche-lie').title);
-  ok('tâches d\'une autre table : non cliquables', taches.querySelector('.fiche-lie').tagName === 'SPAN');
+  // (depuis #240 : leur fiche de consultation s'ouvre, voir le scénario consultation)
+  ok('tâches d\'une autre table : cliquables (consultation, #240)', taches.querySelector('.fiche-lie').tagName === 'BUTTON');
 
   // ── 3. « Afficher ▾ » : statut à côté du nom, tri, couleurs ──
   taches.querySelector('.fiche-lies-afficher').click();
