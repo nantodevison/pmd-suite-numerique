@@ -21,7 +21,7 @@ py tests/kanban/jouer.py --largeurs 1200 -v   # une largeur, toutes les lignes
 Le bilan s'affiche par scénario et par largeur (`BILAN 42 OK, 0 KO`), suivi des
 lignes en échec. Le code de sortie vaut 0 si tout est OK.
 
-## Ce qui est vérifié (375 vérifications par largeur)
+## Ce qui est vérifié (399 vérifications par largeur)
 
 | Scénario | Fonctions |
 |---|---|
@@ -29,6 +29,7 @@ lignes en échec. Le code de sortie vaut 0 si tout est OK.
 | `liens` | Bloque / Bloquée par (#183, #222) : badges ⛔ / ➡️, bande de la fiche, confirmation avant de terminer une carte bloquée, carte liée créée depuis la fiche, suppression d'une carte liée |
 | `tri-recherche` | Tri sur toute colonne et enregistré dans la vue (#211) ; recherche 🔍 (#209) : accents, tous les mots, #numéro, références, colonnes masquées |
 | `fiche` | Numéro #id (#203), couleur de statut choisie dans ⚙ (#212), cases à cocher de l'aperçu (#208), sauvegarde et fermeture de la fiche, message qui ne cache pas « ✓ Sauvegarder » (fiche sur le côté ou au centre), Échap |
+| `fiche-epic` | EPIC modifiable depuis la fiche : changer, retirer (« — aucun — »), choisir s'il manque, EPIC d'un autre projet affiché et toujours proposé ; avis « la carte sera masquée par la vue » (EPIC, statut), menu rangé « Hors de la vue », rappel dans le message de confirmation, pas d'alerte pour une carte déjà hors de la vue ni pour une colonne calculée |
 | `attributs-filtre` | Panneau des filtres compacté et bouton « Afficher ▾ » (#226, étape 1) |
 | `attributs-menus` | Attributs dans les menus de la fiche et de « Nouvelle carte », colonnes masquées reçues (#226, étape 2) |
 | `nouvelle-carte-vue` | « Nouvelle carte » d'après la vue (#186) : règles de `_commun/filtres.js` vérifiées sur le module (préremplissage, dans la vue, filtres non respectés, rangement, `Colonnes.valeurAEcrire`) ; dans le Kanban : sans filtre rien ne change, EPIC prérempli, colonne hors formulaire préremplie et annoncée, menu EPIC rangé avec « Hors de la vue », alerte qui suit les choix, valeurs écrites, filtre à plusieurs valeurs, listes Priorité en deux groupes, « n'est pas » |

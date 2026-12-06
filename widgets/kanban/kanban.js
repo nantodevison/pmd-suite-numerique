@@ -2327,7 +2327,7 @@ async function openEditPanel(recordId) {
 /*
  * Fiche d'une carte, en forme « dense » (styles dans ../_commun/fiche.css) :
  *   - à gauche, le titre, et dessous l'EPIC en petit et en italique
- *     (non modifiable, sauf s'il manque : on peut alors le choisir) ;
+ *     (un clic ouvre le menu pour le choisir, le changer ou le retirer) ;
  *   - à droite (au centre) ou sous le titre (sur le côté), les pastilles
  *     Statut, Priorité, Assigné(s) et Échéance ; un clic sur l'une d'elles
  *     ouvre un petit menu pour la changer ;
@@ -2361,7 +2361,11 @@ function populateEditPanel(record) {
   });
   const ligneEpic = document.createElement('div');
   principal.append(titleInput, ligneEpic);
-  STATE.editPanel.zones = { encart, ligneEpic };
+  // Avis « la carte sera masquée par la vue », sous l'en-tête (voir majAvisFiche)
+  const avis = document.createElement('div');
+  avis.id = 'fiche-avis-vue';
+  body.appendChild(avis);
+  STATE.editPanel.zones = { encart, ligneEpic, avis };
 
   // Enchaînement (#183) : cartes qui bloquent celle-ci, et cartes qu'elle
   // bloque. Écrit à « Sauvegarder », comme le reste ; Grist met alors à jour
@@ -2425,6 +2429,7 @@ function majPastillesFiche() {
   if (STATE.mapping.date)     encart.appendChild(pastilleDate());
   ligneEpic.innerHTML = '';
   if (STATE.mapping.epic) ligneEpic.appendChild(rappelEpic());
+  majAvisFiche();
 }
 
 /** Note un changement fait depuis un menu, puis redessine les pastilles. */
@@ -2558,32 +2563,91 @@ function dateVersIso(v) {
 }
 
 /**
- * EPIC de la carte, en petit et en italique. Non modifiable s'il est déjà
- * enregistré dans Grist ; s'il manque, une pastille permet de le choisir
- * (parmi les EPICs du projet du Kanban).
+ * EPIC de la carte, en petit et en italique : une pastille discrète qui ouvre
+ * le menu des EPICs du projet du Kanban, pour le choisir, le changer ou le
+ * retirer (« — aucun — »). Jusqu'au 2026-12-06, un EPIC déjà enregistré
+ * n'était pas modifiable.
+ * Le menu garde toujours l'EPIC enregistré dans Grist, même s'il appartient à
+ * un autre projet : on peut ainsi revenir en arrière avant de sauvegarder.
+ * Comme dans « Nouvelle carte », les EPICs qui gardent la carte dans la vue
+ * passent en tête du menu ; si le choix la fait sortir de la vue, l'avis de
+ * la fiche le dit (majAvisFiche).
  */
 function rappelEpic() {
   const ref = REFS.epic;
-  const enregistre = getField(STATE.editPanel.record, 'epic');
-  const aUnEpic = ref ? nomsVersIds('epic', enregistre).length > 0 : Boolean(enregistre);
   const ids = ref ? idsFiche('epic') : [];
   const nom = ref ? (ids.length ? nomAffiche('epic', ids[0]) : '') : String(valeurFiche('epic') || '');
+  // EPIC enregistré + EPIC choisi : tous deux restent proposés dans le menu
+  const enregistres = ref ? nomsVersIds('epic', getField(STATE.editPanel.record, 'epic')) : [];
+  const aProposer = [...new Set([...enregistres, ...ids])];
 
-  if (aUnEpic) {
-    const rappel = document.createElement('span');
-    rappel.className = 'fiche-rappel';
-    rappel.textContent = '🏷️ ' + nom;
-    rappel.title = 'EPIC';
-    return rappel;
-  }
   return boutonPastille(nom ? '🏷️ ' + nom : '🏷️ + Choisir un EPIC', {
-    vide: !nom, classe: 'fiche-rappel', titre: 'EPIC — cliquer pour choisir',
-    surClic: (ancre) => menuChamp(ancre, 'epic', ids, {
+    vide: !nom, classe: 'fiche-rappel',
+    titre: nom ? 'EPIC — cliquer pour changer' : 'EPIC — cliquer pour choisir',
+    surClic: (ancre) => menuChamp(ancre, 'epic', aProposer, {
+      selonVue: true,
       selection: ref ? ids : [valeurFiche('epic')],
       vide: '— aucun —', valeurVide: ref ? 0 : '',
       surChoix: (v) => changerDepuisMenu('epic', v),
     }),
   });
+}
+
+/* ── Avis de la fiche : la carte va-t-elle sortir de la vue ? ────
+   Même idée que l'avis de « Nouvelle carte » (#186) : si les valeurs
+   choisies dans la fiche (EPIC, Statut, Priorité, Assigné à…) ne respectent
+   plus les filtres de la vue, la carte disparaîtra du tableau à
+   l'enregistrement. On le dit avant, pour que ce ne soit pas pris pour un bug. */
+
+/**
+ * La carte telle qu'elle sera après « Sauvegarder », en valeurs affichées
+ * (noms des références), pour la comparer aux filtres. On part de la carte
+ * reçue de Grist et on y reporte les modifications de la fiche. Sont retirées
+ * (donc non jugées, voir Filtres.filtresNonRespectes) :
+ *   - les colonnes calculées par une formule, dont la valeur peut changer avec
+ *     la modification (ex. « EPIC › Priorite » quand l'EPIC change) ;
+ *   - les modifications qu'on ne sait pas traduire en valeur affichée
+ *     (échéance, liens Bloque / Bloquée par).
+ */
+function carteDeLaFiche() {
+  const carte = { ...STATE.editPanel.record };
+  if (DOC) DOC.colonnes(getTableName()).forEach(c => { if (c.formule) delete carte[c.colId]; });
+  Object.entries(STATE.editPanel.fields).forEach(([key, valeur]) => {
+    const col = STATE.mapping[key];
+    if (!col) return;
+    if (REFS[key]) {
+      // Numéros de ligne (0 = vide) → noms affichés
+      const ids = (Array.isArray(valeur) ? valeur : [valeur]).filter(id => id > 0);
+      carte[col] = ids.map(id => nomAffiche(key, id));
+    } else if (['date', 'bloque', 'bloqueePar'].includes(key)) {
+      delete carte[col];
+    } else {
+      carte[col] = valeur === null || valeur === undefined ? '' : valeur;
+    }
+  });
+  return carte;
+}
+
+/**
+ * Libellés des colonnes dont les filtres masqueront la carte après
+ * « Sauvegarder » (ex. ['EPIC']), ou [] si elle reste dans la vue.
+ * Seuls comptent les filtres que la carte respecte aujourd'hui et ne
+ * respectera plus : une carte ouverte depuis la bande des liens, déjà hors
+ * de la vue, ne déclenche pas d'alerte inutile.
+ */
+function sortieDeLaVue() {
+  if (!STATE.editPanel.record) return [];
+  const avant = STATE.editPanel.record;
+  const masquee = Filtres.filtresNonRespectes(carteDeLaFiche(), STATE.filters, remplacerMoi)
+    .filter(f => carteRespecte(avant, f));
+  // « Chef de projet ou Contributeurs » pour un filtre sur plusieurs colonnes (#281)
+  return [...new Set(masquee.map(f => Filtres.colonnesDe(f).map(libelleColonne).join(' ou ')))];
+}
+
+/** Redessine l'avis de la fiche (« ⚠️ … la carte sera masquée par la vue (EPIC) »). */
+function majAvisFiche() {
+  const zone = STATE.editPanel.zones && STATE.editPanel.zones.avis;
+  if (zone) Filtres.dessinerAvisVue(zone, { masqueePar: sortieDeLaVue() });
 }
 
 function markDirty(key, value) {
@@ -2641,6 +2705,10 @@ async function saveEditPanel() {
   });
   if (info === null) return;
 
+  // Carte qui sort de la vue : on le rappelle dans le message de confirmation,
+  // puisqu'elle va disparaître du tableau (l'avis de la fiche l'annonçait déjà)
+  const sortie = sortieDeLaVue();
+
   const saveBtn = document.getElementById('edit-save-btn');
   if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '…'; }
 
@@ -2650,6 +2718,7 @@ async function saveEditPanel() {
     updateDirtyIndicator();
     if (saveBtn) saveBtn.textContent = '✓ Sauvegarder';
     if (info) showToast(info, 6000);
+    else if (sortie.length) showToast(`✓ Modifications sauvegardées — la carte est masquée par la vue (${sortie.join(', ')})`, 6000);
     else showToast('✓ Modifications sauvegardées');
   } catch (err) {
     showToast(`⚠️ Erreur : ${err.message || err}`, 4000);
