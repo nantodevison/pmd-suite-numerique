@@ -64,7 +64,7 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - 2026-11-15 — taille des cartes = préférence personnelle du navigateur, hors des vues — confort d'écran ; passage dans les vues possible plus tard (#237)
 - 2026-11-15 — consulter un objet lié dans la fiche (#240), sans l'ouvrir dans la fiche du Kanban — jugé trop lourd
 - 2026-11-15 — colonne fixée par un filtre « est » à une valeur mais absente du formulaire : préremplie sans rien demander, annoncée par « ℹ️ D'après la vue : … » — sinon la carte disparaît forcément
-- 2026-11-15 — menus rangés « Hors de la vue » seulement à la création d'une carte, pas dans la fiche d'une carte existante — périmètre de #186
+- 2026-11-15 — menus rangés « Hors de la vue » seulement à la création d'une carte, pas dans la fiche d'une carte existante — périmètre de #186 (étendu au menu EPIC de la fiche le 2026-12-06)
 - 2026-11-15 — « Sélectionner par » de Grist sorti de #186 dans #243 — liaison de Grist, que le widget ne connaît pas : recherche à faire
 - 2026-09-23 — GitHub CLI (gh) installé en version portable dans %LOCALAPPDATA%\Programs\gh — pour que Claude puisse créer les PR
 - 2026-09-24 — Rémi crédité comme co-auteur du Kanban (adresse noreply GitHub) — reconnaissance de son travail sans publier d'adresse personnelle
@@ -81,7 +81,8 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - 2026-10-24 — les textes de l'ancien widget Notepad (JSON) sont convertis en Markdown, à l'affichage et dans Grist (bandeau de la Galerie) — Notepad n'est plus utilisé
 - 2026-10-24 — Galerie : champs Pastilles (carte et fiche), Objets liés (listes de références) et Contexte (fiche seulement) ; la carte ne montre plus le texte principal — cartes concises, la recherche porte toujours sur le texte
 - 2026-10-24 — le modèle de texte des nouvelles cartes est rangé dans les options du widget (document Grist) — propre à chaque Galerie, hors dépôt public ; à refaire dans le document réel
-- 2026-10-24 — fiche du Kanban dense : mêmes propriétés côté et centre (Statut, Priorité, Assigné, Échéance en pastilles cliquables), millésime retiré de la fiche, EPIC modifiable seulement s'il manque — priorité au contenu, généricité
+- 2026-10-24 — fiche du Kanban dense : mêmes propriétés côté et centre (Statut, Priorité, Assigné, Échéance en pastilles cliquables), millésime retiré de la fiche, EPIC modifiable seulement s'il manque — priorité au contenu, généricité (EPIC : remplacé le 2026-12-06)
+- 2026-12-06 — EPIC modifiable depuis la fiche du Kanban, même déjà enregistré (changer ou retirer), avec avis « la carte sera masquée par la vue » et menu rangé « Hors de la vue » dans la fiche — le point de vue de Martin a évolué ; testé dans Grist (#304)
 - 2026-10-06 — clôture : git pull (fusion classique, jamais --rebase) avant d'écrire la feuille de route, repère CONFLIT_PROBABLE dans les deux collectes — le serveur peut avancer pendant la séance (PR fusionnées sur GitHub, images de la sync, autre poste)
 - 2026-10-26 — les onglets Standardiser / Linéariser seront remplacés par des vues enregistrées (filtres combinables est / n'est pas + colonnes et leur ordre), stockées dans les options du widget — généricité, et les noms d'EPIC de l'Observatoire quittent le dépôt public
 - 2026-10-26 — filtres proposés d'abord sur les colonnes Choix, Choix multiple, Référence et Liste de références, puis sur toutes les colonnes (#200) — couvrir l'essentiel d'abord

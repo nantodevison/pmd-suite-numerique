@@ -90,9 +90,9 @@ un autre projet, on ajoute un **autre** widget Kanban avec son propre réglage.
 
 Une fois le projet choisi, le Kanban :
 - n'affiche que les tâches de ce projet (barre du haut : « Projet : … ») ;
-- ne propose que les EPICs de ce projet, dans la fiche (pour une carte sans
-  EPIC) et à la création d'une carte (l'EPIC actuel d'une carte reste
-  visible s'il appartient à un autre projet) ;
+- ne propose que les EPICs de ce projet, dans la fiche et à la création
+  d'une carte (l'EPIC actuel d'une carte reste visible, et proposé dans le
+  menu, s'il appartient à un autre projet) ;
 - attribue ce projet aux nouvelles cartes.
 
 Tant qu'aucun projet n'est choisi, le Kanban affiche toutes les tâches, signale
@@ -416,12 +416,21 @@ droite de la carte, et dans la barre de la fiche (« Détails de la carte ·
 Un **clic sur une carte** ouvre sa fiche (le bouton ✏️ fait de même) ; un
 glissement, lui, déplace la carte sans ouvrir la fiche. Son contenu est dense :
 - le **titre** (sur plusieurs lignes si besoin), et dessous l'**EPIC** en petit
-  et en italique : non modifiable,
-  sauf s'il manque (« 🏷️ + Choisir un EPIC ») ;
+  et en italique : un clic ouvre le menu des EPICs pour le choisir
+  (« 🏷️ + Choisir un EPIC » s'il manque), le changer ou le retirer
+  (« — aucun — ») ;
 - des **pastilles** Statut, Priorité, 👤 Assigné(s) et 📅 Échéance : un clic
   ouvre un petit menu pour changer la valeur (cases à cocher pour plusieurs
   personnes, calendrier et « Effacer » pour la date) ; une valeur absente
   apparaît en pointillés (« + Priorité »…) ;
+- un **avis** si, avec les valeurs choisies (EPIC, statut, priorité…), la
+  carte ne respecte plus les filtres de la vue : « ⚠️ Avec ces valeurs, la
+  carte sera masquée par la vue (EPIC) ». On peut sauvegarder quand même ; le
+  message de confirmation le rappelle, car la carte disparaît alors du
+  tableau. Dans le menu des EPICs, ceux qui gardent la carte dans la vue
+  passent en tête, puis « Hors de la vue ». L'avis ne juge pas les colonnes
+  calculées (« EPIC › Priorite »…), recalculées par Grist seulement après
+  l'enregistrement, ni une carte déjà hors de la vue (ouverte depuis un lien) ;
 - la bande **enchaînement** (voir ci-dessous), si les colonnes de liens sont
   associées ;
 - la **description**, en grand.
