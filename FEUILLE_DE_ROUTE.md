@@ -8,7 +8,7 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-05 02:20_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-06 03:04_
 
 ### 🖐️ À faire
 - [ ] #200 Kanban : filtrer sur n'importe quelle colonne (texte, nombre, date…) (Basse, EPIC « Améliorer l'interface du kanban »)
@@ -17,6 +17,7 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - [ ] #234 Relire la structure des colonnes (libellés, couleurs des choix, noms des références) quand le document change, au même moment dans le Kanban et la Galerie (_commun/colonnes.js) (Basse, EPIC « Mutualiser les fonctions communes du Kanban et de la Galerie »)
 - [ ] #243 Préremplir une nouvelle carte avec la valeur de « Sélectionner par » de Grist (Galerie et Kanban liés) (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #300 Galerie : modifier un objet lié depuis sa fiche de consultation (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
+- [ ] #303 Filtres : une référence en erreur est découpée en fausses valeurs (« E », « InvalidTypedValue »…) (Basse, EPIC « Corriger les Bugs »)
 
 ### ♻️ En cours
 - [ ] #247 Structurer les pages Grist dédiées à Andrea (Moyenne, EPIC « Créer un MVP pour Andrea »)
@@ -49,7 +50,6 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - Dépôt .claude : ajouter à taches.py des options --bloque / --bloquee-par (colonnes Bloque / Bloquee_par de Grist), pour lier les tâches sans passer par Grist à la main — demandé le 2026-10-26
 - Sécurité : vider les sorties des notebooks avant chaque commit (contrôle automatique type nbstripout ?) — à formaliser à l'étape 6 de #201
 - Sécurité : CSP dans index.html, reportée (#201) — protège contre un texte piégé, pas contre un code modifié sur GitHub
-- Filtres : une cellule de référence en erreur (['E', 'InvalidTypedValue', …]) semble proposée comme valeurs « E », « InvalidTypedValue »… (constaté dans le faux Grist, Kanban et Galerie) ; à vérifier dans le vrai Grist avant d'en faire une carte
 
 ## Décisions récentes
 <!-- Une ligne par décision : date — décision — raison en quelques mots -->
@@ -82,7 +82,7 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - 2026-10-24 — Galerie : champs Pastilles (carte et fiche), Objets liés (listes de références) et Contexte (fiche seulement) ; la carte ne montre plus le texte principal — cartes concises, la recherche porte toujours sur le texte
 - 2026-10-24 — le modèle de texte des nouvelles cartes est rangé dans les options du widget (document Grist) — propre à chaque Galerie, hors dépôt public ; à refaire dans le document réel
 - 2026-10-24 — fiche du Kanban dense : mêmes propriétés côté et centre (Statut, Priorité, Assigné, Échéance en pastilles cliquables), millésime retiré de la fiche, EPIC modifiable seulement s'il manque — priorité au contenu, généricité (EPIC : remplacé le 2026-12-06)
-- 2026-12-06 — EPIC modifiable depuis la fiche du Kanban, même déjà enregistré (changer ou retirer), avec avis « la carte sera masquée par la vue » et menu rangé « Hors de la vue » dans la fiche — le point de vue de Martin a évolué ; testé dans Grist (#304)
+- 2026-12-06 — EPIC modifiable depuis la fiche du Kanban, même déjà enregistré (changer ou retirer), avec avis « la carte sera masquée par la vue » et menu rangé « Hors de la vue » dans la fiche — quand un EPIC évolue, certaines de ses tâches doivent pouvoir être réaffectées à un autre EPIC (#304)
 - 2026-10-06 — clôture : git pull (fusion classique, jamais --rebase) avant d'écrire la feuille de route, repère CONFLIT_PROBABLE dans les deux collectes — le serveur peut avancer pendant la séance (PR fusionnées sur GitHub, images de la sync, autre poste)
 - 2026-10-26 — les onglets Standardiser / Linéariser seront remplacés par des vues enregistrées (filtres combinables est / n'est pas + colonnes et leur ordre), stockées dans les options du widget — généricité, et les noms d'EPIC de l'Observatoire quittent le dépôt public
 - 2026-10-26 — filtres proposés d'abord sur les colonnes Choix, Choix multiple, Référence et Liste de références, puis sur toutes les colonnes (#200) — couvrir l'essentiel d'abord
