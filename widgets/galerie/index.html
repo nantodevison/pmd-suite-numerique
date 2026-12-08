@@ -201,7 +201,7 @@ button.carte-couleur:hover, button.carte-couleur:focus-visible {
 .pastille-vide { background: transparent; border: 1px dashed #a0aec0; color: var(--text-muted); }
 
 /* Taille des cartes (#237) : compacte (titre seul, cartes étroites),
-   moyenne (par défaut), grande (début du texte et objets liés) */
+   moyenne (par défaut), grande (début du texte, objets liés et leurs noms) */
 .grille[data-taille="compacte"], .grille[data-taille="compacte"] .groupe-cartes {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px;
 }
@@ -218,11 +218,19 @@ button.carte-couleur:hover, button.carte-couleur:focus-visible {
   font-size: 12.5px; line-height: 1.45; color: var(--text-muted);
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
 }
-.carte-lies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
-.carte-lies-compte {
-  font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 6px;
-  border: 1px solid var(--border); color: var(--text-muted);
+/* Objets liés d'une grande carte : une rangée par colonne, « Tâches 38 »,
+   les premiers noms en pastilles blanches, puis « + 35 ». La première rangée
+   est poussée en bas de la carte, les suivantes la suivent. */
+.carte-lies { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: auto; }
+.carte-lies ~ .carte-lies { margin-top: 0; }
+.carte-lies-compte { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+/* Nom coupé par « … » : un long nom ne prend pas une ligne à lui seul */
+.carte-lie {
+  max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11px; padding: 1px 8px; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text);
 }
+.carte-lies-plus { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
 
 /* Regroupement en zones (#233) : chaque zone occupe toute la largeur de la
    grille et contient sa propre grille de cartes */

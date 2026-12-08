@@ -76,6 +76,8 @@ Les widgets `parcours-doc`, `questions` et `echanges` servaient la plateforme de
 
 ## Feuille de route
 <!-- Lu par les compétences etat-des-lieux et cloture-session -->
+Claude lit et écrit les tâches avec `python "%USERPROFILE%\.claude\outils\taches.py"` (`config`, `lire`, `voir --id N`, `epics`, `creer`, `modifier` ; `--simulation` pour ne rien écrire), **y compris hors de ces deux compétences** : il n'y a pas de connecteur Grist, la clé `GRIST_API_KEY` est dans le `.env`.
+
 source: grist                      # grist | fichier | aucune
 serveur: https://grist.numerique.gouv.fr
 document: env:GRIST_KANBAN_DOC_ID  # identifiant gardé dans le .env (dépôt public)

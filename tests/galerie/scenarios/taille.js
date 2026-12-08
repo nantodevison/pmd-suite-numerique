@@ -1,6 +1,7 @@
 // Taille des cartes (#237) : bouton « ▦ Moyenne ▾ », menu des trois tailles,
 // compacte (titre seul, cartes plus étroites), grande (début du texte en
-// texte simple, Notepad compris, et nombre d'objets liés), choix retenu par
+// texte simple, Notepad compris, nombre d'objets liés et leurs 3 premiers
+// noms puis « + n »), choix retenu par
 // le navigateur pour cette Galerie, gardé après un nouveau dessin et dans
 // les zones de regroupement, sans toucher aux vues.
 Banc.lancer(async () => {
@@ -57,6 +58,60 @@ Banc.lancer(async () => {
   ok('grande : nombre d\'objets liés (« Tâches 2 »)', carte(1).querySelector('.carte-lies-compte')?.textContent === 'Tâches 2',
     carte(1).querySelector('.carte-lies-compte')?.textContent);
   ok('grande : rien pour une liste vide', !carte(2).querySelector('.carte-lies'));
+  // Noms des objets liés sur la carte : les 3 premiers, puis « + n »
+  const nomsLies = (id) => [...carte(id).querySelectorAll('.carte-lie')].map(p => p.textContent).join(',');
+  ok('grande : noms des objets liés, dans l\'ordre de la fiche', nomsLies(1) === 'Rédiger le guide,Relire le guide', nomsLies(1));
+  ok('grande : pas de « + n » jusqu\'à 3 objets', !carte(1).querySelector('.carte-lies-plus'));
+  ok('grande : bulle avec le nom et ses attributs', carte(1).querySelector('.carte-lie').title === 'Rédiger le guide\nStatut : Fait',
+    carte(1).querySelector('.carte-lie').title);
+  ok('grande : nom affiché comme du texte, pas cliquable', carte(1).querySelector('.carte-lie').tagName === 'SPAN'
+    && !carte(1).querySelector('.carte-lie').children.length);
+  carte(1).querySelector('.carte-lie').click();
+  await attendre(50);
+  ok('grande : clic sur un nom = fiche de la carte', $('#fiche').classList.contains('open') && ETAT.fiche.id === 1);
+  fermerFiche(true);
+  // Longue liste : 5 tâches inventées de plus, dont une au nom très long
+  const t = FAUX_GRIST.donnees.Taches;
+  const avant = { id: [...t.id], Nom: [...t.Nom], statut: [...t.statut] };
+  for (let i = 10; i < 15; i++) { t.id.push(i); t.Nom.push(`Tâche inventée ${i}`); t.statut.push('À faire'); }
+  t.Nom[0] = 'Rédiger un guide au nom inventé beaucoup trop long pour tenir dans une pastille';
+  await grist.docApi.applyUserActions([['UpdateRecord', 'EPICs', 1, {
+    Taches: ['L', 1, 2, 10, 11, 12, 13, 14],
+    Taches_statut: ['L', 'Fait', 'En cours', 'À faire', 'À faire', 'À faire', 'À faire', 'À faire'],
+  }]]);
+  await attendre(300);
+  ok('grande, 7 objets : nombre total', carte(1).querySelector('.carte-lies-compte')?.textContent === 'Tâches 7',
+    carte(1).querySelector('.carte-lies-compte')?.textContent);
+  ok('grande, 7 objets : 3 noms seulement', carte(1).querySelectorAll('.carte-lie').length === 3, nomsLies(1));
+  ok('grande, 7 objets : « + 4 »', carte(1).querySelector('.carte-lies-plus')?.textContent === '+ 4',
+    carte(1).querySelector('.carte-lies-plus')?.textContent);
+  const longue = carte(1).querySelector('.carte-lie');
+  ok('grande : nom trop long coupé, entier dans la bulle', longue.scrollWidth > longue.clientWidth
+    && longue.title.startsWith(t.Nom[0]), `${longue.scrollWidth} / ${longue.clientWidth}`);
+  ok('grande : la rangée ne déborde pas de la carte',
+    carte(1).querySelector('.carte-lies').getBoundingClientRect().right <= carte(1).getBoundingClientRect().right);
+  ok('grande : numéro dans la rangée des objets liés, en dernier',
+    carte(1).querySelector('.carte-lies').lastElementChild.classList.contains('carte-id'));
+  // Deux colonnes d'objets liés : une rangée chacune, numéro dans la dernière
+  await grist.docApi.applyUserActions([['UpdateRecord', 'EPICs', 1, { Voir_aussi: ['L', 2, 3] }]]);
+  FAUX_GRIST.associer({ ObjetsLies: ['Taches', 'Voir_aussi'] });
+  await attendre(300);
+  const rangees = [...carte(1).querySelectorAll('.carte-lies')];
+  ok('grande, 2 colonnes : une rangée par colonne', rangees.length === 2
+    && rangees[1].querySelector('.carte-lies-compte')?.textContent === 'Voir aussi 2',
+    rangees.map(r => r.querySelector('.carte-lies-compte')?.textContent).join('|'));
+  ok('grande, 2 colonnes : un seul numéro, dans la dernière rangée', carte(1).querySelectorAll('.carte-id').length === 1
+    && rangees[1]?.querySelector('.carte-id'));
+  ok('grande, 2 colonnes : rangées l\'une sous l\'autre, sans vide entre elles',
+    rangees[1].getBoundingClientRect().top - rangees[0].getBoundingClientRect().bottom < 16,
+    String(rangees[1].getBoundingClientRect().top - rangees[0].getBoundingClientRect().bottom));
+  // Retour aux données de départ
+  Object.assign(t, avant);
+  await grist.docApi.applyUserActions([['UpdateRecord', 'EPICs', 1, {
+    Taches: ['L', 1, 2], Taches_statut: ['L', 'Fait', 'En cours'], Voir_aussi: null,
+  }]]);
+  FAUX_GRIST.associer({});
+  await attendre(300);
   // Hauteur réellement affichée (le résumé ne doit pas être écrasé par la carte)
   await grist.docApi.applyUserActions([['UpdateRecord', 'EPICs', 3, {
     Description: Array(12).fill('Une phrase inventée assez longue pour remplir plusieurs lignes de la carte.').join(' '),

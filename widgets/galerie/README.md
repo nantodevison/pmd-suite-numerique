@@ -264,7 +264,7 @@ Bouton **« ▦ Moyenne ▾ »** de la barre, trois tailles :
 |---|---|
 | Compacte | le titre seul ; cartes plus étroites, donc plus nombreuses par ligne |
 | Moyenne (par défaut) | le titre, les pastilles et le numéro de la carte (et l'image, si une colonne Image est associée) |
-| Grande | en plus, une image plus haute, le début du texte principal (texte simple, 4 lignes au plus) et le nombre d'objets liés (« Tâches 38 ») |
+| Grande | en plus, une image plus haute, le début du texte principal (texte simple, 4 lignes au plus) et, pour chaque colonne d'objets liés non vide, leur nombre suivi des 3 premiers noms en pastilles blanches puis « + n » (« Tâches 38 · Relire le guide · … · + 35 ») ; même ordre que dans la fiche, nom entier et attributs au survol, un clic ouvre la fiche de la carte |
 
 C'est une **préférence personnelle** : retenue par le navigateur pour cette
 Galerie (document, table et nom de la Galerie), elle ne change ni les vues ni le document.
