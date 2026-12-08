@@ -8,9 +8,12 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-06 03:04_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-08 23:39_
 
 ### 🖐️ À faire
+- [ ] #316 Décrire le cas d'usage et planifier le code (Haute, EPIC « Proposer un widgets "Documents" »)
+- [ ] #317 Vérifier le recouvrement avec le widget Meetings (Haute, EPIC « Proposer un widgets "Documents" »)
+- [ ] #319 tester un MVP (Moyenne, EPIC « Proposer un widgets "Documents" »)
 - [ ] #200 Kanban : filtrer sur n'importe quelle colonne (texte, nombre, date…) (Basse, EPIC « Améliorer l'interface du kanban »)
 - [ ] #227 Rechercher dans les menus de choix d'une référence quand la liste est longue (Basse, EPIC « Améliorer l'interface du kanban »)
 - [ ] #228 Proposer les colonnes natives de la table visée comme attributs d'une référence (façon Notion) (Basse, EPIC « Améliorer l'interface du kanban »)
@@ -18,6 +21,10 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - [ ] #243 Préremplir une nouvelle carte avec la valeur de « Sélectionner par » de Grist (Galerie et Kanban liés) (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #300 Galerie : modifier un objet lié depuis sa fiche de consultation (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #303 Filtres : une référence en erreur est découpée en fausses valeurs (« E », « InvalidTypedValue »…) (Basse, EPIC « Corriger les Bugs »)
+- [ ] #311 AJouter un vue de "causalité" traduisant les bloque et bloqué par (Basse, EPIC « Améliorer l'interface du kanban »)
+- [ ] #312 Intégrer des images au Widget Page (Basse, EPIC « Améliorer le widget Page »)
+- [ ] #330 Coller des images dans le texte des fiches du Kanban et de la Galerie (suite de #312) (Basse, EPIC « Mutualiser les fonctions communes du Kanban et de la Galerie »)
+- [ ] #318 Rechercher à mutualiser le code (EPIC « Proposer un widgets "Documents" »)
 
 ### ♻️ En cours
 - [ ] #247 Structurer les pages Grist dédiées à Andrea (Moyenne, EPIC « Créer un MVP pour Andrea »)
@@ -32,6 +39,9 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - [ ] Essayer taches.py voir sur un vrai projet Notion (testé sur faux serveur seulement)
 - [ ] MVP Andrea (#247) : structurer les pages Grist d'Andrea avec la Page et les Interactions (par URL) ; la Page peut servir de source « Sélectionner par » pour la Galerie ; passer Page et Interactions « en test » au catalogue une fois branchées ; donner un nom spécifique à chaque Galerie dans ⚙ (#264), y compris sur les pages dupliquées, puis « Enregistrer » ; retirer la pastille `identifiant` des Galeries d'EPICs (doublon du numéro, #244)
 - [ ] « 👤 Moi » dans la Galerie (#297, publié) : dans ⚙ de chaque Galerie qui en a besoin, onglet « Qui suis-je ? », choisir la table des personnes, « Appliquer » puis « Enregistrer » dans Grist (Ctrl + F5 d'abord)
+
+- [ ] Images dans le texte (#312) : le cadrage complet est dans la carte ; reprendre à l'étape 1 du plan, l'essai d'envoi d'une image depuis un widget (Custom Widget Builder, sur une copie du document)
+- [ ] Dans Grist, indiquer à la main que #330 est bloquée par #312 (taches.py ne remplit pas ces colonnes)
 
 ## En cours
 - [ ] Refaire le modèle ⚙ de la Galerie dans le document réel
@@ -179,3 +189,5 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - 2026-11-29 — souligné par la balise <u> (seule balise HTML admise, sans attributs), pas de syntaxe maison ++ — compris par les autres outils Markdown (#278)
 - 2026-11-29 — Interactions : Description = court aide-mémoire de la réunion, modifiable et en gris à la suite du titre dans la liste ; la note complète reste dans Docs — un titre seul ne suffit pas à se repérer, une réunion par ligne (#280) ; revient en partie sur la décision du 2026-11-17
 - 2026-11-29 — bancs d'essai : vérifier la visibilité des éléments, pas seulement leur présence — le bug « Vous obtenez » vide était passé inaperçu
+- 2026-12-08 — images collées dans le texte Markdown (#312, #330) : pièces jointes Grist, pour la Page, le Kanban et la Galerie, ancrées dans une table Images commune au document plutôt que dans une colonne par table ; le texte garde `piece:N` (numéro de la pièce jointe) — l'image reste dans le document (mêmes droits, rien de public, aucun secret) et le champ Markdown est commun aux trois widgets ; base64, dépôt GitHub et Fichiers de la Suite écartés
+- 2026-12-08 — redimensionnement automatique dans le navigateur, puis limite à 1 Mo par image — une limite seule refuserait les photos de téléphone et les grandes captures d'écran
