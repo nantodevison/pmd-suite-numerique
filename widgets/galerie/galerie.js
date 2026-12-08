@@ -36,7 +36,8 @@
    par valeur d'une colonne Choix, Référence ou Case à cocher ; la colonne
    est enregistrée dans la vue, les zones repliées par le navigateur.
    Taille des cartes (#237) : compacte, moyenne ou grande (avec le début du
-   texte et le nombre d'objets liés), au choix de chacun (navigateur).
+   texte, le nombre d'objets liés et leurs premiers noms), au choix de
+   chacun (navigateur).
    Couleur des cartes (#241) : si une colonne « Couleur » (texte) est
    associée, chaque carte prend une couleur de la palette commune
    (../_commun/palette.js) : celle écrite dans la cellule (« bleu »…), ou à
@@ -897,15 +898,16 @@ function construireCarte(ligne) {
  * Numéro de la carte (#244), comme dans le Kanban (#203) : « #12 » en petit
  * gris, toujours en bas à droite de la carte. C'est le numéro de ligne Grist,
  * celui qu'on cite dans les échanges et que la recherche « #12 » retrouve.
- * - Grande carte avec objets liés : à droite de leur rangée, déjà collée en
- *   bas de la carte (pas de ligne en plus) ;
+ * - Grande carte avec objets liés : à droite de leur dernière rangée, déjà
+ *   collée en bas de la carte (pas de ligne en plus) ;
  * - sinon : dans un pied de carte à lui, poussé en bas (CSS .carte-pied).
  *   Le mettre à droite des pastilles ne suffit pas : une carte étirée à la
  *   hauteur de sa voisine le laisserait au milieu (constaté au test).
  * Pas en taille compacte : elle promet « le titre seul ».
  */
 function ajouterNumero(carte, ligne) {
-  let rangee = carte.querySelector('.carte-lies');
+  // Une rangée par colonne d'objets liés : le numéro va dans la dernière
+  let rangee = [...carte.querySelectorAll('.carte-lies')].pop();
   if (!rangee) {
     rangee = document.createElement('div');
     rangee.className = 'carte-pied';
@@ -1135,7 +1137,8 @@ function ouvrirMenuCouleur(ancre, ligne, colId, couleur) {
 /* ── Taille des cartes (#237) ────────────────────────────────────
    compacte : le titre seul, cartes plus étroites ;
    moyenne  : titre et pastilles (par défaut) ;
-   grande   : en plus, le début du texte principal et le nombre d'objets liés.
+   grande   : en plus, le début du texte principal, le nombre d'objets liés
+              et leurs premiers noms.
    Préférence de chacun, retenue par le navigateur pour chaque Galerie
    (document et table), comme la disposition de la fiche. */
 const TAILLES = {
@@ -1184,7 +1187,7 @@ function ouvrirMenuTaille() {
 /**
  * Grande carte : le début du texte principal, en texte simple (sans les
  * symboles du Markdown), coupé à 4 lignes ; puis « Tâches 38 » pour chaque
- * colonne d'objets liés non vide.
+ * colonne d'objets liés non vide, suivi de leurs premiers noms.
  */
 function ajouterApercu(carte, ligne) {
   const colTexte = ETAT.colonnes.Description;
@@ -1197,20 +1200,49 @@ function ajouterApercu(carte, ligne) {
     resume.textContent = texte;
     carte.appendChild(resume);
   }
-  const nombres = colonnesObjetsLies()
-    .map(colId => ({ colId, n: elementsAffiches(colId, ligne[colId]).length }))
-    .filter(o => o.n);
-  if (nombres.length) {
-    const zone = document.createElement('div');
-    zone.className = 'carte-lies';
-    nombres.forEach(({ colId, n }) => {
-      const compte = document.createElement('span');
-      compte.className = 'carte-lies-compte';
-      compte.textContent = `${libelle(colId)} ${n}`;
-      zone.appendChild(compte);
-    });
-    carte.appendChild(zone);
+  colonnesObjetsLies().forEach(colId => {
+    const rangee = rangeeObjetsLies(colId, ligne);
+    if (rangee) carte.appendChild(rangee);
+  });
+}
+
+// Nombre d'objets liés nommés sur une grande carte ; les suivants sont
+// résumés par « + n » (la liste complète est dans la fiche).
+const OBJETS_LIES_SUR_CARTE = 3;
+
+/**
+ * Rangée d'objets liés d'une grande carte pour la colonne `colId` :
+ * « Tâches 38  [Relire le guide] [Rédiger…] [Copier…]  + 35 », ou null si la
+ * colonne est vide. Mêmes objets, dans le même ordre, que dans la fiche
+ * (objetsLies). Ici ils ne sont pas cliquables : un clic ouvre la fiche de
+ * la carte, où chaque objet s'ouvre.
+ */
+function rangeeObjetsLies(colId, ligne) {
+  const objets = objetsLies(colId, ligne);
+  if (!objets.length) return null;
+  const rangee = document.createElement('div');
+  rangee.className = 'carte-lies';
+  const compte = document.createElement('span');
+  compte.className = 'carte-lies-compte';
+  compte.textContent = `${libelle(colId)} ${objets.length}`;
+  rangee.appendChild(compte);
+  objets.slice(0, OBJETS_LIES_SUR_CARTE).forEach(o => {
+    const puce = document.createElement('span');
+    puce.className = 'carte-lie';
+    puce.textContent = o.nom;   // textContent : jamais lu comme du HTML
+    // Bulle : le nom entier (il peut être coupé) et tous ses attributs
+    puce.title = o.bulle ? `${o.nom}\n${o.bulle}` : o.nom;
+    rangee.appendChild(puce);
+  });
+  const reste = objets.length - OBJETS_LIES_SUR_CARTE;
+  if (reste > 0) {
+    const plus = document.createElement('span');
+    plus.className = 'carte-lies-plus';
+    plus.textContent = `+ ${reste}`;
+    plus.title = `${reste} autre${reste > 1 ? 's' : ''} : ouvrir la fiche pour tout voir`;
+    rangee.appendChild(plus);
   }
+  return rangee;
 }
 
 function message(texte) {
