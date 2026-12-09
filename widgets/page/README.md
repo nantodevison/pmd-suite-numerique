@@ -22,7 +22,7 @@ Statut : **en développement** (version 0, #235).
 | [`../_commun/fenetre.js`](../_commun/fenetre.js), [`fenetre.css`](../_commun/fenetre.css) | Fenêtre des réglages ⚙ |
 | [`../_commun/messages.js`](../_commun/messages.js), [`messages.css`](../_commun/messages.css) | Petit message (toast) et questions d'abandon « … Les abandonner ? », communs aux widgets (#249) |
 | [`../_commun/recherche.js`](../_commun/recherche.js) | Chargé pour `fiche.js` |
-| [`../_commun/images.js`](../_commun/images.js) | Images collées dans le texte : vérification et réduction (#312) |
+| [`../_commun/images.js`](../_commun/images.js) | Images collées dans le texte : réduction, enregistrement dans la table des images, affichage (#312) |
 
 La Page dépend du dossier `_commun/` : elle ne fonctionne qu'**en mode URL**.
 
@@ -96,6 +96,29 @@ deuxième ligne au même titre…), la page l'écrit clairement, rappelle les
 critères et propose ⚙. Une valeur ou une colonne disparue reste visible dans ⚙,
 marquée ⚠️.
 
+### 4. La table des images (⚙, onglet « Images », facultatif)
+
+Pour coller des images dans le texte, il faut une **table des images** dans le
+document, réservée à cet usage : une colonne **Texte** pour le contenu de
+l'image et, si l'on veut, une autre colonne texte qui dira d'où vient chaque
+image. Par exemple, une table `Images` avec deux colonnes Texte, `Contenu` et
+`Source`. Une même table sert à toutes les pages, et plus tard au Kanban et à
+la Galerie (#330).
+
+**Sans réglage, la table `Images` du document sert d'office** (colonne
+« Contenu », ou « Image », et colonne « Source » si elles existent) : il suffit
+de la créer. Pour en prendre une autre, ⚙, onglet **Images** : choisir la table
+et ses colonnes, puis **Appliquer** et **Enregistrer** dans Grist. Choisir
+« Aucune » désactive le collage, et ce choix est retenu. S'il n'y a ni réglage
+ni table `Images`, l'onglet reste en ℹ️ et dit comment la créer : la page
+fonctionne, mais un collage d'image est refusé avec le même conseil.
+
+Chaque image collée ajoute une ligne dans cette table : l'image, réduite, sous
+forme de texte (`data:image/jpeg;base64,…`, long et illisible à l'œil), et sa
+source (`Projets2 #15`). Le texte de la page ne garde qu'un renvoi court vers
+cette ligne : `![image 1](image:Images/Contenu/42)` (table, colonne, n° de
+ligne).
+
 ## Lire et modifier
 
 - **Titre** : en lecture seule dans cette version. Dans la table des projets,
@@ -110,28 +133,33 @@ marquée ⚠️.
   du texte est écrite. Tant que le texte n'est ni sauvegardé ni annulé, un
   changement venu de Grist ne l'efface pas.
 - **Images** (#312) : en mode « ✏️ Modifier », coller une image (Ctrl + V) ou
-  la glisser dans la zone de saisie. Une marque « ⏳[préparation de l'image 1…] »
-  tient la place, puis devient `![image 1][image-1]` ; la légende `image 1` peut
-  être modifiée. L'image elle-même est rangée **dans le texte**, en fin de
-  cellule (`[image-1]: data:image/jpeg;base64,…`) ; la zone de saisie ne la
-  montre pas. Effacer la citation retire l'image à la sauvegarde. Si le
-  presse-papiers contient aussi du texte (copie depuis Word), c'est le texte
-  qui est collé. Avant l'insertion, dans le navigateur :
+  la glisser dans la zone de saisie ; une astuce le rappelle à côté des
+  onglets, et l'aide-mémoire a une ligne « Image, capture d'écran ». Une marque « ⏳[préparation de l'image 1…] »
+  tient la place, puis devient `![image 1](image:Images/Contenu/42)` ; la
+  légende `image 1` peut être modifiée. L'image est rangée dans la table des
+  images (voir plus haut). Si le presse-papiers contient aussi du texte (copie
+  depuis Word), c'est le texte qui est collé. Avant l'enregistrement, dans le
+  navigateur :
   - formats acceptés : PNG, JPEG, GIF, WebP ;
-  - une image de plus de 200 Ko ou de plus de 1200 px est réduite à 1200 px
-    sur son grand côté (en PNG si elle passe alors sous 200 Ko, sinon en JPEG,
-    qualité puis taille baissées jusqu'à passer) ; encore trop lourde, elle est
-    refusée ;
-  - un JPEG est toujours redessiné, pour effacer ses métadonnées (position GPS
-    d'une photo de téléphone) ;
+  - une photo (JPEG) est toujours redessinée, pour effacer ses métadonnées
+    (position GPS d'une photo de téléphone), et ramenée à 800 px sur son grand
+    côté ;
+  - une capture (PNG, WebP) de plus de 200 Ko ou de plus de 1200 px est
+    ramenée à 1200 px (son texte doit rester lisible), en PNG si elle passe
+    alors sous 200 Ko, sinon en JPEG ;
+  - en JPEG, qualité puis taille baissent jusqu'à passer sous 200 Ko ; encore
+    trop lourde, l'image est refusée ;
   - un GIF de plus de 200 Ko est refusé (le réduire lui ferait perdre son
-    animation) ;
-  - un texte ne dépasse pas 1 Mo avec ses images (environ trois à six images).
+    animation).
 
-  Pourquoi dans le texte et pas en pièce jointe ? Sur le Grist de la DINUM,
-  l'envoi de pièces jointes par l'API échoue (erreur 500, constaté le
-  2026-12-09). Cette version-là est gardée sur la branche
-  `wip/images-pieces-jointes-312`.
+  À l'affichage, le widget lit les seules lignes citées de la table des images
+  (API REST, une requête par texte, jeton en lecture seule), et les garde en
+  mémoire. Un contenu qui n'est pas une image, ou une ligne supprimée, devient
+  « 🖼 [image introuvable] ».
+
+  Pourquoi pas une pièce jointe ? Sur le Grist de la DINUM, l'envoi de pièces
+  jointes par l'API échoue (erreur 500, constaté le 2026-12-09). Cette
+  version-là est gardée sur la branche `wip/images-pieces-jointes-312`.
 - Une colonne de texte **calculée par une formule** reste en lecture seule,
   avec la mention 🔒.
 - Le Markdown est nettoyé par DOMPurify en liste blanche avant affichage (voir
@@ -150,8 +178,13 @@ droite → Données → « Sélectionner par » → choisir le widget Page.
 - Pas de « zone blanche » où insérer des blocs d'autres tables (piste notée
   dans #235, à étudier après les versions 0 de la page et des interactions).
 - Images collées (#312) :
-  - une cellule native de Grist montre le texte brut : la longue ligne
-    `[image-1]: data:…` y apparaît ;
-  - chaque image alourdit le document (jusqu'à 1 Mo par texte) ;
-  - le Kanban et la Galerie affichent ces images, mais n'acceptent pas encore
-    le collage (#330).
+  - elles ne s'affichent que dans les widgets qui chargent `images.js` (la
+    Page pour l'instant) ; ailleurs, l'image reste vide. Le
+    Kanban et la Galerie suivront (#330) ;
+  - une image retirée du texte (ou collée puis abandonnée par « Annuler »)
+    reste dans la table des images : ménage à la main, grâce à la colonne
+    source ;
+  - supprimer une ligne de la table des images casse le texte qui s'en sert ;
+  - un texte copié vers un autre document perd ses images, ou montre la ligne
+    qui porte le même numéro dans cet autre document ;
+  - chaque image alourdit le document (200 Ko au plus).

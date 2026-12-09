@@ -187,15 +187,35 @@
     'data:image/',
   ];
 
+  // Image collée dans le texte (#312) : « image:Images/Contenu/42 » = image
+  // rangée dans la ligne 42 de la table Images, colonne Contenu. DOMPurify
+  // retirerait cette adresse (« image: » n'est pas un protocole qu'il
+  // connaît) : on la garde, si elle a EXACTEMENT cette forme.
+  const MOTIF_IMAGE = /^image:([A-Za-z][A-Za-z0-9_]{0,63})\/([A-Za-z][A-Za-z0-9_]{0,63})\/(\d{1,9})$/;
+  DOMPurify.addHook('uponSanitizeAttribute', function (noeud, donnee) {
+    if (noeud.nodeName === 'IMG' && donnee.attrName === 'src' && MOTIF_IMAGE.test(donnee.attrValue)) {
+      donnee.forceKeepAttr = true;
+    }
+  });
+
   // Appelé par DOMPurify sur chaque élément, une fois ses attributs nettoyés.
   // Le nettoyage a lieu dans un document « inerte » : l'image refusée n'est
   // jamais téléchargée.
   DOMPurify.addHook('afterSanitizeAttributes', function (noeud) {
     if (noeud.nodeName === 'IMG') {
       const src = noeud.getAttribute('src') || '';
-      if (src.startsWith('data:image/')) {
-        // Image embarquée dans le texte (collée, #312) : mise en page à part
+      const renvoi = MOTIF_IMAGE.exec(src);
+      if (renvoi) {
+        // Image de la table des images : son contenu est posé plus tard par
+        // Images.remplir (../_commun/images.js). D'ici là, l'image n'a pas
+        // d'adresse : rien n'est chargé.
+        noeud.removeAttribute('src');
+        noeud.setAttribute('data-image-table', renvoi[1]);
+        noeud.setAttribute('data-image-col', renvoi[2]);
+        noeud.setAttribute('data-image-ligne', renvoi[3]);
         noeud.setAttribute('class', 'md-image');
+      } else if (src.startsWith('data:image/')) {
+        noeud.setAttribute('class', 'md-image');   // image embarquée : même mise en page
       } else if (!IMAGES_AUTORISEES.some(debut => src.startsWith(debut))) {
         const alt = noeud.getAttribute('alt');
         noeud.replaceWith(noeud.ownerDocument.createTextNode(
@@ -292,64 +312,8 @@
     return [...(transfert.files || [])].filter(f => f.type.startsWith('image/'));
   }
 
-  /*
-   * Images embarquées dans le texte (#312). Une image collée est rangée EN FIN
-   * de texte, sous la forme d'une « définition » Markdown, et citée là où
-   * était le curseur :
-   *
-   *     Voici le schéma : ![image 1][image-1]
-   *     …
-   *     [image-1]: data:image/jpeg;base64,/9j/4AAQ…   (des centaines de milliers de caractères)
-   *
-   * La saisie ne montre pas ces définitions (elles rendraient le texte
-   * illisible) : elles sont mises de côté à l'ouverture, puis recollées en
-   * fin de texte à chaque frappe. Une image dont on efface la citation
-   * disparaît du texte enregistré ; elle reste en mémoire jusqu'à la
-   * fermeture du champ, pour qu'un Ctrl + Z la fasse revenir.
-   */
-  // Une définition d'image, et RIEN d'autre sur la ligne : seuls les
-  // caractères du base64 sont admis (une adresse ordinaire ne correspond pas).
-  const MOTIF_DEF_IMAGE = /^\[(image-\d{1,4})\]:[ \t]*(data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+)[ \t]*$/;
-  // Poids maximal d'un texte avec ses images, en caractères (≈ 1 Mo) : au-delà,
-  // la cellule alourdirait trop le document.
-  const LIMITE_TEXTE_IMAGES = 1000 * 1000;
-
-  /**
-   * Sépare un texte en { visible, images } : le texte sans les définitions
-   * d'images, et une Map « image-1 » → « data:image/… ». Un texte sans image
-   * est rendu tel quel.
-   */
-  function separerImages(texte) {
-    const images = new Map();
-    const lignes = texte.split('\n').filter((ligne) => {
-      const def = MOTIF_DEF_IMAGE.exec(ligne);
-      if (def) images.set(def[1], def[2]);
-      return !def;
-    });
-    if (!images.size) return { visible: texte, images };
-    return { visible: lignes.join('\n').replace(/\s+$/, ''), images };
-  }
-
-  /**
-   * Recolle au texte visible les définitions des images qu'il cite encore
-   * (« [image-1] »), à la fin, après une ligne vide.
-   */
-  function joindreImages(visible, images) {
-    const citees = [...images].filter(([nom]) => visible.includes(`[${nom}]`));
-    if (!citees.length) return visible;
-    return visible.replace(/\s+$/, '') + '\n\n' + citees.map(([nom, url]) => `[${nom}]: ${url}`).join('\n');
-  }
-
-  /** Premier nom « image-N » libre (ni défini, ni cité dans le texte visible). */
-  function nomImageLibre(visible, images) {
-    let n = 0;
-    images.forEach((_, nom) => { n = Math.max(n, Number(nom.slice(6))); });
-    for (const m of visible.matchAll(/\[image-(\d{1,4})\]/g)) n = Math.max(n, Number(m[1]));
-    return 'image-' + (n + 1);
-  }
-
   // Ligne ajoutée à l'aide-mémoire quand le champ accepte les images (#312)
-  const MEMO_IMAGE = ['Image', 'Collez-la (Ctrl + V)\nou glissez-la ici'];
+  const MEMO_IMAGE = ['Image, capture d\'écran', 'Ctrl + V pour la coller,\nou glisser le fichier ici'];
 
   /** Construit l'aide-mémoire : un libellé et sa syntaxe, en texte brut. */
   function memoMarkdown(avecImages) {
@@ -383,13 +347,13 @@
    *   surChangement : fonction appelée à chaque frappe ou case cochée, avec
    *                   le nouveau texte (le widget l'enregistre ensuite avec
    *                   le bouton « Sauvegarder » de sa fiche)
-   *   options.images : facultatif (#312). Fonction async (fichier) → image en
-   *                   texte « data:image/… », ou erreur au message lisible
-   *                   (voir Images.versDataUrl, ../_commun/images.js). Fournie,
-   *                   elle permet de coller (Ctrl + V) ou de glisser une image
-   *                   dans la saisie : le texte reçoit « ![image 1][image-1] »
-   *                   à l'endroit du curseur, et l'image en fin de texte (voir
-   *                   separerImages).
+   *   options.images : facultatif (#312). Fonction async (fichier) → renvoi
+   *                   vers l'image enregistrée (« image:Images/Contenu/42 »),
+   *                   ou erreur au message lisible (voir Images.coller).
+   *                   Fournie, elle permet de coller (Ctrl + V) ou de glisser
+   *                   une image dans la saisie : le texte reçoit
+   *                   « ![image 1](image:Images/Contenu/42) » à l'endroit du
+   *                   curseur. Le module ../_commun/images.js affiche ces images.
    * Renvoie l'élément à insérer dans la fiche.
    */
   const ONGLETS_MARKDOWN = [
@@ -399,7 +363,7 @@
   ];
 
   function champMarkdown(valeur, surChangement, options = {}) {
-    const preparerImage = typeof options.images === 'function' ? options.images : null;
+    const envoyerImage = typeof options.images === 'function' ? options.images : null;
     // Un ancien texte Notepad se modifie directement en Markdown : il sera
     // enregistré dans ce format à la prochaine sauvegarde.
     let texte = notepadVersMarkdown(valeur || '');
@@ -427,6 +391,13 @@
     alerte.className = 'fiche-md-alerte';
     alerte.hidden = true;
     barre.appendChild(alerte);
+    // Astuce visible en mode « Modifier » quand le champ accepte les images
+    if (envoyerImage) {
+      const astuce = document.createElement('span');
+      astuce.className = 'fiche-md-astuce';
+      astuce.textContent = '📋 Collez une capture d\'écran (Ctrl + V) ou glissez un fichier image dans le texte';
+      barre.appendChild(astuce);
+    }
 
     // Contenu : aperçu, saisie et aide-mémoire ; un seul visible à la fois,
     // sauf la saisie et l'aide-mémoire côte à côte quand la place le permet.
@@ -439,23 +410,17 @@
     const saisie = document.createElement('textarea');
     saisie.className = 'fiche-md-saisie';
     saisie.placeholder = 'Ajouter une description…';
-    // Les images embarquées (#312) sont mises de côté : la saisie ne montre
-    // que le texte visible ; `texte` reste le texte complet, images comprises.
-    const { visible, images } = separerImages(texte);
-    saisie.value = visible;
-    saisie.addEventListener('input', () => {
-      texte = joindreImages(saisie.value, images);
-      surChangement(texte);
-    });
+    saisie.value = texte;
+    saisie.addEventListener('input', () => { texte = saisie.value; surChangement(texte); });
 
-    const memo = memoMarkdown(Boolean(preparerImage));
+    const memo = memoMarkdown(Boolean(envoyerImage));
     corps.append(rendu, saisie, memo);
 
     /* Images collées ou glissées dans la saisie (#312). Pendant la
-       préparation (réduction), une marque « ⏳[préparation de l'image 1…] »
-       tient la place à l'endroit du curseur : on peut continuer à écrire.
-       Elle est remplacée par « ![image 1][image-1] » une fois l'image prête,
-       ou retirée (avec un message) en cas de refus. */
+       préparation, une marque « ⏳[préparation de l'image 1…] » tient la
+       place à l'endroit du curseur : on peut continuer à écrire. Elle est
+       remplacée par « ![image 1](image:Table/Colonne/N) » une fois l'image
+       enregistrée, ou retirée (avec un message) en cas de refus. */
     let nbEnvois = 0;
 
     /** Remplace la marque `ancien` par `nouveau` dans la saisie, curseur gardé. */
@@ -474,16 +439,10 @@
       saisie.setRangeText(marque, saisie.selectionStart, saisie.selectionEnd, 'end');
       saisie.dispatchEvent(new Event('input'));
       try {
-        const url = await preparerImage(fichier);
-        // Poids du texte une fois l'image ajoutée (nom et citation comptés large)
-        const poids = joindreImages(saisie.value, images).length + url.length + 40;
-        if (poids > LIMITE_TEXTE_IMAGES) {
-          throw new Error(`Texte trop lourd avec cette image (${Math.ceil(poids / 1000)} Ko, `
-            + `au plus ${LIMITE_TEXTE_IMAGES / 1000} Ko) : retirez une image du texte, ou collez-en une plus petite.`);
-        }
-        const nom = nomImageLibre(saisie.value, images);
-        images.set(nom, url);
-        remplacerDansSaisie(marque, `![image ${nom.slice(6)}][${nom}]`);
+        const renvoi = await envoyerImage(fichier);
+        // Légende « image N » : N = nombre d'images déjà citées dans le texte + 1
+        const rang = (saisie.value.match(/\]\(image:/g) || []).length + 1;
+        remplacerDansSaisie(marque, `![image ${rang}](${renvoi})`);
       } catch (err) {
         remplacerDansSaisie(marque, '');
         alerte.textContent = '⚠️ ' + (err && err.message ? err.message : err);
@@ -494,7 +453,7 @@
     function recevoirImages(e, fichiers) {
       if (!fichiers.length) return;
       e.preventDefault();
-      if (!preparerImage) {
+      if (!envoyerImage) {
         alerte.textContent = '⚠️ Les images ne se collent pas encore dans ce champ.';
         alerte.hidden = false;
         return;
@@ -531,6 +490,8 @@
           // Le nettoyage grise toutes les cases ; on ne les rend cliquables
           // qu'ici, dans un champ modifiable (voir basculerCase).
           rendu.querySelectorAll('input[type="checkbox"]').forEach(c => { c.disabled = false; });
+          // Images collées (#312) : affichées si le widget charge images.js
+          if (window.Images) window.Images.remplir(rendu);
         } else {
           rendu.innerHTML = '<p class="fiche-md-vide">Aucune description — cliquez sur « Modifier ».</p>';
         }
@@ -552,7 +513,7 @@
         return;
       }
       texte = nouveau;
-      saisie.value = separerImages(texte).visible;   // la saisie ne montre pas les images
+      saisie.value = texte;
       surChangement(texte);
     });
     // Un lien du texte s'ouvre dans un nouvel onglet, pas dans le widget.

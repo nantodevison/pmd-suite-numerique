@@ -154,6 +154,9 @@
       this._lignes = {};   // tables visées déjà lues par lireReference : { table: promesse }
     }
 
+    /** Identifiants des tables du document qui ont au moins une colonne (ex. ['Projets', 'Images']). */
+    tables() { return Object.keys(this._parTable); }
+
     /** Colonnes de la table (sans les colonnes internes), dans l'ordre de Grist ; [] si inconnue. */
     colonnes(tableId) { return [...(this._parTable[tableId] || [])]; }
 

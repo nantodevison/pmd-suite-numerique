@@ -33,11 +33,14 @@ Banc.lancer(async () => {
   const longueurTelleQuelle = (fichier) => `data:${fichier.type};base64,`.length + 4 * Math.ceil(fichier.size / 3);
   const refus = async (fichier) => { try { await Images.versDataUrl(fichier); return ''; } catch (err) { return err.message; } };
 
-  ok('seuils réels : 1200 px et 200 Ko', Images.SEUILS.cote === 1200 && Images.SEUILS.octets === 200 * 1024);
+  ok('seuils réels : photo 800 px, capture 1200 px, 200 Ko', Images.SEUILS.photo === 800 && Images.SEUILS.capture === 1200
+    && Images.SEUILS.octets === 200 * 1024);
 
   // Le navigateur sans affichage n'encode pas les grands canevas : on abaisse
-  // le seuil de taille (1200 px → 100 px) et l'on vérifie les mêmes règles en petit.
-  Images.SEUILS.cote = 100;
+  // les seuils de taille (capture 1200 → 100 px, photo 800 → 80 px) et l'on
+  // vérifie les mêmes règles en petit.
+  Images.SEUILS.capture = 100;
+  Images.SEUILS.photo = 80;
   let r = await examiner(await Images.versDataUrl(await dessiner(200, 80, 'image/png', 'grande.png')));
   ok('grande capture : réduite au seuil, restée en PNG', r.largeur === 100 && r.hauteur === 40 && r.type === 'image/png', JSON.stringify(r));
   const petite = await dessiner(60, 40, 'image/png', 'petite.png');
@@ -49,7 +52,8 @@ Banc.lancer(async () => {
   ok('JPEG même petit : redessiné (métadonnées effacées)', r.type === 'image/jpeg' && r.largeur === 60
     && url.length !== longueurTelleQuelle(photo), JSON.stringify(r));
   r = await examiner(await Images.versDataUrl(await dessiner(150, 120, 'image/jpeg', 'grande-photo.jpeg')));
-  ok('grande photo : réduite au seuil, en JPEG', r.largeur === 100 && r.hauteur === 80 && r.type === 'image/jpeg', JSON.stringify(r));
+  ok('grande photo : réduite au seuil des photos (plus petit), en JPEG', r.largeur === 80 && r.hauteur === 64 && r.type === 'image/jpeg',
+    JSON.stringify(r));
   r = await examiner(await Images.versDataUrl(await dessiner(150, 120, 'image/webp', 'grande.webp')));
   ok('grand WebP : réduit, converti en PNG', r.largeur === 100 && r.type === 'image/png', JSON.stringify(r));
 
@@ -57,7 +61,8 @@ Banc.lancer(async () => {
   Images.SEUILS.octets = 50;
   let message = await refus(await dessiner(150, 120, 'image/webp', 'lourde.webp'));
   ok('trop lourde même réduite : refusée, message', message.includes('trop lourde, même réduite'), message);
-  Images.SEUILS.cote = 1200;
+  Images.SEUILS.capture = 1200;
+  Images.SEUILS.photo = 800;
   Images.SEUILS.octets = 200 * 1024;
 
   const petitGif = fichierBrut(2000, 'image/gif', 'anim.gif');
