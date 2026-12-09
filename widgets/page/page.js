@@ -28,7 +28,9 @@
      fiche.js     : champ Markdown (Aperçu / Modifier), nettoyé par DOMPurify ;
      pastilles.js : dessin des pastilles (couleurs des choix de Grist…) ;
      colonnes.js  : structure du document (libellés, types, couleurs) ;
-     fenetre.js   : fenêtre de réglages ⚙.
+     fenetre.js   : fenêtre de réglages ⚙ ;
+     images.js    : préparation des images collées dans le texte (#312),
+                    rangées dans le texte lui-même (voir fiche.js).
    ══════════════════════════════════════════════════════════════ */
 
 'use strict';
@@ -309,7 +311,7 @@ function dessinerPage(ligne) {
       const champ = Fiche.champMarkdown(ligne[colTexte] ?? '', (texte) => {
         ETAT.texteModifie = texte;
         majBarreSauver();
-      });
+      }, { images: Images.versDataUrl });   // images collées dans le texte (#312)
       ajusterHauteurSaisie(champ.querySelector('.fiche-md-saisie'));
       page.appendChild(champ);
     }

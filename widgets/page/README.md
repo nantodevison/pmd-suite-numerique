@@ -22,6 +22,7 @@ Statut : **en développement** (version 0, #235).
 | [`../_commun/fenetre.js`](../_commun/fenetre.js), [`fenetre.css`](../_commun/fenetre.css) | Fenêtre des réglages ⚙ |
 | [`../_commun/messages.js`](../_commun/messages.js), [`messages.css`](../_commun/messages.css) | Petit message (toast) et questions d'abandon « … Les abandonner ? », communs aux widgets (#249) |
 | [`../_commun/recherche.js`](../_commun/recherche.js) | Chargé pour `fiche.js` |
+| [`../_commun/images.js`](../_commun/images.js) | Images collées dans le texte : vérification et réduction (#312) |
 
 La Page dépend du dossier `_commun/` : elle ne fonctionne qu'**en mode URL**.
 
@@ -108,6 +109,29 @@ marquée ⚠️.
   (avec confirmation) ou **« ✓ Sauvegarder »** (ou Ctrl + S). Seule la colonne
   du texte est écrite. Tant que le texte n'est ni sauvegardé ni annulé, un
   changement venu de Grist ne l'efface pas.
+- **Images** (#312) : en mode « ✏️ Modifier », coller une image (Ctrl + V) ou
+  la glisser dans la zone de saisie. Une marque « ⏳[préparation de l'image 1…] »
+  tient la place, puis devient `![image 1][image-1]` ; la légende `image 1` peut
+  être modifiée. L'image elle-même est rangée **dans le texte**, en fin de
+  cellule (`[image-1]: data:image/jpeg;base64,…`) ; la zone de saisie ne la
+  montre pas. Effacer la citation retire l'image à la sauvegarde. Si le
+  presse-papiers contient aussi du texte (copie depuis Word), c'est le texte
+  qui est collé. Avant l'insertion, dans le navigateur :
+  - formats acceptés : PNG, JPEG, GIF, WebP ;
+  - une image de plus de 200 Ko ou de plus de 1200 px est réduite à 1200 px
+    sur son grand côté (en PNG si elle passe alors sous 200 Ko, sinon en JPEG,
+    qualité puis taille baissées jusqu'à passer) ; encore trop lourde, elle est
+    refusée ;
+  - un JPEG est toujours redessiné, pour effacer ses métadonnées (position GPS
+    d'une photo de téléphone) ;
+  - un GIF de plus de 200 Ko est refusé (le réduire lui ferait perdre son
+    animation) ;
+  - un texte ne dépasse pas 1 Mo avec ses images (environ trois à six images).
+
+  Pourquoi dans le texte et pas en pièce jointe ? Sur le Grist de la DINUM,
+  l'envoi de pièces jointes par l'API échoue (erreur 500, constaté le
+  2026-12-09). Cette version-là est gardée sur la branche
+  `wip/images-pieces-jointes-312`.
 - Une colonne de texte **calculée par une formule** reste en lecture seule,
   avec la mention 🔒.
 - Le Markdown est nettoyé par DOMPurify en liste blanche avant affichage (voir
@@ -125,3 +149,9 @@ droite → Données → « Sélectionner par » → choisir le widget Page.
   affichage : un changement dans Grist n'apparaît qu'après rechargement (#234).
 - Pas de « zone blanche » où insérer des blocs d'autres tables (piste notée
   dans #235, à étudier après les versions 0 de la page et des interactions).
+- Images collées (#312) :
+  - une cellule native de Grist montre le texte brut : la longue ligne
+    `[image-1]: data:…` y apparaît ;
+  - chaque image alourdit le document (jusqu'à 1 Mo par texte) ;
+  - le Kanban et la Galerie affichent ces images, mais n'acceptent pas encore
+    le collage (#330).

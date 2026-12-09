@@ -193,7 +193,10 @@
   DOMPurify.addHook('afterSanitizeAttributes', function (noeud) {
     if (noeud.nodeName === 'IMG') {
       const src = noeud.getAttribute('src') || '';
-      if (!IMAGES_AUTORISEES.some(debut => src.startsWith(debut))) {
+      if (src.startsWith('data:image/')) {
+        // Image embarquée dans le texte (collée, #312) : mise en page à part
+        noeud.setAttribute('class', 'md-image');
+      } else if (!IMAGES_AUTORISEES.some(debut => src.startsWith(debut))) {
         const alt = noeud.getAttribute('alt');
         noeud.replaceWith(noeud.ownerDocument.createTextNode(
           '🖼 [image externe masquée' + (alt ? ' : ' + alt : '') + ']'));
@@ -278,15 +281,85 @@
     ['Séparateur', '---'],
   ];
 
+  /**
+   * Images d'un presse-papiers ou d'un glisser-déposer (DataTransfer).
+   *   ignorerSiTexte : renvoie [] si le transfert contient aussi du texte
+   *                    (cas d'une copie depuis Word ou une page web).
+   */
+  function imagesDe(transfert, ignorerSiTexte) {
+    if (!transfert) return [];
+    if (ignorerSiTexte && (transfert.getData('text/plain') || '').trim()) return [];
+    return [...(transfert.files || [])].filter(f => f.type.startsWith('image/'));
+  }
+
+  /*
+   * Images embarquées dans le texte (#312). Une image collée est rangée EN FIN
+   * de texte, sous la forme d'une « définition » Markdown, et citée là où
+   * était le curseur :
+   *
+   *     Voici le schéma : ![image 1][image-1]
+   *     …
+   *     [image-1]: data:image/jpeg;base64,/9j/4AAQ…   (des centaines de milliers de caractères)
+   *
+   * La saisie ne montre pas ces définitions (elles rendraient le texte
+   * illisible) : elles sont mises de côté à l'ouverture, puis recollées en
+   * fin de texte à chaque frappe. Une image dont on efface la citation
+   * disparaît du texte enregistré ; elle reste en mémoire jusqu'à la
+   * fermeture du champ, pour qu'un Ctrl + Z la fasse revenir.
+   */
+  // Une définition d'image, et RIEN d'autre sur la ligne : seuls les
+  // caractères du base64 sont admis (une adresse ordinaire ne correspond pas).
+  const MOTIF_DEF_IMAGE = /^\[(image-\d{1,4})\]:[ \t]*(data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+)[ \t]*$/;
+  // Poids maximal d'un texte avec ses images, en caractères (≈ 1 Mo) : au-delà,
+  // la cellule alourdirait trop le document.
+  const LIMITE_TEXTE_IMAGES = 1000 * 1000;
+
+  /**
+   * Sépare un texte en { visible, images } : le texte sans les définitions
+   * d'images, et une Map « image-1 » → « data:image/… ». Un texte sans image
+   * est rendu tel quel.
+   */
+  function separerImages(texte) {
+    const images = new Map();
+    const lignes = texte.split('\n').filter((ligne) => {
+      const def = MOTIF_DEF_IMAGE.exec(ligne);
+      if (def) images.set(def[1], def[2]);
+      return !def;
+    });
+    if (!images.size) return { visible: texte, images };
+    return { visible: lignes.join('\n').replace(/\s+$/, ''), images };
+  }
+
+  /**
+   * Recolle au texte visible les définitions des images qu'il cite encore
+   * (« [image-1] »), à la fin, après une ligne vide.
+   */
+  function joindreImages(visible, images) {
+    const citees = [...images].filter(([nom]) => visible.includes(`[${nom}]`));
+    if (!citees.length) return visible;
+    return visible.replace(/\s+$/, '') + '\n\n' + citees.map(([nom, url]) => `[${nom}]: ${url}`).join('\n');
+  }
+
+  /** Premier nom « image-N » libre (ni défini, ni cité dans le texte visible). */
+  function nomImageLibre(visible, images) {
+    let n = 0;
+    images.forEach((_, nom) => { n = Math.max(n, Number(nom.slice(6))); });
+    for (const m of visible.matchAll(/\[image-(\d{1,4})\]/g)) n = Math.max(n, Number(m[1]));
+    return 'image-' + (n + 1);
+  }
+
+  // Ligne ajoutée à l'aide-mémoire quand le champ accepte les images (#312)
+  const MEMO_IMAGE = ['Image', 'Collez-la (Ctrl + V)\nou glissez-la ici'];
+
   /** Construit l'aide-mémoire : un libellé et sa syntaxe, en texte brut. */
-  function memoMarkdown() {
+  function memoMarkdown(avecImages) {
     const memo = document.createElement('div');
     memo.className = 'fiche-md-memo';
     const titre = document.createElement('div');
     titre.className = 'fiche-md-memo-titre';
     titre.textContent = 'Aide-mémoire Markdown';
     memo.appendChild(titre);
-    MEMO_MARKDOWN.forEach(([libelle, syntaxe]) => {
+    (avecImages ? [...MEMO_MARKDOWN, MEMO_IMAGE] : MEMO_MARKDOWN).forEach(([libelle, syntaxe]) => {
       const nom = document.createElement('div');
       nom.className = 'fiche-md-memo-libelle';
       nom.textContent = libelle;
@@ -310,6 +383,13 @@
    *   surChangement : fonction appelée à chaque frappe ou case cochée, avec
    *                   le nouveau texte (le widget l'enregistre ensuite avec
    *                   le bouton « Sauvegarder » de sa fiche)
+   *   options.images : facultatif (#312). Fonction async (fichier) → image en
+   *                   texte « data:image/… », ou erreur au message lisible
+   *                   (voir Images.versDataUrl, ../_commun/images.js). Fournie,
+   *                   elle permet de coller (Ctrl + V) ou de glisser une image
+   *                   dans la saisie : le texte reçoit « ![image 1][image-1] »
+   *                   à l'endroit du curseur, et l'image en fin de texte (voir
+   *                   separerImages).
    * Renvoie l'élément à insérer dans la fiche.
    */
   const ONGLETS_MARKDOWN = [
@@ -318,7 +398,8 @@
     ['memo', 'ⓘ Markdown', 'Aide-mémoire de la mise en forme'],
   ];
 
-  function champMarkdown(valeur, surChangement) {
+  function champMarkdown(valeur, surChangement, options = {}) {
+    const preparerImage = typeof options.images === 'function' ? options.images : null;
     // Un ancien texte Notepad se modifie directement en Markdown : il sera
     // enregistré dans ce format à la prochaine sauvegarde.
     let texte = notepadVersMarkdown(valeur || '');
@@ -358,11 +439,78 @@
     const saisie = document.createElement('textarea');
     saisie.className = 'fiche-md-saisie';
     saisie.placeholder = 'Ajouter une description…';
-    saisie.value = texte;
-    saisie.addEventListener('input', () => { texte = saisie.value; surChangement(texte); });
+    // Les images embarquées (#312) sont mises de côté : la saisie ne montre
+    // que le texte visible ; `texte` reste le texte complet, images comprises.
+    const { visible, images } = separerImages(texte);
+    saisie.value = visible;
+    saisie.addEventListener('input', () => {
+      texte = joindreImages(saisie.value, images);
+      surChangement(texte);
+    });
 
-    const memo = memoMarkdown();
+    const memo = memoMarkdown(Boolean(preparerImage));
     corps.append(rendu, saisie, memo);
+
+    /* Images collées ou glissées dans la saisie (#312). Pendant la
+       préparation (réduction), une marque « ⏳[préparation de l'image 1…] »
+       tient la place à l'endroit du curseur : on peut continuer à écrire.
+       Elle est remplacée par « ![image 1][image-1] » une fois l'image prête,
+       ou retirée (avec un message) en cas de refus. */
+    let nbEnvois = 0;
+
+    /** Remplace la marque `ancien` par `nouveau` dans la saisie, curseur gardé. */
+    function remplacerDansSaisie(ancien, nouveau) {
+      const position = saisie.value.indexOf(ancien);
+      if (position === -1) return;   // marque effacée à la main : on n'insère rien
+      const { selectionStart: debut, selectionEnd: fin } = saisie;
+      const decalage = (p) => (p > position ? Math.max(position, p + nouveau.length - ancien.length) : p);
+      saisie.value = saisie.value.slice(0, position) + nouveau + saisie.value.slice(position + ancien.length);
+      saisie.setSelectionRange(decalage(debut), decalage(fin));
+      saisie.dispatchEvent(new Event('input'));   // texte et hauteur de la zone à jour
+    }
+
+    async function insererImage(fichier) {
+      const marque = `⏳[préparation de l'image ${++nbEnvois}…]`;
+      saisie.setRangeText(marque, saisie.selectionStart, saisie.selectionEnd, 'end');
+      saisie.dispatchEvent(new Event('input'));
+      try {
+        const url = await preparerImage(fichier);
+        // Poids du texte une fois l'image ajoutée (nom et citation comptés large)
+        const poids = joindreImages(saisie.value, images).length + url.length + 40;
+        if (poids > LIMITE_TEXTE_IMAGES) {
+          throw new Error(`Texte trop lourd avec cette image (${Math.ceil(poids / 1000)} Ko, `
+            + `au plus ${LIMITE_TEXTE_IMAGES / 1000} Ko) : retirez une image du texte, ou collez-en une plus petite.`);
+        }
+        const nom = nomImageLibre(saisie.value, images);
+        images.set(nom, url);
+        remplacerDansSaisie(marque, `![image ${nom.slice(6)}][${nom}]`);
+      } catch (err) {
+        remplacerDansSaisie(marque, '');
+        alerte.textContent = '⚠️ ' + (err && err.message ? err.message : err);
+        alerte.hidden = false;
+      }
+    }
+
+    function recevoirImages(e, fichiers) {
+      if (!fichiers.length) return;
+      e.preventDefault();
+      if (!preparerImage) {
+        alerte.textContent = '⚠️ Les images ne se collent pas encore dans ce champ.';
+        alerte.hidden = false;
+        return;
+      }
+      alerte.hidden = true;
+      fichiers.forEach(insererImage);
+    }
+
+    // Coller : seulement si le presse-papiers ne contient PAS de texte (une
+    // copie depuis Word apporte texte et image : c'est le texte qu'on veut).
+    saisie.addEventListener('paste', (e) => recevoirImages(e, imagesDe(e.clipboardData, true)));
+    // Glisser-déposer : l'image s'insère à l'endroit du curseur de la saisie.
+    saisie.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault();
+    });
+    saisie.addEventListener('drop', (e) => recevoirImages(e, imagesDe(e.dataTransfer, false)));
 
     // Change d'onglet. La classe « en-saisie » (ou « en-memo ») du bloc dit à
     // fiche.css quoi montrer ; l'aperçu est recalculé à chaque retour, pour
@@ -404,7 +552,7 @@
         return;
       }
       texte = nouveau;
-      saisie.value = texte;
+      saisie.value = separerImages(texte).visible;   // la saisie ne montre pas les images
       surChangement(texte);
     });
     // Un lien du texte s'ouvre dans un nouvel onglet, pas dans le widget.
