@@ -92,6 +92,11 @@ const STATE = {
   // PASTEL_PALETTE }. Un statut absent reçoit la couleur de sa position
   // (voir rangCouleur).
   couleursStatut: {},
+
+  // Table des images collées dans la description (#330), réglée dans ⚙ :
+  // null = table « Images » si elle existe, false = « Aucune », sinon
+  // { table, colContenu, colSource }. Voir ../_commun/images.js.
+  images: null,
 };
 
 /* ── Constantes ─────────────────────────────────────────────── */
@@ -276,6 +281,8 @@ grist.onOptions(async (options) => {
   STATE.classesStatut = (options && options.classesStatut) || {};
   // Couleurs des statuts (#212), de même
   STATE.couleursStatut = (options && options.couleursStatut) || {};
+  // Table des images (#330), de même ; réglage nettoyé par le code commun
+  STATE.images = Images.lireOption(options && options.images);
   // Vue active et vues enregistrées (#196) : lues à l'ouverture seulement.
   // Grist rappelle onOptions après chaque setOption, parfois dans le désordre :
   // relire ces options ramènerait un état périmé (vue tout juste créée absente,
@@ -343,8 +350,9 @@ function oublierColonnesAbsentes() {
   });
 }
 /* ── Fenêtre ⚙ (#210) ───────────────────────────────────────────
-   Quatre étapes en onglets (../_commun/fenetre.js) : ① Projet, ② Colonnes,
-   ③ Statuts, ④ Équipe. Chaque onglet affiche son état : ✓ réglé, ⚠️ à
+   Cinq étapes en onglets (../_commun/fenetre.js) : ① Projet, ② Colonnes,
+   ③ Statuts, ④ Équipe, ⑤ Images (#330, onglet commun de
+   ../_commun/images.js). Chaque onglet affiche son état : ✓ réglé, ⚠️ à
    faire, ℹ️ à savoir. Les états sont calculés d'après ce qui est affiché
    dans la fenêtre, avant même « Appliquer ». */
 let fenetreConfig = null;
@@ -377,9 +385,18 @@ function etatEquipe() {
   return { etat: 'ok', aide: 'Équipe choisie' };
 }
 
-/** Crée la fenêtre ⚙ à partir des quatre sections de index.html (une fois, au chargement). */
+/* Onglet ⑤ Images (#330) : commun aux widgets, construit par ../_commun/images.js.
+   Créé avec la fenêtre ⚙ (voir creerFenetreConfig). */
+let ongletImages = null;
+
+/** Crée la fenêtre ⚙ à partir des quatre sections de index.html et de
+    l'onglet commun des images (une fois, au chargement). */
 function creerFenetreConfig() {
   const section = (id) => document.getElementById(id);
+  ongletImages = Images.creerOnglet({
+    doc: () => DOC,
+    surChangement: () => fenetreConfig.majEtats(),
+  });
   fenetreConfig = Fenetre.creer({
     titre: '⚙️ Configuration du Kanban',
     onglets: [
@@ -387,6 +404,8 @@ function creerFenetreConfig() {
       { id: 'colonnes', libelle: '② Colonnes',    contenu: section('config-colonnes'), etat: etatColonnes },
       { id: 'statuts',  libelle: '③ Statuts',     contenu: section('config-statuts'),  etat: etatStatuts },
       { id: 'equipe',   libelle: '④ Équipe projet', contenu: section('config-equipe'), etat: etatEquipe },
+      // Facultatif : sans table des images, on ne peut pas coller d'image
+      { id: 'images',   libelle: '⑤ Images',    contenu: ongletImages.contenu, etat: ongletImages.etat },
     ],
     actions: [
       { libelle: 'Annuler', classe: 'btn-ghost', fermer: true },
@@ -401,7 +420,8 @@ function openConfig()  {
   remplirChoixProjet(REFS.projet); // ✅ liste « Projet du Kanban »
   remplirClasses();                // rubrique « Statuts » (#183, #212)
   preparerEquipe(REFS.assigne);    // ✅ rubrique « Équipe projet »
-  fenetreConfig.ouvrir();          // sur la première étape ⚠️, sinon la première
+  ongletImages.charger(STATE.images); // table des images (#330)
+  fenetreConfig.ouvrir();         // sur la première étape ⚠️, sinon la première
 }
 
 /* ✅ Remplit la liste « Projet du Kanban » du panneau ⚙ à partir des projets
@@ -447,7 +467,12 @@ async function saveConfig() {
   document.querySelectorAll('#classes-liste .classe-ligne').forEach(ligne => {
     STATE.couleursStatut[ligne.dataset.statut] = Number(ligne.dataset.couleur);
   });
+  // Table des images (#330) : écrite seulement si elle a changé
+  const images = ongletImages.valeur();
+  const imagesChangees = JSON.stringify(images) !== JSON.stringify(STATE.images);
+  STATE.images = images;
   grist.setOption('mapping', STATE.mapping).catch(() => {});
+  if (imagesChangees) grist.setOption('images', STATE.images).catch(() => {});
   grist.setOption('projetKanban', STATE.projetKanban).catch(() => {});
   grist.setOption('equipe', STATE.equipe).catch(() => {});
   grist.setOption('classesStatut', STATE.classesStatut).catch(() => {});
@@ -1654,14 +1679,14 @@ function remplirAide() {
         <button id="aide-creer" class="${mesTaches ? 'btn-ghost' : 'btn-primary'}">＋ ${premiere ? 'Créer ma première vue' : 'Créer une vue'}</button>
       </div>
       <ol class="aide-etapes">
-        <li><strong>⚙ Configurer</strong> : quatre étapes, une par onglet : ① le projet du Kanban, ② les colonnes de la table, ③ la couleur et la classe des statuts, ④ l'équipe projet (personnes proposées dans « Assigné à »). Un ⚠️ signale une étape à faire. Cliquez sur <strong>Appliquer</strong>, puis sur <strong>Enregistrer</strong>, en haut à droite de Grist.</li>
+        <li><strong>⚙ Configurer</strong> : cinq étapes, une par onglet : ① le projet du Kanban, ② les colonnes de la table, ③ la couleur et la classe des statuts, ④ l'équipe projet (personnes proposées dans « Assigné à »), ⑤ la table des images collées dans la description. Un ⚠️ signale une étape à faire. Cliquez sur <strong>Appliquer</strong>, puis sur <strong>Enregistrer</strong>, en haut à droite de Grist.</li>
         <li><strong>Lier le Kanban à une Page</strong> (« Sélectionner par » de Grist) : c'est toujours le projet choisi dans ⚙ qui commande. La liaison ne fait que réduire les cartes envoyées au Kanban ; si elle désigne un autre projet, le Kanban reste vide. Pour suivre un autre projet, ajoutez un autre Kanban.</li>
         <li><strong>＋ Vue</strong> : crée une vue à partir de l'affichage actuel, <strong>🔒 pour vous</strong> (par défaut : gardée aussitôt dans votre navigateur) ou <strong>👥 pour tous</strong> (puis cliquez sur <strong>Enregistrer</strong> de Grist pour la garder). Le menu <strong>⋯</strong> de l'onglet actif permet de la renommer, de la supprimer, ou de copier une vue partagée en vue perso pour l'adapter sans gêner les autres.</li>
         <li><strong>👤 Qui suis-je ?</strong> (en haut à droite) : indiquez votre nom, une fois (rien à enregistrer). Le filtre sur la colonne « Assigné à » propose alors <strong>👤 Moi</strong>, qui montre vos propres cartes ; dans une vue partagée, il montre à chacun les siennes.</li>
         <li><strong>🔽 Filtres</strong>, <strong>⇅ Trier</strong> et <strong>▦ Colonnes</strong> : ces boutons résument la vue et ouvrent <strong>Gérer la vue</strong>, qui règle son nom, ses filtres (« EPIC est … », « Assigné n'est pas … »), son tri et ses colonnes. <strong>💾 Enregistrer</strong> garde tout, <strong>Annuler</strong> ne change rien. Sur <strong>Toutes les cartes</strong>, 💾 crée une nouvelle vue. Dans le filtre d'une référence, et dans les menus EPIC ou Assigné à de la fiche et de la création, le bouton <strong>Afficher ▾</strong> montre des attributs de chaque valeur (la priorité d'un EPIC…), si la table a une colonne ajoutée « depuis la référence ».</li>
         <li><strong>Tri</strong> : range les cartes de chaque colonne selon n'importe quelle colonne (échéance, priorité, titre, # numéro…), puis selon une deuxième à égalité. Les cartes sans valeur restent en bas.</li>
         <li><strong>🔍 Rechercher</strong> (en haut) : garde les cartes qui contiennent tous les mots tapés, dans n'importe quelle colonne, sans tenir compte des accents ni des majuscules ; <strong>#203</strong> retrouve une carte par son numéro. La recherche s'ajoute aux filtres et ne s'enregistre nulle part : Échap l'efface.</li>
-        <li><strong>Cartes</strong> : glissez une carte dans une autre colonne pour changer son statut ; cliquez dessus pour ouvrir sa fiche. Dans la fiche, la bande <strong>⛔ Bloquée par / ➡️ Bloque</strong> relie la carte à celles qu'elle attend ou qu'elle retient.</li>
+        <li><strong>Cartes</strong> : glissez une carte dans une autre colonne pour changer son statut ; cliquez dessus pour ouvrir sa fiche. Dans la fiche, la bande <strong>⛔ Bloquée par / ➡️ Bloque</strong> relie la carte à celles qu'elle attend ou qu'elle retient ; dans la description, <strong>Ctrl + V</strong> (ou un glisser-déposer) ajoute une image, rangée dans la table « Images » (voir ⚙ ⑤).</li>
         <li><strong>⚠️ Deux « Enregistrer »</strong> : <strong>💾 Enregistrer</strong> garde les réglages dans la vue ; pour une vue 👥 partagée, le bouton <strong>Enregistrer</strong> de Grist, en haut à droite, l'inscrit ensuite dans le document, pour tous. Sans ce dernier clic, elle est perdue au rechargement de la page, comme les réglages de ⚙. Les vues 🔒 personnelles, les cartes, l'onglet actif et votre nom sont gardés aussitôt.</li>
       </ol>
       <p class="aide-plus"><a href="${URL_AIDE}" target="_blank" rel="noopener">📖 En savoir plus (mode d'emploi complet)</a></p>
@@ -2393,8 +2418,12 @@ function populateEditPanel(record) {
     const label = document.createElement('div'); label.className = 'edit-prop-label';
     label.innerHTML = `<span class="prop-icon">${PROP_ICONS.description}</span>${PROP_LABELS.description}`;
     const wrap = document.createElement('div');
+    // Une image collée ou glissée va dans la table des images (#330,
+    // ../_commun/images.js) ; sa source dit de quelle carte elle vient.
+    const source = `${getTableName()} #${record.id}`;
     wrap.appendChild(Fiche.champMarkdown(getField(record, 'description'),
-      (texte) => markDirty('description', texte)));
+      (texte) => markDirty('description', texte),
+      { images: (fichier) => Images.collerPour(fichier, STATE.images, DOC, source) }));
     row.append(label, wrap);
     body.appendChild(row);
   }

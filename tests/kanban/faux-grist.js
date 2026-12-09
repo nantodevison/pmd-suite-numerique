@@ -22,6 +22,7 @@
      - FAUX_GRIST.donnees : contenu des tables visées (ajouter un EPIC…) ;
      - FAUX_GRIST.meta : structure du document (ajouter une colonne…) ;
      - FAUX_GRIST.structureIllisible = true : la lecture de la structure échoue.
+   La table « Images » (images collées, #330) vient de ../_commun/faux-images.js.
 
    ⚠️ Dépôt public : uniquement des données INVENTÉES (personnes, EPICs…).
    ══════════════════════════════════════════════════════════════ */
@@ -102,7 +103,10 @@
   let prochainNumero = 100;
   // meta : structure du document ; un scénario peut y ajouter une colonne
   // (ex. une colonne absente du formulaire « Nouvelle carte », #186)
-  window.FAUX_GRIST = { records, donnees, meta, actions: [], options: {}, lectures: [], structureIllisible: false };
+  // avecImages : table « Images » et sa lecture REST, ajoutées par
+  // ../_commun/faux-images.js (#330)
+  window.FAUX_GRIST = { records, donnees, meta, actions: [], options: {}, lectures: [], structureIllisible: false,
+    avecImages: true };
   window.grist = {
     ready() {},
     onRecords(f, options = {}) {
