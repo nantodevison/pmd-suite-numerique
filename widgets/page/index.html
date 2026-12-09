@@ -137,6 +137,14 @@ body { overflow-y: auto; }
 .criteres-resultat { margin: 12px 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; background: var(--col-bg); }
 .criteres-resultat.ok { background: #e6fffa; color: #22543d; }
 .criteres-resultat.alerte { background: #fffaf0; color: #9c4221; }
+/* Onglet « Images » : trois listes, libellé à gauche */
+.reglage-images { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; margin-bottom: 10px; }
+.reglage-images label { font-size: 12.5px; color: var(--text); }
+.reglage-images select {
+  padding: 5px 8px; border: 1.5px solid var(--border); border-radius: 8px;
+  font-size: 12.5px; font-family: var(--font); color: var(--text); background: var(--surface); max-width: 320px;
+}
+.reglage-images select:focus { outline: none; border-color: var(--accent); }
 
 /* Petit message (toast) : style commun dans ../_commun/messages.css */
 
@@ -148,7 +156,7 @@ body { overflow-y: auto; }
 </head>
 <body>
   <button type="button" class="bouton-reglages" id="bouton-reglages"
-          title="Choisir la ligne affichée" aria-label="Choisir la ligne affichée">⚙</button>
+          title="Réglages : ligne affichée, images" aria-label="Réglages de la page">⚙</button>
 
   <!-- Contenu dessiné par page.js : la page, ou un message -->
   <main id="contenu"></main>
@@ -171,6 +179,25 @@ body { overflow-y: auto; }
       Grist (en haut du widget) pour garder ce choix dans le document.</p>
   </section>
 
+  <!-- Onglet « Images » de la fenêtre ⚙ (#312) -->
+  <section id="reglages-images" hidden>
+    <h3 class="config-etape">Images collées dans le texte</h3>
+    <p class="config-aide">Une image collée (Ctrl + V) ou glissée dans le texte devient une
+      pièce jointe du document. Pour que Grist ne l'efface pas, le widget ajoute une ligne
+      dans une <strong>table des images</strong> : une table du document avec une colonne
+      « Pièces jointes » (et, si vous voulez, une colonne texte qui dira d'où vient l'image).
+      Une même table peut servir à toutes les pages.</p>
+    <div class="reglage-images">
+      <label for="images-table">Table des images</label>
+      <select id="images-table"></select>
+      <label for="images-pieces">Colonne des pièces jointes</label>
+      <select id="images-pieces"></select>
+      <label for="images-source">Colonne « source » (facultatif)</label>
+      <select id="images-source"></select>
+    </div>
+    <p class="config-aide" id="images-aide"></p>
+  </section>
+
   <div class="toast" id="toast"></div>
 
   <!-- Règle de recherche commune, avant fiche.js qui s'en sert -->
@@ -178,6 +205,8 @@ body { overflow-y: auto; }
   <script src="../_commun/messages.js"></script>
   <script src="../_commun/recherche.js"></script>
   <script src="../_commun/fiche.js"></script>
+  <!-- Images collées dans le texte : envoi en pièce jointe et affichage (#312) -->
+  <script src="../_commun/images.js"></script>
   <!-- Dessin des pastilles, commun avec la Galerie (après fiche.js qui lui sert) -->
   <script src="../_commun/pastilles.js"></script>
   <!-- Structure du document (libellés, types, couleurs des choix) -->

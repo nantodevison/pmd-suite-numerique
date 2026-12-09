@@ -22,6 +22,7 @@ Statut : **en développement** (version 0, #235).
 | [`../_commun/fenetre.js`](../_commun/fenetre.js), [`fenetre.css`](../_commun/fenetre.css) | Fenêtre des réglages ⚙ |
 | [`../_commun/messages.js`](../_commun/messages.js), [`messages.css`](../_commun/messages.css) | Petit message (toast) et questions d'abandon « … Les abandonner ? », communs aux widgets (#249) |
 | [`../_commun/recherche.js`](../_commun/recherche.js) | Chargé pour `fiche.js` |
+| [`../_commun/images.js`](../_commun/images.js) | Images collées dans le texte : réduction, envoi en pièce jointe, ancrage, affichage (#312) |
 
 La Page dépend du dossier `_commun/` : elle ne fonctionne qu'**en mode URL**.
 
@@ -95,6 +96,27 @@ deuxième ligne au même titre…), la page l'écrit clairement, rappelle les
 critères et propose ⚙. Une valeur ou une colonne disparue reste visible dans ⚙,
 marquée ⚠️.
 
+### 4. La table des images (⚙, onglet « Images », facultatif)
+
+Pour coller des images dans le texte, il faut une **table des images** dans le
+document : une table avec une colonne de type **Pièces jointes** et, si l'on
+veut, une colonne **texte** qui dira d'où vient chaque image. Par exemple, une
+table `Images` avec les colonnes `Fichier` (Pièces jointes) et `Source` (Texte).
+Une même table sert à toutes les pages, et plus tard au Kanban et à la Galerie
+(#330).
+
+Dans ⚙, onglet **Images** : choisir la table ; la première colonne de pièces
+jointes est proposée d'office, ainsi qu'une colonne texte nommée « Source » si
+elle existe. Puis **Appliquer** et **Enregistrer** dans Grist. Sans table,
+l'onglet reste en ℹ️ : la page fonctionne, mais un collage d'image est refusé
+avec un message.
+
+Pourquoi cette table ? Une image collée devient une **pièce jointe** du
+document, que Grist efface au bout d'un moment si aucune cellule ne la cite.
+Chaque image collée ajoute donc une ligne dans la table des images (pièce
+jointe, et source du type `Projets2 #15`). Le texte, lui, ne garde qu'un renvoi
+court : `![image](piece:12)`, où 12 est le numéro de la pièce jointe.
+
 ## Lire et modifier
 
 - **Titre** : en lecture seule dans cette version. Dans la table des projets,
@@ -108,6 +130,23 @@ marquée ⚠️.
   (avec confirmation) ou **« ✓ Sauvegarder »** (ou Ctrl + S). Seule la colonne
   du texte est écrite. Tant que le texte n'est ni sauvegardé ni annulé, un
   changement venu de Grist ne l'efface pas.
+- **Images** : en mode « ✏️ Modifier », coller une image (Ctrl + V) ou la
+  glisser dans la zone de saisie. Une marque « ⏳[envoi de l'image 1…] » tient
+  la place pendant l'envoi, puis devient `![image](piece:12)` ; la légende
+  `image` peut être modifiée. Si le presse-papiers contient aussi du texte
+  (copie depuis Word), c'est le texte qui est collé. Avant l'envoi, dans le
+  navigateur :
+  - formats acceptés : PNG, JPEG, GIF, WebP ;
+  - une image de plus de 1 Mo ou de plus de 1600 px est réduite à 1600 px sur
+    son grand côté (en PNG si elle passe alors sous 1 Mo, sinon en JPEG) ;
+    encore trop lourde, elle est refusée ;
+  - un JPEG est toujours redessiné, pour effacer ses métadonnées (position GPS
+    d'une photo de téléphone) ;
+  - un GIF de plus de 1 Mo est refusé (le réduire lui ferait perdre son
+    animation).
+
+  L'image s'affiche dans l'aperçu ; une pièce jointe introuvable (supprimée,
+  texte copié d'un autre document) devient « 🖼 [image introuvable] ».
 - Une colonne de texte **calculée par une formule** reste en lecture seule,
   avec la mention 🔒.
 - Le Markdown est nettoyé par DOMPurify en liste blanche avant affichage (voir
@@ -125,3 +164,11 @@ droite → Données → « Sélectionner par » → choisir le widget Page.
   affichage : un changement dans Grist n'apparaît qu'après rechargement (#234).
 - Pas de « zone blanche » où insérer des blocs d'autres tables (piste notée
   dans #235, à étudier après les versions 0 de la page et des interactions).
+- Images collées (#312) :
+  - elles ne s'affichent que dans les widgets, pas dans une cellule Markdown
+    native de Grist ;
+  - supprimer une ligne de la table des images casse le texte qui s'en sert ;
+  - une image retirée du texte reste dans la table : ménage à la main, grâce à
+    la colonne source ;
+  - un texte copié vers un autre document perd ses images, ou pire, montre la
+    pièce jointe qui porte le même numéro dans cet autre document.
