@@ -137,14 +137,7 @@ body { overflow-y: auto; }
 .criteres-resultat { margin: 12px 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; background: var(--col-bg); }
 .criteres-resultat.ok { background: #e6fffa; color: #22543d; }
 .criteres-resultat.alerte { background: #fffaf0; color: #9c4221; }
-/* Onglet « Images » : trois listes, libellé à gauche */
-.reglage-images { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; margin-bottom: 10px; }
-.reglage-images label { font-size: 12.5px; color: var(--text); }
-.reglage-images select {
-  padding: 5px 8px; border: 1.5px solid var(--border); border-radius: 8px;
-  font-size: 12.5px; font-family: var(--font); color: var(--text); background: var(--surface); max-width: 320px;
-}
-.reglage-images select:focus { outline: none; border-color: var(--accent); }
+/* Onglet « Images » : style commun dans ../_commun/fiche.css */
 
 /* Petit message (toast) : style commun dans ../_commun/messages.css */
 
@@ -179,24 +172,7 @@ body { overflow-y: auto; }
       Grist (en haut du widget) pour garder ce choix dans le document.</p>
   </section>
 
-  <!-- Onglet « Images » de la fenêtre ⚙ (#312) -->
-  <section id="reglages-images" hidden>
-    <h3 class="config-etape">Images collées dans le texte</h3>
-    <p class="config-aide">Une image collée (Ctrl + V) ou glissée dans le texte est réduite,
-      puis rangée dans une <strong>table des images</strong> : une ligne par image, dans une
-      colonne <strong>Texte</strong> (et, si vous voulez, une autre colonne texte qui dira
-      d'où vient l'image). Le texte de la page ne garde qu'un renvoi court vers cette ligne.
-      Une même table peut servir à toutes les pages.</p>
-    <div class="reglage-images">
-      <label for="images-table">Table des images</label>
-      <select id="images-table"></select>
-      <label for="images-contenu">Colonne du contenu (Texte)</label>
-      <select id="images-contenu"></select>
-      <label for="images-source">Colonne « source » (facultatif)</label>
-      <select id="images-source"></select>
-    </div>
-    <p class="config-aide" id="images-aide"></p>
-  </section>
+  <!-- Onglet « Images » de la fenêtre ⚙ (#312) : construit par ../_commun/images.js -->
 
   <div class="toast" id="toast"></div>
 

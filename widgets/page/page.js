@@ -117,16 +117,9 @@ grist.onRecords(async (lignes, colonnes) => {
 grist.onOptions((options) => {
   if (ETAT.criteres !== null) return;
   ETAT.criteres = criteresValides(options && options.criteres);
-  ETAT.images = imagesValides(options && options.images);
+  ETAT.images = Images.lireOption(options && options.images);
   afficher();
 });
-
-/** Garde seulement un réglage d'images bien formé (ou false : « Aucune »), sinon null. */
-function imagesValides(r) {
-  if (r === false) return false;
-  if (!Images.reglageValide(r)) return null;
-  return { table: r.table, colContenu: r.colContenu, colSource: r.colSource || null };
-}
 
 /** Garde seulement des critères bien formés : [{ col: texte, valeur }]. */
 function criteresValides(liste) {
@@ -357,36 +350,13 @@ function ajusterHauteurSaisie(zone) {
 
 /**
  * Image collée ou glissée dans le texte (#312) : réduite, puis rangée dans
- * une nouvelle ligne de la table des images. Renvoie le renvoi vers cette
- * ligne ; le champ Markdown écrit alors « ![image 1](image:Table/Colonne/N) ».
- * La colonne « source » reçoit la ligne d'origine, ex. « Projets2 #15 ».
+ * une nouvelle ligne de la table des images (réglage et messages communs :
+ * ../_commun/images.js). Renvoie le renvoi vers cette ligne ; le champ
+ * Markdown écrit alors « ![image 1](image:Table/Colonne/N) ». La colonne
+ * « source » reçoit la ligne d'origine, ex. « Projets2 #15 ».
  */
-async function envoyerImage(fichier) {
-  const reglage = reglageImages();
-  if (!reglage) {
-    throw new Error(ETAT.images === false
-      ? 'Le collage d\'images est désactivé dans ⚙ (onglet « Images »).'
-      : `Pour coller une image, créez une table « ${TABLE_IMAGES} » avec deux colonnes Texte, « Contenu » et « Source », `
-        + 'ou choisissez une autre table dans ⚙ (onglet « Images »).');
-  }
-  const probleme = Images.probleme(reglage, ETAT.doc);
-  if (probleme) {
-    throw new Error(`Pour coller une image, revoyez la table des images dans ⚙ (onglet « Images ») : ${probleme}.`);
-  }
-  return Images.coller(fichier, reglage, `${ETAT.table} #${ETAT.idAffiche}`);
-}
-
-// Table des images utilisée d'office quand rien n'est réglé
-const TABLE_IMAGES = 'Images';
-
-/**
- * Réglage des images en vigueur : celui de ⚙ ; à défaut, la table « Images »
- * du document si elle existe (colonnes proposées d'office) ; null si le
- * collage est désactivé ou impossible.
- */
-function reglageImages() {
-  if (ETAT.images === false) return null;
-  return ETAT.images || reglageParDefaut(TABLE_IMAGES);
+function envoyerImage(fichier) {
+  return Images.collerPour(fichier, ETAT.images, ETAT.doc, `${ETAT.table} #${ETAT.idAffiche}`);
 }
 
 /**
@@ -458,12 +428,12 @@ document.addEventListener('keydown', (e) => {
 // Critères en cours de modification dans la fenêtre : [{ col, valeur }],
 // valeur undefined tant qu'elle n'est pas choisie.
 let brouillon = [];
-// Table des images en cours de modification (onglet « Images ») :
-// { table, colContenu, colSource } ou null
-let brouillonImages = null;
-// true si « Aucune » est choisi exprès (collage désactivé, retenu), false si
-// aucune table n'est simplement réglée (la table « Images » servira d'office)
-let aucuneChoisie = false;
+
+// Onglet « Images » (#312, #330) : commun aux widgets, ../_commun/images.js
+const ONGLET_IMAGES = Images.creerOnglet({
+  doc: () => ETAT.doc,
+  surChangement: () => FENETRE.majEtats(),
+});
 
 const FENETRE = Fenetre.creer({
   titre: '⚙️ Réglages de la page',
@@ -475,16 +445,7 @@ const FENETRE = Fenetre.creer({
   }, {
     // Facultatif : sans table des images, on ne peut pas coller d'image,
     // mais la page fonctionne (état « info », jamais « alerte »).
-    id: 'images', libelle: 'Images', contenu: document.getElementById('reglages-images'),
-    etat: () => {
-      if (!brouillonImages) {
-        return { etat: 'info', aide: aucuneChoisie ? 'Collage d\'images désactivé' : `Pas de table « ${TABLE_IMAGES} » : collage d'images impossible` };
-      }
-      const probleme = Images.probleme(brouillonImages, ETAT.doc);
-      return probleme
-        ? { etat: 'alerte', aide: `Réglage à revoir : ${probleme}` }
-        : { etat: 'ok', aide: `Images rangées dans la table « ${brouillonImages.table} »` };
-    },
+    id: 'images', libelle: 'Images', contenu: ONGLET_IMAGES.contenu, etat: ONGLET_IMAGES.etat,
   }],
   actions: [
     { libelle: 'Annuler', classe: 'btn-ghost', fermer: true },
@@ -505,10 +466,7 @@ function ouvrirReglages() {
     + 'ensemble, elles doivent désigner une seule ligne. Le n° de ligne est le plus sûr : il ne change jamais, '
     + 'même si l\'on renomme la ligne.';
   dessinerCriteres();
-  // Rien de réglé : la table « Images » est proposée d'office, si elle existe
-  aucuneChoisie = ETAT.images === false;
-  brouillonImages = ETAT.images ? { ...ETAT.images } : (aucuneChoisie ? null : reglageParDefaut(TABLE_IMAGES));
-  dessinerImages();
+  ONGLET_IMAGES.charger(ETAT.images);
   FENETRE.ouvrir();
 }
 
@@ -646,92 +604,6 @@ document.getElementById('critere-ajouter').addEventListener('click', () => {
   dessinerCriteres();
 });
 
-/* ── Onglet « Images » (#312) ─────────────────────────────────
-   Trois listes : la table (parmi celles qui ont une colonne Texte), la
-   colonne du contenu (Texte), et une autre colonne texte facultative pour
-   la source. Aucun nom n'est imposé : une colonne nommée « Contenu » (ou
-   « Image ») et une colonne « Source » sont proposées d'office. */
-
-const SANS_TABLE = '';   // valeur de l'option « aucune table »
-
-function dessinerImages() {
-  const possibles = Images.tablesPossibles(ETAT.doc);
-  const choixTable = document.getElementById('images-table');
-  const choixContenu = document.getElementById('images-contenu');
-  const choixSource = document.getElementById('images-source');
-  const aide = document.getElementById('images-aide');
-
-  // Une table réglée mais disparue (ou sans colonne Texte) reste affichée,
-  // signalée, pour que l'on comprenne pourquoi le collage échoue.
-  const probleme = brouillonImages ? Images.probleme(brouillonImages, ETAT.doc) : '';
-  choixTable.replaceChildren(new Option('Aucune : pas de collage d\'images', SANS_TABLE));
-  possibles.forEach(t => choixTable.appendChild(new Option(t.table, t.table)));
-  if (brouillonImages && !possibles.some(t => t.table === brouillonImages.table)) {
-    choixTable.appendChild(new Option(`⚠️ ${brouillonImages.table} (introuvable)`, brouillonImages.table));
-  }
-  choixTable.value = brouillonImages ? brouillonImages.table : SANS_TABLE;
-
-  const t = brouillonImages && possibles.find(x => x.table === brouillonImages.table);
-  choixContenu.replaceChildren(...(t ? t.colonnesTexte.map(c => new Option(c.libelle, c.colId)) : []));
-  choixContenu.disabled = !t;
-  if (t) choixContenu.value = brouillonImages.colContenu;
-
-  // La source ne peut pas être la colonne du contenu
-  choixSource.replaceChildren(new Option('Aucune', ''),
-    ...(t ? t.colonnesTexte.filter(c => c.colId !== brouillonImages.colContenu).map(c => new Option(c.libelle, c.colId)) : []));
-  choixSource.disabled = !t;
-  choixSource.value = (t && brouillonImages.colSource) || '';
-
-  // Conseil pour créer la table attendue d'office
-  const creer = `Créez dans Grist une table « ${TABLE_IMAGES} » avec deux colonnes Texte, « Contenu » et « Source » : `
-    + 'elle sera utilisée d\'office (rouvrez ensuite ⚙).';
-  if (probleme) {
-    aide.textContent = `⚠️ Réglage à revoir : ${probleme}.`;
-  } else if (brouillonImages) {
-    aide.textContent = `Chaque image collée ajoutera une ligne dans « ${brouillonImages.table} ». `
-      + 'Prenez une table réservée aux images : son contenu est long et illisible à l\'œil.';
-  } else if (aucuneChoisie) {
-    aide.textContent = 'Collage d\'images désactivé. Choisissez une table pour le permettre.';
-  } else {
-    aide.textContent = `⚠️ Le document n'a pas de table « ${TABLE_IMAGES} ». ${creer} Ou choisissez une autre table ci-dessus.`;
-  }
-  FENETRE.majEtats();
-}
-
-/** Colonne dont l'identifiant ou le libellé fait partie de `noms` (en minuscules). */
-const colonneNommee = (colonnes, noms) => colonnes.find(c => noms.includes(c.colId.toLowerCase()) || noms.includes(c.libelle.toLowerCase()));
-
-/**
- * Réglage proposé d'office pour une table : contenu = colonne « Contenu »
- * (ou « Image ») sinon la première colonne Texte qui n'est pas « Source » ;
- * source = colonne « Source » si elle existe.
- */
-function reglageParDefaut(table) {
-  const t = Images.tablesPossibles(ETAT.doc).find(x => x.table === table);
-  if (!t) return null;
-  const source = colonneNommee(t.colonnesTexte, ['source']);
-  const contenu = colonneNommee(t.colonnesTexte, ['contenu', 'image', 'images'])
-    || t.colonnesTexte.find(c => c !== source) || t.colonnesTexte[0];
-  return { table, colContenu: contenu.colId, colSource: source && source !== contenu ? source.colId : null };
-}
-
-document.getElementById('images-table').addEventListener('change', (e) => {
-  aucuneChoisie = e.target.value === SANS_TABLE;
-  brouillonImages = aucuneChoisie ? null : reglageParDefaut(e.target.value);
-  dessinerImages();
-});
-document.getElementById('images-contenu').addEventListener('change', (e) => {
-  if (brouillonImages) {
-    brouillonImages.colContenu = e.target.value;
-    if (brouillonImages.colSource === e.target.value) brouillonImages.colSource = null;
-  }
-  dessinerImages();
-});
-document.getElementById('images-source').addEventListener('change', (e) => {
-  if (brouillonImages) brouillonImages.colSource = e.target.value || null;
-  dessinerImages();
-});
-
 /** « Appliquer » : seulement si les critères désignent une seule ligne. */
 async function appliquerReglages() {
   const complets = criteresComplets();
@@ -747,7 +619,7 @@ async function appliquerReglages() {
   if (nouvelleLigne) ETAT.texteModifie = null;
   ETAT.criteres = complets.map(c => ({ col: c.col, valeur: c.valeur }));
   // « Aucune » choisi exprès est retenu (false) ; sinon, rien de réglé (null)
-  ETAT.images = brouillonImages ? { ...brouillonImages } : (aucuneChoisie ? false : null);
+  ETAT.images = ONGLET_IMAGES.valeur();
   FENETRE.fermer({ forcer: true });
   try {
     await grist.setOption('criteres', ETAT.criteres);

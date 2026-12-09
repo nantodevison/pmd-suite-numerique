@@ -22,6 +22,7 @@ Statut : **en développement** (version 0, #246).
 | [`../_commun/fenetre.js`](../_commun/fenetre.js), [`fenetre.css`](../_commun/fenetre.css) | Fenêtre des réglages ⚙ et du mode d'emploi « ? » |
 | [`../_commun/messages.js`](../_commun/messages.js), [`messages.css`](../_commun/messages.css) | Petit message (toast) et questions d'abandon « … Les abandonner ? », communs aux widgets (#249) |
 | [`../_commun/recherche.js`](../_commun/recherche.js) | Règle de recherche du menu des personnes |
+| [`../_commun/images.js`](../_commun/images.js) | Images collées dans le texte : réduction, table des images, affichage, onglet « Images » de ⚙ ; communes avec la [Page](../page/) (#312, #330) |
 
 Le widget dépend du dossier `_commun/` : il ne fonctionne qu'**en mode URL**.
 
@@ -86,6 +87,14 @@ lignes. C'est aussi la même habitude que pour la [Page](../page/) : « je vois
 Seules les lignes que Grist envoie au widget comptent : un filtre de la vue
 Grist s'ajoute à celui du projet.
 
+### 4. La table des images (⚙, onglet « Images », facultatif)
+
+Pour coller des images dans la description (#330). La table `Images` du
+document (deux colonnes Texte, `Contenu` et `Source`) sert d'office : il
+suffit de la créer. Une autre se choisit dans ⚙, onglet **Images** ;
+« Aucune » désactive le collage. Réglage commun avec la [Page](../page/README.md)
+et la [Galerie](../galerie/README.md).
+
 ## La barre du haut
 
 Même disposition que le Kanban et la Galerie (#249) : à gauche,
@@ -122,6 +131,13 @@ première visite, c'est ⚙ qui s'ouvre, tant qu'aucun projet n'est choisi.
   création exige un titre ; elle reçoit la date du moment (modifiable) et le
   projet de ⚙. Fermer une fiche modifiée (✕, Annuler, Échap) demande
   confirmation.
+- **Images** (#330) : dans la description, en mode « ✏️ Modifier », coller
+  une capture d'écran (Ctrl + V) ou glisser un fichier image. L'image est
+  réduite, rangée dans la table des images (voir plus haut), et la
+  description ne garde qu'un renvoi court (`![image 1](image:Images/Contenu/42)`) ;
+  la source dit d'où elle vient (`Interactions #7`). Mêmes règles que dans
+  la [Page](../page/README.md). Dans la liste, la description reste en texte
+  simple : l'image n'y apparaît pas.
 - Une colonne calculée par une formule reste en lecture seule, avec la
   mention 🔒.
 - La liste des personnes est relue à chaque ouverture du menu : une personne

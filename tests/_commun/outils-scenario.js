@@ -72,6 +72,35 @@ window.Banc = (function () {
       return FAUX_GRIST.actions.slice(depuis).flat();
     },
 
+    /** Attend que `condition()` soit vraie (au plus `max` ms) : une préparation dure plus ou moins longtemps. */
+    async attendreQue(condition, max = 5000) {
+      for (let t = 0; t < max && !condition(); t += 50) await attendre(50);
+    },
+
+    /** Dessine une image INVENTÉE (dégradé) et la renvoie comme fichier. */
+    imageInventee(largeur = 40, hauteur = 30, type = 'image/png', nom = 'capture.png') {
+      return new Promise((resolve) => {
+        const c = document.createElement('canvas');
+        c.width = largeur; c.height = hauteur;
+        const ctx = c.getContext('2d');
+        const degrade = ctx.createLinearGradient(0, 0, largeur, hauteur);
+        degrade.addColorStop(0, '#667eea'); degrade.addColorStop(1, '#fbd38d');
+        ctx.fillStyle = degrade;
+        ctx.fillRect(0, 0, largeur, hauteur);
+        c.toBlob(b => resolve(new File([b], nom, { type })), type, 0.95);
+      });
+    },
+
+    /** Colle des fichiers (et éventuellement du texte) dans une zone de saisie ; renvoie l'événement. */
+    coller(zone, fichiers, texte = '') {
+      const dt = new DataTransfer();
+      fichiers.forEach(f => dt.items.add(f));
+      if (texte) dt.setData('text/plain', texte);
+      const e = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+      zone.dispatchEvent(e);
+      return e;
+    },
+
     /** Exécute le scénario, puis écrit le bilan. */
     async lancer(scenario) {
       try {

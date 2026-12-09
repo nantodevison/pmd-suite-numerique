@@ -27,6 +27,8 @@ EPICs, objectifs et résultats clés, projets… Les tâches restent gérées pa
 | [`../_commun/fenetre.js`](../_commun/fenetre.js), [`fenetre.css`](../_commun/fenetre.css) | Fenêtre à onglets (« Gérer la vue », ⚙ et mode d'emploi « ? ») |
 | [`../_commun/moi.js`](../_commun/moi.js) | « Qui suis-je ? » et la valeur « 👤 Moi » des filtres, communs avec le Kanban (#297) |
 | [`../_commun/messages.js`](../_commun/messages.js), [`messages.css`](../_commun/messages.css) | Petit message (toast) et questions d'abandon « … Les abandonner ? », communs aux widgets (#249) |
+| [`../_commun/images.js`](../_commun/images.js) | Images collées dans le texte : réduction, table des images, affichage, onglet « Images » de ⚙ ; communes avec la [Page](../page/) (#312, #330) |
+| [`../_commun/consultation.js`](../_commun/consultation.js) | Fiche de consultation d'un objet lié d'une autre table, en lecture seule (#240) |
 
 ## La barre du haut
 
@@ -373,6 +375,17 @@ Associer une colonne **pièce jointe** (par exemple `Image`) au champ
   clic dans l'aperçu, puis s'enregistrent avec « ✓ Sauvegarder » ; elles
   restent grisées si la colonne est calculée par une formule.
 - Le Markdown est nettoyé par DOMPurify avant affichage.
+- **Images** (#330) : en mode « ✏️ Modifier », coller une capture d'écran
+  (Ctrl + V) ou glisser un fichier image dans le texte principal. L'image est
+  réduite, puis rangée dans la **table des images** du document : la table
+  `Images` (deux colonnes Texte, `Contenu` et `Source`) sert d'office, il
+  suffit de la créer ; une autre se choisit dans ⚙, onglet **Images**
+  (« Aucune » désactive le collage). Le texte ne garde qu'un renvoi court,
+  `![image 1](image:Images/Contenu/42)` ; la source dit d'où vient l'image
+  (`EPICs #12`, ou `EPICs (nouvelle carte)`). Les images s'affichent aussi
+  dans un texte calculé par une formule et dans la consultation d'un objet
+  lié. Mêmes règles et mêmes limites que dans la [Page](../page/README.md)
+  (formats, réduction à 200 Ko, ménage de la table à la main).
 - Les textes de l'ancien widget **Notepad** de Grist (format JSON) sont
   affichés convertis en Markdown ; un bandeau propose de les réécrire en
   Markdown dans Grist, une fois pour toutes.

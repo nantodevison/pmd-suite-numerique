@@ -53,18 +53,18 @@ Banc.lancer(async () => {
   ok('nettoyage : légende gardée', img?.getAttribute('alt') === 'schéma');
 
   // ── 2. Lecture des images ────────────────────────────────────────
-  let avantLectures = FAUX_GRIST.lectures.length;
+  let avantLectures = FAUX_GRIST.lecturesImages.length;
   let zone = await rendre('![a](image:Images/Contenu/1) ![b](image:Images/Contenu/3)');
   let srcs = [...zone.querySelectorAll('img')].map(i => i.getAttribute('src'));
   ok('affichage : contenu posé comme adresse de l\'image', srcs[0] === ROUGE && srcs[1] === BLEU);
-  const lectures = FAUX_GRIST.lectures.slice(avantLectures);
+  const lectures = FAUX_GRIST.lecturesImages.slice(avantLectures);
   ok('lecture : une seule requête pour les deux images, lignes demandées seulement', lectures.length === 1
     && lectures[0].table === 'Images' && JSON.stringify(lectures[0].ids) === '[1,3]', JSON.stringify(lectures));
   ok('lecture : jeton en lecture seule', (lectures[0]?.jeton || '').startsWith('jeton-lecture-')
     && FAUX_GRIST.jetons.every(j => j.readOnly === true), JSON.stringify(FAUX_GRIST.jetons));
-  avantLectures = FAUX_GRIST.lectures.length;
+  avantLectures = FAUX_GRIST.lecturesImages.length;
   zone = await rendre('![a](image:Images/Contenu/1)');
-  ok('mémoire : image déjà lue, aucune nouvelle requête', FAUX_GRIST.lectures.length === avantLectures
+  ok('mémoire : image déjà lue, aucune nouvelle requête', FAUX_GRIST.lecturesImages.length === avantLectures
     && zone.querySelector('img')?.getAttribute('src') === ROUGE);
 
   // ── 3. Contenus refusés : « 🖼 [image introuvable] » ────────────────
@@ -75,16 +75,16 @@ Banc.lancer(async () => {
   // Jeton refusé : renouvelé une fois, puis abandon
   FAUX_GRIST.lectureRefusee = 401;
   const avantJetons = FAUX_GRIST.jetons.length;
-  avantLectures = FAUX_GRIST.lectures.length;
+  avantLectures = FAUX_GRIST.lecturesImages.length;
   zone = await rendre('![a](image:Images/Source/1)');
-  ok('jeton refusé (401) : renouvelé et retenté une fois, puis introuvable', FAUX_GRIST.lectures.length === avantLectures + 2
+  ok('jeton refusé (401) : renouvelé et retenté une fois, puis introuvable', FAUX_GRIST.lecturesImages.length === avantLectures + 2
     && FAUX_GRIST.jetons.length === avantJetons + 1 && zone.querySelector('.md-image-introuvable'),
-  `${FAUX_GRIST.lectures.length - avantLectures} lectures, ${FAUX_GRIST.jetons.length - avantJetons} jeton`);
+  `${FAUX_GRIST.lecturesImages.length - avantLectures} lectures, ${FAUX_GRIST.jetons.length - avantJetons} jeton`);
   FAUX_GRIST.lectureRefusee = 0;
   // Une lecture ratée n'est pas gardée en mémoire : elle est retentée
-  avantLectures = FAUX_GRIST.lectures.length;
+  avantLectures = FAUX_GRIST.lecturesImages.length;
   await rendre('![a](image:Images/Source/1)');
-  ok('lecture ratée : retentée au prochain affichage', FAUX_GRIST.lectures.length === avantLectures + 1);
+  ok('lecture ratée : retentée au prochain affichage', FAUX_GRIST.lecturesImages.length === avantLectures + 1);
 
   // ── 4. Nettoyage : seule la forme exacte passe ────────────────────
   const html = Fiche.markdownVersHtml('![a](image:Images/Contenu/abc) ![b](image:Images/../Contenu/1) ![c](image:_grist_Tables/id/1)'
@@ -176,8 +176,8 @@ Banc.lancer(async () => {
 
   // ── 8. Pas de table « Images » dans le document ──────────────────
   // (la table est cachée au widget le temps de ce test)
-  const tablesPossibles = Images.tablesPossibles;
-  Images.tablesPossibles = (doc) => tablesPossibles(doc).filter(t => t.table !== 'Images');
+  const tablesDuDoc = ETAT.doc.tables;
+  ETAT.doc.tables = () => tablesDuDoc.call(ETAT.doc).filter(t => t !== 'Images');
   await relancer({ criteres: [{ col: 'id', valeur: 2 }] });
   passerEnSaisie();
   const dt2 = new DataTransfer();
@@ -192,7 +192,7 @@ Banc.lancer(async () => {
   ok('sans table « Images » : ⚙ le dit, onglet en « info »', $('#images-table').value === ''
     && $('#images-aide').textContent.includes('pas de table « Images »') && onglet8.dataset.etat === 'info', $('#images-aide').textContent);
   $$('.fenetre-pied button').find(b => b.textContent.includes('Annuler')).click();
-  Images.tablesPossibles = tablesPossibles;
+  ETAT.doc.tables = tablesDuDoc;
   remettre();
   clearInterval(battement);
 });

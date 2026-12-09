@@ -289,6 +289,8 @@
     // et durée de vie des prochains jetons (un scénario peut la raccourcir)
     jetons: [],
     dureeJeton: 5 * 60 * 1000,
+    // Table des images collées (#330) : partie commune ../_commun/faux-images.js
+    avecImages: true,
   };
   window.grist = {
     ready() {},

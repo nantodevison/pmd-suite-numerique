@@ -357,6 +357,14 @@ body .fiche-centre.open { transform: translate(-50%, -50%); }
 /* Image collée (#312) : rangée dans la table des images, affichée par images.js */
 .fiche-md-rendu img.md-image { display: block; height: auto; margin: 6px 0; border-radius: 6px; }
 .md-image-introuvable { color: var(--text-muted, #718096); font-style: italic; }
+/* Onglet « Images » de la fenêtre ⚙ (construit par images.js) : trois listes, libellé à gauche */
+.reglage-images { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; margin: 10px 0; }
+.reglage-images label { font-size: 12.5px; color: var(--text, #2d3748); }
+.reglage-images select {
+  padding: 5px 8px; border: 1.5px solid var(--border, #e2e8f0); border-radius: 8px;
+  font-size: 12.5px; font-family: inherit; color: var(--text, #2d3748); background: var(--surface, #fff); max-width: 320px;
+}
+.reglage-images select:focus { outline: none; border-color: var(--accent, #4a90d9); }
 /* Cases à cocher des listes « - [ ] » : cliquables dans l'aperçu (#208) */
 .fiche-md-rendu input[type="checkbox"] { cursor: pointer; margin-right: 6px; }
 .fiche-md-rendu input[type="checkbox"]:disabled { cursor: default; }

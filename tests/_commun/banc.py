@@ -9,7 +9,8 @@ Ce fichier fait le reste, identique pour tous les widgets :
   1. assembler() recopie dans index.html les styles et scripts locaux
      (../_commun/…, <widget>.js) : une seule page, comme pour le Custom
      Widget Builder de Grist, qui ne suit pas les chemins relatifs ;
-  2. jouer() remplace l'API Grist par faux-grist.js, ajoute en fin de page
+  2. jouer() remplace l'API Grist par faux-grist.js (suivi de la partie
+     commune faux-images.js, dans ce dossier), ajoute en fin de page
      les outils communs (outils-scenario.js, dans ce dossier) puis le
      scénario, et ouvre la page dans Chrome ou Edge sans affichage, avec un
      profil neuf (mémoire du navigateur vide) ; il lit le bilan écrit par le
@@ -97,6 +98,8 @@ def construire_page(page_widget, banc, scenario):
     if API_GRIST not in page_widget:
         raise RuntimeError("Le widget ne charge plus l'API Grist attendue : mettre à jour API_GRIST.")
     faux = (banc / 'faux-grist.js').read_text(encoding='utf-8')
+    # Partie commune : table des images collées (active si le faux Grist la demande)
+    faux += '\n' + (COMMUN / 'faux-images.js').read_text(encoding='utf-8')
     # Outils communs (Banc.ok, Banc.demarrer…), puis le scénario lui-même
     code = (COMMUN / 'outils-scenario.js').read_text(encoding='utf-8') + '\n' + scenario.read_text(encoding='utf-8')
     page = page_widget.replace(API_GRIST, '<script>\n' + faux + '\n</script>')

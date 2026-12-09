@@ -127,6 +127,8 @@
     tableIllisible: false,
     get records() { return records; },
     contacts, projets, meta,
+    // Table des images collées (#330) : partie commune ../_commun/faux-images.js
+    avecImages: true,
   };
   window.grist = {
     ready() {},

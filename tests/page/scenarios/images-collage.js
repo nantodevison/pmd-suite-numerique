@@ -100,14 +100,14 @@ Banc.lancer(async () => {
   ok('deuxième image : « image 2 », ligne suivante', n2 === n1 + 1 && saisie().value.endsWith(`![image 2](image:Images/Contenu/${n2})`), saisie().value);
   // Sauvegarde : seul le texte de la ligne est écrit ; l'aperçu n'a rien à relire
   avantActions = FAUX_GRIST.actions.length;
-  const avantLectures = FAUX_GRIST.lectures.length;
+  const avantLectures = FAUX_GRIST.lecturesImages.length;
   $('#bouton-sauver').click();
   await Banc.attendre(300);
   await attendreQue(() => document.querySelectorAll('.page .fiche-md-rendu img[src^="data:"]').length === 2);
   ok('sauvegarde : texte avec les deux renvois', (Banc.actionsDepuis(avantActions)[0]?.[3]?.Presentation || '').split('](image:').length === 3,
     JSON.stringify(Banc.actionsDepuis(avantActions)));
   ok('aperçu après sauvegarde : deux images, sans relecture (gardées en mémoire)',
-    document.querySelectorAll('.page .fiche-md-rendu img[src^="data:"]').length === 2 && FAUX_GRIST.lectures.length === avantLectures);
+    document.querySelectorAll('.page .fiche-md-rendu img[src^="data:"]').length === 2 && FAUX_GRIST.lecturesImages.length === avantLectures);
 
   // ── 4. Collage avec du texte : c'est le texte qui est collé ────────
   passerEnSaisie();
