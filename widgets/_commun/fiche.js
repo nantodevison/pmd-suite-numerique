@@ -187,13 +187,36 @@
     'data:image/',
   ];
 
+  // Image collée dans le texte (#312) : « image:Images/Contenu/42 » = image
+  // rangée dans la ligne 42 de la table Images, colonne Contenu. DOMPurify
+  // retirerait cette adresse (« image: » n'est pas un protocole qu'il
+  // connaît) : on la garde, si elle a EXACTEMENT cette forme.
+  const MOTIF_IMAGE = /^image:([A-Za-z][A-Za-z0-9_]{0,63})\/([A-Za-z][A-Za-z0-9_]{0,63})\/(\d{1,9})$/;
+  DOMPurify.addHook('uponSanitizeAttribute', function (noeud, donnee) {
+    if (noeud.nodeName === 'IMG' && donnee.attrName === 'src' && MOTIF_IMAGE.test(donnee.attrValue)) {
+      donnee.forceKeepAttr = true;
+    }
+  });
+
   // Appelé par DOMPurify sur chaque élément, une fois ses attributs nettoyés.
   // Le nettoyage a lieu dans un document « inerte » : l'image refusée n'est
   // jamais téléchargée.
   DOMPurify.addHook('afterSanitizeAttributes', function (noeud) {
     if (noeud.nodeName === 'IMG') {
       const src = noeud.getAttribute('src') || '';
-      if (!IMAGES_AUTORISEES.some(debut => src.startsWith(debut))) {
+      const renvoi = MOTIF_IMAGE.exec(src);
+      if (renvoi) {
+        // Image de la table des images : son contenu est posé plus tard par
+        // Images.remplir (../_commun/images.js). D'ici là, l'image n'a pas
+        // d'adresse : rien n'est chargé.
+        noeud.removeAttribute('src');
+        noeud.setAttribute('data-image-table', renvoi[1]);
+        noeud.setAttribute('data-image-col', renvoi[2]);
+        noeud.setAttribute('data-image-ligne', renvoi[3]);
+        noeud.setAttribute('class', 'md-image');
+      } else if (src.startsWith('data:image/')) {
+        noeud.setAttribute('class', 'md-image');   // image embarquée : même mise en page
+      } else if (!IMAGES_AUTORISEES.some(debut => src.startsWith(debut))) {
         const alt = noeud.getAttribute('alt');
         noeud.replaceWith(noeud.ownerDocument.createTextNode(
           '🖼 [image externe masquée' + (alt ? ' : ' + alt : '') + ']'));
@@ -278,15 +301,29 @@
     ['Séparateur', '---'],
   ];
 
+  /**
+   * Images d'un presse-papiers ou d'un glisser-déposer (DataTransfer).
+   *   ignorerSiTexte : renvoie [] si le transfert contient aussi du texte
+   *                    (cas d'une copie depuis Word ou une page web).
+   */
+  function imagesDe(transfert, ignorerSiTexte) {
+    if (!transfert) return [];
+    if (ignorerSiTexte && (transfert.getData('text/plain') || '').trim()) return [];
+    return [...(transfert.files || [])].filter(f => f.type.startsWith('image/'));
+  }
+
+  // Ligne ajoutée à l'aide-mémoire quand le champ accepte les images (#312)
+  const MEMO_IMAGE = ['Image, capture d\'écran', 'Ctrl + V pour la coller,\nou glisser le fichier ici'];
+
   /** Construit l'aide-mémoire : un libellé et sa syntaxe, en texte brut. */
-  function memoMarkdown() {
+  function memoMarkdown(avecImages) {
     const memo = document.createElement('div');
     memo.className = 'fiche-md-memo';
     const titre = document.createElement('div');
     titre.className = 'fiche-md-memo-titre';
     titre.textContent = 'Aide-mémoire Markdown';
     memo.appendChild(titre);
-    MEMO_MARKDOWN.forEach(([libelle, syntaxe]) => {
+    (avecImages ? [...MEMO_MARKDOWN, MEMO_IMAGE] : MEMO_MARKDOWN).forEach(([libelle, syntaxe]) => {
       const nom = document.createElement('div');
       nom.className = 'fiche-md-memo-libelle';
       nom.textContent = libelle;
@@ -310,6 +347,13 @@
    *   surChangement : fonction appelée à chaque frappe ou case cochée, avec
    *                   le nouveau texte (le widget l'enregistre ensuite avec
    *                   le bouton « Sauvegarder » de sa fiche)
+   *   options.images : facultatif (#312). Fonction async (fichier) → renvoi
+   *                   vers l'image enregistrée (« image:Images/Contenu/42 »),
+   *                   ou erreur au message lisible (voir Images.coller).
+   *                   Fournie, elle permet de coller (Ctrl + V) ou de glisser
+   *                   une image dans la saisie : le texte reçoit
+   *                   « ![image 1](image:Images/Contenu/42) » à l'endroit du
+   *                   curseur. Le module ../_commun/images.js affiche ces images.
    * Renvoie l'élément à insérer dans la fiche.
    */
   const ONGLETS_MARKDOWN = [
@@ -318,7 +362,8 @@
     ['memo', 'ⓘ Markdown', 'Aide-mémoire de la mise en forme'],
   ];
 
-  function champMarkdown(valeur, surChangement) {
+  function champMarkdown(valeur, surChangement, options = {}) {
+    const envoyerImage = typeof options.images === 'function' ? options.images : null;
     // Un ancien texte Notepad se modifie directement en Markdown : il sera
     // enregistré dans ce format à la prochaine sauvegarde.
     let texte = notepadVersMarkdown(valeur || '');
@@ -346,6 +391,13 @@
     alerte.className = 'fiche-md-alerte';
     alerte.hidden = true;
     barre.appendChild(alerte);
+    // Astuce visible en mode « Modifier » quand le champ accepte les images
+    if (envoyerImage) {
+      const astuce = document.createElement('span');
+      astuce.className = 'fiche-md-astuce';
+      astuce.textContent = '📋 Collez une capture d\'écran (Ctrl + V) ou glissez un fichier image dans le texte';
+      barre.appendChild(astuce);
+    }
 
     // Contenu : aperçu, saisie et aide-mémoire ; un seul visible à la fois,
     // sauf la saisie et l'aide-mémoire côte à côte quand la place le permet.
@@ -361,8 +413,63 @@
     saisie.value = texte;
     saisie.addEventListener('input', () => { texte = saisie.value; surChangement(texte); });
 
-    const memo = memoMarkdown();
+    const memo = memoMarkdown(Boolean(envoyerImage));
     corps.append(rendu, saisie, memo);
+
+    /* Images collées ou glissées dans la saisie (#312). Pendant la
+       préparation, une marque « ⏳[préparation de l'image 1…] » tient la
+       place à l'endroit du curseur : on peut continuer à écrire. Elle est
+       remplacée par « ![image 1](image:Table/Colonne/N) » une fois l'image
+       enregistrée, ou retirée (avec un message) en cas de refus. */
+    let nbEnvois = 0;
+
+    /** Remplace la marque `ancien` par `nouveau` dans la saisie, curseur gardé. */
+    function remplacerDansSaisie(ancien, nouveau) {
+      const position = saisie.value.indexOf(ancien);
+      if (position === -1) return;   // marque effacée à la main : on n'insère rien
+      const { selectionStart: debut, selectionEnd: fin } = saisie;
+      const decalage = (p) => (p > position ? Math.max(position, p + nouveau.length - ancien.length) : p);
+      saisie.value = saisie.value.slice(0, position) + nouveau + saisie.value.slice(position + ancien.length);
+      saisie.setSelectionRange(decalage(debut), decalage(fin));
+      saisie.dispatchEvent(new Event('input'));   // texte et hauteur de la zone à jour
+    }
+
+    async function insererImage(fichier) {
+      const marque = `⏳[préparation de l'image ${++nbEnvois}…]`;
+      saisie.setRangeText(marque, saisie.selectionStart, saisie.selectionEnd, 'end');
+      saisie.dispatchEvent(new Event('input'));
+      try {
+        const renvoi = await envoyerImage(fichier);
+        // Légende « image N » : N = nombre d'images déjà citées dans le texte + 1
+        const rang = (saisie.value.match(/\]\(image:/g) || []).length + 1;
+        remplacerDansSaisie(marque, `![image ${rang}](${renvoi})`);
+      } catch (err) {
+        remplacerDansSaisie(marque, '');
+        alerte.textContent = '⚠️ ' + (err && err.message ? err.message : err);
+        alerte.hidden = false;
+      }
+    }
+
+    function recevoirImages(e, fichiers) {
+      if (!fichiers.length) return;
+      e.preventDefault();
+      if (!envoyerImage) {
+        alerte.textContent = '⚠️ Les images ne se collent pas encore dans ce champ.';
+        alerte.hidden = false;
+        return;
+      }
+      alerte.hidden = true;
+      fichiers.forEach(insererImage);
+    }
+
+    // Coller : seulement si le presse-papiers ne contient PAS de texte (une
+    // copie depuis Word apporte texte et image : c'est le texte qu'on veut).
+    saisie.addEventListener('paste', (e) => recevoirImages(e, imagesDe(e.clipboardData, true)));
+    // Glisser-déposer : l'image s'insère à l'endroit du curseur de la saisie.
+    saisie.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault();
+    });
+    saisie.addEventListener('drop', (e) => recevoirImages(e, imagesDe(e.dataTransfer, false)));
 
     // Change d'onglet. La classe « en-saisie » (ou « en-memo ») du bloc dit à
     // fiche.css quoi montrer ; l'aperçu est recalculé à chaque retour, pour
@@ -383,6 +490,8 @@
           // Le nettoyage grise toutes les cases ; on ne les rend cliquables
           // qu'ici, dans un champ modifiable (voir basculerCase).
           rendu.querySelectorAll('input[type="checkbox"]').forEach(c => { c.disabled = false; });
+          // Images collées (#312) : affichées si le widget charge images.js
+          if (window.Images) window.Images.remplir(rendu);
         } else {
           rendu.innerHTML = '<p class="fiche-md-vide">Aucune description — cliquez sur « Modifier ».</p>';
         }

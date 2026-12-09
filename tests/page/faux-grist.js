@@ -48,9 +48,13 @@
     [11, 1, 'Equipe',       'RefList:Contacts', 'Équipe projet', '',                      false, '', 20],
     [10, 1, 'manualSort',   'ManualSortPos', 'manualSort',     '',                        false, '', 0],
     [20, 2, 'Nom',          'Text',          'Nom',            '',                        false, '', 0],
+    // Table des images collées (#312) : image en texte (data:image/…) et source
+    [30, 3, 'Contenu',      'Text',          'Contenu',        '',                        false, '', 0],
+    [31, 3, 'Source',       'Text',          'Source',         '',                        false, '', 0],
+    [32, 3, 'Remarque',     'Text',          'Remarque',       '',                        false, '', 0],
   ];
   const meta = {
-    _grist_Tables: { id: [1, 2], tableId: ['Projets', 'Contacts'] },
+    _grist_Tables: { id: [1, 2, 3], tableId: ['Projets', 'Contacts', 'Images'] },
     _grist_Tables_column: ['id', 'parentId', 'colId', 'type', 'label', 'formula', 'isFormula', 'widgetOptions', 'visibleCol', 'displayCol']
       .reduce((o, k, i) => (o[k] = colonnes.map(c => c[i] ?? 0), o), {}),
   };
@@ -105,6 +109,11 @@
   }
 
   function appliquer([nom, table, id, champs]) {
+    if (table === 'Images' && nom === 'AddRecord') {
+      if (window.FAUX_GRIST.ancrageRefuse) throw new Error('accès refusé à la table Images');
+      window.FAUX_GRIST.images.push(champs);
+      return window.FAUX_GRIST.images.length;
+    }
     if (table !== 'Projets') throw new Error('table inattendue : ' + table);
     if (nom !== 'UpdateRecord') throw new Error('action inattendue : ' + nom);
     records = records.map(r => r.id === id ? { ...r, ...champs } : r);
@@ -117,6 +126,34 @@
     tableIllisible: false,
     get records() { return records; },
     contacts, meta,
+    // Images collées (#312)
+    images: [],          // lignes de la table Images (n° de ligne = rang + 1)
+    lectures: [],        // lectures REST reçues : { table, ids, jeton }
+    jetons: [],          // jetons demandés : { readOnly }
+    lectureRefusee: 0,   // code HTTP à renvoyer à la lecture (0 = acceptée)
+    ancrageRefuse: false,
+  };
+
+  // Faux serveur REST : seule la lecture filtrée des lignes est imitée
+  // (GET …/tables/<table>/records?filter={"id":[…]}&auth=…), comme Grist :
+  // { records: [{ id, fields: {…} }] }. Aucune requête ne sort du poste.
+  const BASE = 'https://grist.invalid/api/docs/doc-de-test';
+  const vraiFetch = window.fetch;
+  window.fetch = async (adresse, init = {}) => {
+    const url = new URL(String(adresse), location.href);
+    const m = /^\/api\/docs\/doc-de-test\/tables\/([^/]+)\/records$/.exec(url.pathname);
+    if (url.hostname !== 'grist.invalid' || !m || (init.method && init.method !== 'GET')) return vraiFetch(adresse, init);
+    const F = window.FAUX_GRIST;
+    const table = decodeURIComponent(m[1]);
+    const ids = (JSON.parse(url.searchParams.get('filter') || '{}').id) || [];
+    F.lectures.push({ table, ids, jeton: url.searchParams.get('auth') });
+    if (F.lectureRefusee) return new Response('refusé', { status: F.lectureRefusee });
+    const lignes = table === 'Images' ? F.images.map((champs, i) => ({ id: i + 1, ...champs }))
+      : table === 'Projets' ? records : null;
+    if (!lignes) return new Response(JSON.stringify({ error: 'Table not found' }), { status: 404 });
+    const choisies = lignes.filter(l => ids.includes(l.id))
+      .map(({ id, ...fields }) => ({ id, fields }));
+    return new Response(JSON.stringify({ records: choisies }), { status: 200 });
   };
   window.grist = {
     ready() {},
@@ -136,9 +173,16 @@
       },
       applyUserActions: async (actions) => {
         window.FAUX_GRIST.actions.push(actions);
-        actions.forEach(appliquer);
+        const retours = actions.map(appliquer);
         setTimeout(envoyer, 50);   // comme Grist : les lignes reviennent après l'écriture
-        return { retValues: actions.map(() => null) };
+        return { retValues: retours };
+      },
+      // Jeton d'accès : la vraie adresse du document est remplacée par une
+      // adresse qui n'existe pas (grist.invalid) ; rien ne sort du poste.
+      getAccessToken: async ({ readOnly } = {}) => {
+        window.FAUX_GRIST.jetons.push({ readOnly });
+        return { token: (readOnly ? 'jeton-lecture-' : 'jeton-ecriture-') + window.FAUX_GRIST.jetons.length,
+          baseUrl: BASE, ttlMsecs: 5 * 60 * 1000 };
       },
     },
   };
