@@ -230,7 +230,8 @@ input[type="date"].champ-saisie, input[type="datetime-local"].champ-saisie { wid
         <li><strong>＋ Rendez-vous</strong> (ou le libellé choisi) : ouvre une fiche vide. Un titre est
           exigé ; la date du moment et le projet de ⚙ sont remplis d'office.</li>
         <li><strong>Une ligne</strong> : cliquez dessus pour ouvrir sa fiche et la modifier (titre, date,
-          type, personnes, lien). <strong>✓ Sauvegarder</strong> ou Ctrl + S écrit dans Grist ; fermer une
+          type, personnes, lien, description ; une capture d'écran se colle dans la description avec
+          Ctrl + V, voir l'onglet <strong>Images</strong> de ⚙). <strong>✓ Sauvegarder</strong> ou Ctrl + S écrit dans Grist ; fermer une
           fiche modifiée demande confirmation.</li>
         <li><strong>🔗 Lien</strong> : créez d'abord la note de la réunion (dans Docs, par exemple), puis
           collez son adresse dans la fiche. Le 🔗 de la liste l'ouvre dans un nouvel onglet.</li>
@@ -249,6 +250,8 @@ input[type="date"].champ-saisie, input[type="datetime-local"].champ-saisie { wid
   <script src="../_commun/messages.js"></script>
   <script src="../_commun/recherche.js"></script>
   <script src="../_commun/fiche.js"></script>
+  <!-- Images collées dans le texte : réduction, table des images, affichage (#330) -->
+  <script src="../_commun/images.js"></script>
   <!-- Dessin des pastilles (après fiche.js qui lui sert) -->
   <script src="../_commun/pastilles.js"></script>
   <!-- Structure du document (libellés, types, couleurs, noms des références) -->

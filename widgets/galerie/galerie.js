@@ -70,6 +70,10 @@ const ETAT = {
   colonnesFiltrables: [],
   colonnesGroupables: [],
   optionsChargees: false,   // vues lues à l'ouverture seulement (voir onOptions)
+  // Table des images collées dans le texte (#330, ../_commun/images.js) :
+  // null (rien de réglé : la table « Images » sert d'office), false (« Aucune »
+  // choisi dans ⚙) ou { table, colContenu, colSource }
+  images:     null,
   // Structure du document (libellés, types, couleurs des choix…), lue une
   // fois par table affichée : voir ../_commun/colonnes.js
   doc:        null,
@@ -217,6 +221,8 @@ grist.onOptions(async (options) => {
   ETAT.nomGalerie = nettoyerNomGalerie(options && options.nom);
   // Table des personnes du filtre « 👤 Moi » (#297) ; changée ensuite par ⚙ seulement
   ETAT.personnes = (options && typeof options.personnes === 'string') ? options.personnes : '';
+  // Table des images collées (#330) ; changée ensuite par ⚙ seulement
+  ETAT.images = Images.lireOption(options && options.images);
   await _identitePrete;           // les clés de mémoire en dépendent
   await chargerMoi();             // sans effet si la structure n'est pas encore lue
   VUES.charger(options && options.vues);
@@ -1777,9 +1783,15 @@ function remplirFiche(id) {
       const rendu = document.createElement('div');
       rendu.className = 'fiche-md-rendu';
       rendu.innerHTML = Fiche.markdownVersHtml(ligne[colTexte]);   // HTML déjà nettoyé
+      Images.remplir(rendu);   // images collées (image:Table/Colonne/N), #330
       corps.appendChild(rendu);
     } else {
-      corps.appendChild(Fiche.champMarkdown(ligne[colTexte], (texte) => noterModif(colTexte, texte)));
+      // Une image collée ou glissée va dans la table des images (#330,
+      // ../_commun/images.js) ; sa source dit de quelle carte elle vient.
+      const source = nouvelle ? `${ETAT.table} (nouvelle carte)` : `${ETAT.table} #${ligne.id}`;
+      corps.appendChild(Fiche.champMarkdown(ligne[colTexte], (texte) => noterModif(colTexte, texte), {
+        images: (fichier) => Images.collerPour(fichier, ETAT.images, ETAT.doc, source),
+      }));
     }
   }
 
@@ -2531,6 +2543,14 @@ function fenetreAide() {
    déplacement et le redimensionnement. Créée au premier usage : elle déplace
    chez elle les deux onglets écrits dans index.html. */
 let _fenetreReglages = null;
+// Onglet « Images » (#330) : commun aux widgets, ../_commun/images.js
+let _ongletImages = null;
+function ongletImages() {
+  if (!_ongletImages) {
+    _ongletImages = Images.creerOnglet({ doc: () => ETAT.doc, surChangement: () => fenetreReglages().majEtats() });
+  }
+  return _ongletImages;
+}
 function fenetreReglages() {
   if (_fenetreReglages) return _fenetreReglages;
   _fenetreReglages = Fenetre.creer({
@@ -2550,6 +2570,7 @@ function fenetreReglages() {
         etat: () => (document.getElementById('reglages-personnes').value
           ? { etat: 'ok', aide: 'Table des personnes choisie : filtre « 👤 Moi » proposé' }
           : { etat: '', aide: 'Facultatif : table des personnes du filtre « 👤 Moi »' }) },
+      { id: 'images', libelle: 'Images', contenu: ongletImages().contenu, etat: () => ongletImages().etat() },
     ],
     actions: [
       { libelle: 'Annuler', classe: 'btn-ghost', fermer: true },
@@ -2579,6 +2600,8 @@ function ouvrirReglages() {
     ? 'Reprendre le texte d\'une carte : ouvrez ou sélectionnez-la d\'abord'
     : `↧ Reprendre le texte de « ${source[ETAT.colonnes.Titre] || '(sans titre)'} »`;
   remplirTablesPersonnes();
+  fenetreReglages();               // crée la fenêtre, et l'onglet « Images » avec elle
+  ongletImages().charger(ETAT.images);
   fenetreReglages().ouvrir('nom');
 }
 
@@ -2634,6 +2657,12 @@ async function enregistrerReglages() {
     if (nom !== ETAT.nomGalerie) {
       await grist.setOption('nom', nom);
       changerNomGalerie(nom);
+    }
+    // Table des images (#330) : enregistrée seulement si elle a changé
+    const images = ongletImages().valeur();
+    if (JSON.stringify(images) !== JSON.stringify(ETAT.images)) {
+      await grist.setOption('images', images);
+      ETAT.images = images;
     }
     fenetreReglages().fermer({ forcer: true });
     Messages.reglagesAppliques();

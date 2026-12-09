@@ -30,7 +30,9 @@
      fiche.js     : panneau de fiche (côté / centre), titre, menus ;
      pastilles.js : pastille colorée du type ;
      colonnes.js  : structure du document et noms des références ;
-     fenetre.js   : fenêtre de réglages ⚙.
+     fenetre.js   : fenêtre de réglages ⚙ ;
+     images.js    : images collées dans la description, rangées dans une
+                    table des images (onglet « Images » de ⚙, #330).
    ══════════════════════════════════════════════════════════════ */
 
 'use strict';
@@ -47,6 +49,10 @@ const ETAT = {
   // null tant que les options ne sont pas lues.
   reglages:  null,
   reglagesProposes: false,  // ⚙ ouverte d'office une fois, si aucun projet
+  // Table des images collées dans la description (#330, ../_commun/images.js) :
+  // null (rien de réglé : la table « Images » sert d'office), false (« Aucune »
+  // choisi dans ⚙) ou { table, colContenu, colSource }
+  images:    null,
   // Fiche ouverte : { id: numéro, ou null pour une création ; defauts ; modifs }
   fiche:     null,
 };
@@ -125,6 +131,7 @@ grist.onOptions((options) => {
     projet:  Number.isInteger(o.projet) && o.projet > 0 ? o.projet : null,
     libelle: typeof o.libelleBouton === 'string' && o.libelleBouton.trim() ? o.libelleBouton.trim() : LIBELLE_DEFAUT,
   };
+  ETAT.images = Images.lireOption(o.images);
   afficher();
 });
 
@@ -568,9 +575,15 @@ function dessinerFiche() {
       const rendu = document.createElement('div');
       rendu.className = 'fiche-md-rendu';
       rendu.innerHTML = Fiche.markdownVersHtml(texte);   // HTML nettoyé par DOMPurify
+      Images.remplir(rendu);   // images collées (image:Table/Colonne/N), #330
       bloc.append(rendu, aide(NOTE_CALCULEE));
     } else {
-      bloc.appendChild(Fiche.champMarkdown(texte, (v) => modifier('Description', v)));
+      // Une image collée ou glissée va dans la table des images (#330,
+      // ../_commun/images.js) ; sa source dit de quelle interaction elle vient.
+      const source = nouvelle ? `${ETAT.table} (nouvelle interaction)` : `${ETAT.table} #${f.id}`;
+      bloc.appendChild(Fiche.champMarkdown(texte, (v) => modifier('Description', v), {
+        images: (fichier) => Images.collerPour(fichier, ETAT.images, ETAT.doc, source),
+      }));
     }
     corps.appendChild(bloc);
   }
@@ -778,6 +791,12 @@ document.addEventListener('keydown', (e) => {
 const choixProjet = document.getElementById('reglages-choix-projet');
 const champLibelle = document.getElementById('reglages-libelle');
 
+// Onglet « Images » (#330) : commun aux widgets, ../_commun/images.js
+const ONGLET_IMAGES = Images.creerOnglet({
+  doc: () => ETAT.doc,
+  surChangement: () => FENETRE.majEtats(),
+});
+
 const FENETRE = Fenetre.creer({
   titre: '⚙️ Réglages des interactions',
   onglets: [{
@@ -785,6 +804,9 @@ const FENETRE = Fenetre.creer({
     etat: () => (Number(choixProjet.value) > 0
       ? { etat: 'ok', aide: 'Projet choisi' }
       : { etat: 'alerte', aide: 'Choisissez le projet' }),
+  }, {
+    // Facultatif : sans table des images, on ne peut pas coller d'image
+    id: 'images', libelle: 'Images', contenu: ONGLET_IMAGES.contenu, etat: ONGLET_IMAGES.etat,
   }],
   actions: [
     { libelle: 'Annuler', classe: 'btn-ghost', fermer: true },
@@ -820,6 +842,7 @@ function remplirReglages(projetChoisi = Number(choixProjet.value) || (ETAT.regla
 function ouvrirReglages() {
   remplirReglages((ETAT.reglages && ETAT.reglages.projet) || 0);
   champLibelle.value = (ETAT.reglages && ETAT.reglages.libelle) || LIBELLE_DEFAUT;
+  ONGLET_IMAGES.charger(ETAT.images);
   FENETRE.ouvrir();
 }
 
@@ -835,10 +858,12 @@ async function appliquerReglages() {
   if (ficheModifiee() && !Messages.abandonner('fiche')) return;
   if (ETAT.fiche) fermerFiche(true);
   ETAT.reglages = { projet, libelle: champLibelle.value.trim() || LIBELLE_DEFAUT };
+  ETAT.images = ONGLET_IMAGES.valeur();
   FENETRE.fermer({ forcer: true });
   try {
     await grist.setOption('projet', ETAT.reglages.projet);
     await grist.setOption('libelleBouton', ETAT.reglages.libelle);
+    await grist.setOption('images', ETAT.images);
     Messages.reglagesAppliques();
   } catch (err) {
     afficherToast(`⚠️ Réglage non enregistré : ${err.message || err}`, 5000);

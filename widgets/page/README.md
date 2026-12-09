@@ -102,8 +102,9 @@ Pour coller des images dans le texte, il faut une **table des images** dans le
 document, réservée à cet usage : une colonne **Texte** pour le contenu de
 l'image et, si l'on veut, une autre colonne texte qui dira d'où vient chaque
 image. Par exemple, une table `Images` avec deux colonnes Texte, `Contenu` et
-`Source`. Une même table sert à toutes les pages, et plus tard au Kanban et à
-la Galerie (#330).
+`Source`. Une même table sert à toutes les pages, à la Galerie et aux
+Interactions (#330), et plus tard au Kanban. Le réglage et l'onglet ⚙ sont
+communs à ces widgets (`../_commun/images.js`).
 
 **Sans réglage, la table `Images` du document sert d'office** (colonne
 « Contenu », ou « Image », et colonne « Source » si elles existent) : il suffit
@@ -179,8 +180,8 @@ droite → Données → « Sélectionner par » → choisir le widget Page.
   dans #235, à étudier après les versions 0 de la page et des interactions).
 - Images collées (#312) :
   - elles ne s'affichent que dans les widgets qui chargent `images.js` (la
-    Page pour l'instant) ; ailleurs, l'image reste vide. Le
-    Kanban et la Galerie suivront (#330) ;
+    Page, la Galerie et les Interactions) ; ailleurs, l'image reste vide. Le
+    Kanban suivra (#330) ;
   - une image retirée du texte (ou collée puis abandonnée par « Annuler »)
     reste dans la table des images : ménage à la main, grâce à la colonne
     source ;

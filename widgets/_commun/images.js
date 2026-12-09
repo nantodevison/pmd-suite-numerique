@@ -33,6 +33,12 @@
    SEULE (comme la couverture des cartes de la Galerie). Le contenu lu n'est
    utilisé que s'il est bien une image en base64 : un renvoi vers une autre
    cellule (un nom, une adresse…) n'affiche rien.
+
+   RÉGLAGE COMMUN (#330) : la Page, la Galerie et les Interactions gardent
+   le choix de la table dans leurs options, et se comportent de la même
+   façon (table « Images » d'office, « Aucune » retenu, mêmes messages) grâce
+   à lireOption, collerPour et creerOnglet (onglet « Images » de ⚙, sections
+   5 et 6 plus bas).
    ══════════════════════════════════════════════════════════════ */
 
 (function () {
@@ -345,12 +351,218 @@
     }));
   }
 
+  /* ── 5. Réglage en vigueur, collage depuis un widget ───────── */
+  /*
+   * Le réglage est gardé dans les options du widget (grist.setOption), sous
+   * l'une de trois formes :
+   *   null  : rien de réglé : la table « Images » du document sert d'office,
+   *           si elle existe (c'est le cas ordinaire, sans passer par ⚙) ;
+   *   false : « Aucune » choisi exprès dans ⚙ : collage désactivé ;
+   *   { table, colContenu, colSource } : la table choisie dans ⚙.
+   * Toute la logique est ici : la Page, la Galerie, les Interactions et le
+   * Kanban se comportent donc de la même façon.
+   */
+
+  // Table des images utilisée d'office quand rien n'est réglé
+  const TABLE_PAR_DEFAUT = 'Images';
+  const CONSEIL_CREER = `créez une table « ${TABLE_PAR_DEFAUT} » avec deux colonnes Texte, « Contenu » et « Source »`;
+
+  /** Option lue dans le document → null, false ou un réglage bien formé. */
+  function lireOption(r) {
+    if (r === false) return false;
+    if (!reglageValide(r)) return null;
+    return { table: r.table, colContenu: r.colContenu, colSource: r.colSource || null };
+  }
+
+  /** Colonne dont l'identifiant ou le libellé fait partie de `noms` (en minuscules). */
+  const colonneNommee = (colonnes, noms) => colonnes.find(c => noms.includes(c.colId.toLowerCase()) || noms.includes(String(c.libelle).toLowerCase()));
+
+  /**
+   * Réglage proposé d'office pour une table : contenu = colonne « Contenu »
+   * (ou « Image ») sinon la première colonne Texte qui n'est pas « Source » ;
+   * source = colonne « Source » si elle existe. null si la table ne convient pas.
+   */
+  function reglageParDefaut(doc, table) {
+    const t = tablesPossibles(doc).find(x => x.table === table);
+    if (!t) return null;
+    const source = colonneNommee(t.colonnesTexte, ['source']);
+    const contenu = colonneNommee(t.colonnesTexte, ['contenu', 'image', 'images'])
+      || t.colonnesTexte.find(c => c !== source) || t.colonnesTexte[0];
+    return { table, colContenu: contenu.colId, colSource: source && source !== contenu ? source.colId : null };
+  }
+
+  /**
+   * Réglage en vigueur : celui de ⚙ ; à défaut, la table « Images » du
+   * document si elle existe ; null si le collage est désactivé ou impossible.
+   */
+  function reglageEnVigueur(option, doc) {
+    if (option === false) return null;
+    return option || reglageParDefaut(doc, TABLE_PAR_DEFAUT);
+  }
+
+  /**
+   * Collage depuis un widget : vérifie le réglage (message clair sinon),
+   * puis Images.coller. À passer à Fiche.champMarkdown :
+   *   { images: (fichier) => Images.collerPour(fichier, option, doc, 'Taches #12') }
+   */
+  async function collerPour(fichier, option, doc, source) {
+    const reglage = reglageEnVigueur(option, doc);
+    if (!reglage) {
+      throw erreur(option === false
+        ? 'Le collage d\'images est désactivé dans ⚙ (onglet « Images »).'
+        : `Pour coller une image, ${CONSEIL_CREER}, ou choisissez une autre table dans ⚙ (onglet « Images »).`);
+    }
+    const raison = probleme(reglage, doc);
+    if (raison) {
+      throw erreur(`Pour coller une image, revoyez la table des images dans ⚙ (onglet « Images ») : ${raison}.`);
+    }
+    return coller(fichier, reglage, source);
+  }
+
+  /* ── 6. Onglet « Images » de la fenêtre ⚙ ──────────────────── */
+  /*
+   * Trois listes : la table (parmi celles qui ont une colonne Texte), la
+   * colonne du contenu, et une autre colonne texte facultative pour la
+   * source. Aucun nom n'est imposé : une colonne nommée « Contenu » (ou
+   * « Image ») et une colonne « Source » sont proposées d'office.
+   *
+   * Utilisation dans un widget :
+   *   const ONGLET_IMAGES = Images.creerOnglet({
+   *     doc: () => ETAT.doc,                      // structure du document
+   *     surChangement: () => FENETRE.majEtats(),  // redessine l'état de l'onglet
+   *   });
+   *   Fenetre.creer({ onglets: [ …, { id: 'images', libelle: 'Images',
+   *     contenu: ONGLET_IMAGES.contenu, etat: ONGLET_IMAGES.etat } ] });
+   *   à l'ouverture de ⚙ : ONGLET_IMAGES.charger(ETAT.images);
+   *   à « Appliquer »    : ETAT.images = ONGLET_IMAGES.valeur();
+   *                        grist.setOption('images', ETAT.images);
+   * Les noms de tables et de colonnes sont posés en texte, jamais en HTML.
+   */
+  function creerOnglet({ doc, surChangement = () => {} }) {
+    const SANS_TABLE = '';   // valeur de l'option « aucune table »
+    // Réglage en cours de modification ; aucuneChoisie : « Aucune » choisi
+    // exprès (collage désactivé, retenu) plutôt que rien de réglé
+    let brouillon = null;
+    let aucuneChoisie = false;
+
+    const element = (balise, classe, texte) => {
+      const e = document.createElement(balise);
+      if (classe) e.className = classe;
+      if (texte) e.textContent = texte;
+      return e;
+    };
+    const contenu = element('section', 'reglages-images-onglet');
+    const titre = element('h3', 'config-etape', 'Images collées dans le texte');
+    const intro = element('p', 'config-aide',
+      'Une image collée (Ctrl + V) ou glissée dans un texte est réduite, puis rangée dans une '
+      + 'table des images : une ligne par image, dans une colonne Texte (et, si vous voulez, une '
+      + 'autre colonne texte qui dira d\'où vient l\'image). Le texte ne garde qu\'un renvoi court '
+      + 'vers cette ligne. Une même table peut servir à tous les widgets du document.');
+    const grille = element('div', 'reglage-images');
+    const liste = (id, libelle) => {
+      const l = element('label', '', libelle);
+      l.htmlFor = id;
+      const s = element('select');
+      s.id = id;
+      grille.append(l, s);
+      return s;
+    };
+    const choixTable = liste('images-table', 'Table des images');
+    const choixContenu = liste('images-contenu', 'Colonne du contenu (Texte)');
+    const choixSource = liste('images-source', 'Colonne « source » (facultatif)');
+    const aide = element('p', 'config-aide');
+    aide.id = 'images-aide';
+    contenu.append(titre, intro, grille, aide);
+
+    function dessiner() {
+      const d = doc();
+      const possibles = tablesPossibles(d);
+      // Une table réglée mais disparue (ou sans colonne Texte) reste affichée,
+      // signalée, pour que l'on comprenne pourquoi le collage échoue.
+      const raison = brouillon ? probleme(brouillon, d) : '';
+      choixTable.replaceChildren(new Option('Aucune : pas de collage d\'images', SANS_TABLE));
+      possibles.forEach(t => choixTable.appendChild(new Option(t.table, t.table)));
+      if (brouillon && !possibles.some(t => t.table === brouillon.table)) {
+        choixTable.appendChild(new Option(`⚠️ ${brouillon.table} (introuvable)`, brouillon.table));
+      }
+      choixTable.value = brouillon ? brouillon.table : SANS_TABLE;
+
+      const t = brouillon && possibles.find(x => x.table === brouillon.table);
+      choixContenu.replaceChildren(...(t ? t.colonnesTexte.map(c => new Option(c.libelle, c.colId)) : []));
+      choixContenu.disabled = !t;
+      if (t) choixContenu.value = brouillon.colContenu;
+
+      // La source ne peut pas être la colonne du contenu
+      choixSource.replaceChildren(new Option('Aucune', ''),
+        ...(t ? t.colonnesTexte.filter(c => c.colId !== brouillon.colContenu).map(c => new Option(c.libelle, c.colId)) : []));
+      choixSource.disabled = !t;
+      choixSource.value = (t && brouillon.colSource) || '';
+
+      if (raison) {
+        aide.textContent = `⚠️ Réglage à revoir : ${raison}.`;
+      } else if (brouillon) {
+        aide.textContent = `Chaque image collée ajoutera une ligne dans « ${brouillon.table} ». `
+          + 'Prenez une table réservée aux images : son contenu est long et illisible à l\'œil.';
+      } else if (aucuneChoisie) {
+        aide.textContent = 'Collage d\'images désactivé. Choisissez une table pour le permettre.';
+      } else {
+        aide.textContent = `⚠️ Le document n'a pas de table « ${TABLE_PAR_DEFAUT} ». Créez-la dans Grist avec `
+          + 'deux colonnes Texte, « Contenu » et « Source » : elle sera utilisée d\'office (rouvrez ensuite ⚙). '
+          + 'Ou choisissez une autre table ci-dessus.';
+      }
+      surChangement();
+    }
+
+    choixTable.addEventListener('change', () => {
+      aucuneChoisie = choixTable.value === SANS_TABLE;
+      brouillon = aucuneChoisie ? null : reglageParDefaut(doc(), choixTable.value);
+      dessiner();
+    });
+    choixContenu.addEventListener('change', () => {
+      if (brouillon) {
+        brouillon.colContenu = choixContenu.value;
+        if (brouillon.colSource === choixContenu.value) brouillon.colSource = null;
+      }
+      dessiner();
+    });
+    choixSource.addEventListener('change', () => {
+      if (brouillon) brouillon.colSource = choixSource.value || null;
+      dessiner();
+    });
+
+    return {
+      contenu,
+      /** À l'ouverture de ⚙ : repart de l'option enregistrée (null, false ou réglage). */
+      charger(option) {
+        aucuneChoisie = option === false;
+        // Rien de réglé : la table « Images » est proposée d'office, si elle existe
+        brouillon = option ? { ...option } : (aucuneChoisie ? null : reglageParDefaut(doc(), TABLE_PAR_DEFAUT));
+        dessiner();
+      },
+      /** Option à enregistrer : le réglage, false (« Aucune » choisi exprès) ou null. */
+      valeur() {
+        return brouillon ? { ...brouillon } : (aucuneChoisie ? false : null);
+      },
+      /** État de l'onglet pour la fenêtre : facultatif, donc jamais bloquant. */
+      etat() {
+        if (!brouillon) {
+          return { etat: 'info', aide: aucuneChoisie ? 'Collage d\'images désactivé' : `Pas de table « ${TABLE_PAR_DEFAUT} » : collage d'images impossible` };
+        }
+        const raison = probleme(brouillon, doc());
+        return raison
+          ? { etat: 'alerte', aide: `Réglage à revoir : ${raison}` }
+          : { etat: 'ok', aide: `Images rangées dans la table « ${brouillon.table} »` };
+      },
+    };
+  }
+
   // Seul objet rendu visible au reste de la page. (Le collage lui-même, dans
   // la saisie, est géré par le champ Markdown de fiche.js.)
   window.Images = {
-    SEUILS,
+    SEUILS, TABLE_PAR_DEFAUT,
     versDataUrl, enregistrer, coller,
     reglageValide, tablesPossibles, probleme,
+    lireOption, reglageParDefaut, reglageEnVigueur, collerPour, creerOnglet,
     remplir,
   };
 })();

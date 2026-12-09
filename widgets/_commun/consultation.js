@@ -116,6 +116,8 @@
         bloc.appendChild(el('div', 'fiche-libelle-texte', c.libelle));
         const rendu = el('div', 'fiche-md-rendu');
         rendu.innerHTML = Fiche.markdownVersHtml(String(valeur));   // HTML déjà nettoyé (liste blanche)
+        // Images collées (image:Table/Colonne/N), si le widget charge images.js (#330)
+        if (window.Images) window.Images.remplir(rendu);
         bloc.appendChild(rendu);
         textes.appendChild(bloc);
       } else {
