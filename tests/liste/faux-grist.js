@@ -5,16 +5,21 @@
    Le widget appelle `grist.onRecords`, `grist.docApi.fetchTable`… Ici, ces
    fonctions répondent avec des tables INVENTÉES (dépôt public : aucune
    donnée réelle, les liens pointent vers exemple.org) :
-     - Documents : la table reliée au widget (7 lignes) ;
-     - Projets   : visée par la liste de références Documents.Projets.
+     - Documents : la table reliée au widget (7 lignes), avec une colonne
+       Statut jamais associée (filtres et tri de l'étape 2) ;
+     - Projets   : visée par la liste de références Documents.Projets ;
+       « Observatoire » n'a aucun document (valeur possible grisée, #302).
    Comme le vrai Grist :
      - onRecords envoie l'id et les colonnes ASSOCIÉES seulement, les
        références sous leur NOM affiché (liste simple de noms) ;
-     - fetchTable ne sert ici qu'à lire la structure du document
-       (_grist_Tables, _grist_Tables_column).
-   FAUX_GRIST.curseur note les lignes où le widget place le curseur de Grist.
+     - fetchTable donne les valeurs BRUTES : références sous leur numéro,
+       listes encodées ['L', …], nom affiché dans la colonne cachée
+       gristHelper_Display (#239).
+   FAUX_GRIST.curseur note les lignes où le widget place le curseur de Grist ;
+   FAUX_GRIST.options, les options écrites par le widget (grist.setOption).
    ══════════════════════════════════════════════════════════════ */
 (function () {
+  const choixStatut = JSON.stringify({ choices: ['En cours', 'Validé', 'Archivé'] });
   const choixType = JSON.stringify({
     choices: ['Administratif', 'Thématique', 'Compte rendu'],
     // « Administratif » a une couleur dans Grist, les autres non (→ pastel)
@@ -25,10 +30,12 @@
   const colonnes = [
     [1,  1, 'Titre',     'Text',             'Titre',     '', false, '', 0],
     [2,  1, 'Type',      'ChoiceList',       'Type',      '', false, choixType, 0],
-    [3,  1, 'Projets',   'RefList:Projets',  'Projets',   '', false, '', 20],
+    [3,  1, 'Projets',   'RefList:Projets',  'Projets',   '', false, '', 20, 7],
     [4,  1, 'url',       'Text',             'url',       '', false, '', 0],
     [5,  1, 'Resume',    'Text',             'Résumé',    '', false, '', 0],
     [6,  1, 'manualSort', 'ManualSortPos',   'manualSort', '', false, '', 0],
+    [7,  1, 'gristHelper_Display', 'Any',    'gristHelper_Display', '$Projets.Titre', true, '', 0],
+    [8,  1, 'Statut',    'Choice',           'Statut',    '', false, choixStatut, 0],
     [20, 2, 'Titre',     'Text',             'Titre',     '', false, '', 0],
   ];
   const meta = {
@@ -40,21 +47,25 @@
   // Titre piégé : ni l'image ni le script ne doivent s'exécuter
   const PIEGE_TITRE = 'Document <img src="x" onerror="window.PIEGE=1">';
 
+  // Les projets (table visée), au format de fetchTable
+  const PROJETS = { id: [1, 2, 3], Titre: ['Atelier vélo', 'Vitrine', 'Observatoire'], manualSort: [1, 2, 3] };
+  const idProjet = (nom) => PROJETS.id[PROJETS.Titre.indexOf(nom)];
+
   // Les lignes, au format d'onRecords (références sous leur nom). L'ordre
   // n'est PAS alphabétique : le widget doit les ranger lui-même.
   const LIGNES = [
-    { id: 1, Titre: 'Convention de partenariat', Type: ['Administratif'], Projets: ['Atelier vélo'],
+    { id: 1, Statut: 'Validé', Titre: 'Convention de partenariat', Type: ['Administratif'], Projets: ['Atelier vélo'],
       url: 'https://docs.exemple.org/convention', Resume: 'Version **signée** par les deux parties' },
     // Accent en tête : se range avec les « E »
-    { id: 2, Titre: 'Étude de trafic', Type: ['Thématique'], Projets: ['Atelier vélo', 'Vitrine'],
+    { id: 2, Statut: 'En cours', Titre: 'Étude de trafic', Type: ['Thématique'], Projets: ['Atelier vélo', 'Vitrine'],
       url: 'docs.exemple.org/etude', Resume: '' },   // adresse sans https:// : pas de 🔗
     // Numéros : « n° 2 » avant « n° 10 »
-    { id: 3, Titre: 'Compte rendu n° 10', Type: ['Compte rendu'], Projets: ['Vitrine'], url: '', Resume: '' },
-    { id: 4, Titre: 'compte rendu n° 2', Type: ['Compte rendu'], Projets: ['Vitrine'], url: '', Resume: '' },
-    { id: 5, Titre: '', Type: [], Projets: [], url: '', Resume: '' },
+    { id: 3, Statut: 'Validé', Titre: 'Compte rendu n° 10', Type: ['Compte rendu'], Projets: ['Vitrine'], url: '', Resume: '' },
+    { id: 4, Statut: 'Validé', Titre: 'compte rendu n° 2', Type: ['Compte rendu'], Projets: ['Vitrine'], url: '', Resume: '' },
+    { id: 5, Statut: '', Titre: '', Type: [], Projets: [], url: '', Resume: '' },
     // Lien piégé : jamais un lien cliquable
-    { id: 6, Titre: PIEGE_TITRE, Type: [], Projets: ['Vitrine'], url: 'javascript:window.PIEGE=2', Resume: '' },
-    { id: 7, Titre: 'Annexe technique', Type: ['Thématique', 'Administratif'], Projets: ['Atelier vélo'],
+    { id: 6, Statut: 'Archivé', Titre: PIEGE_TITRE, Type: [], Projets: ['Vitrine'], url: 'javascript:window.PIEGE=2', Resume: '' },
+    { id: 7, Statut: 'En cours', Titre: 'Annexe technique', Type: ['Thématique', 'Administratif'], Projets: ['Atelier vélo'],
       url: 'http://exemple.org/annexe', Resume: '' },
   ];
   let records = LIGNES.map(r => ({ ...r }));
@@ -63,6 +74,25 @@
   const ASSOCIATION = { Titre: 'Titre', Lien: 'url', Description: 'Resume', Pastilles: ['Type', 'Projets'] };
   const rappels = {};
   let association = { ...ASSOCIATION };
+
+  /**
+   * La table Documents comme la donne fetchTable : une liste par colonne,
+   * valeurs brutes (Projets en numéros, nom affiché dans la colonne cachée).
+   */
+  function tableBrute() {
+    const liste = (v) => (v && v.length ? ['L', ...v] : null);
+    return {
+      id:         records.map(r => r.id),
+      Titre:      records.map(r => r.Titre),
+      Type:       records.map(r => liste(r.Type)),
+      Projets:    records.map(r => liste(r.Projets.map(idProjet))),
+      gristHelper_Display: records.map(r => liste(r.Projets)),
+      url:        records.map(r => r.url),
+      Resume:     records.map(r => r.Resume),
+      Statut:     records.map(r => r.Statut),
+      manualSort: records.map(r => r.id),
+    };
+  }
 
   /** Envoie les lignes au widget : id et colonnes associées seulement. */
   function envoyer() {
@@ -75,6 +105,7 @@
 
   window.FAUX_GRIST = {
     curseur: [],    // lignes où le widget a placé le curseur de Grist
+    options: {},    // options écrites par le widget (grist.setOption)
     meta,
     get records() { return records; },
   };
@@ -83,12 +114,15 @@
     onRecords(f) { rappels.records = f; },
     onRecord(f) { rappels.record = f; },
     onOptions(f) { rappels.options = f; },
-    setOption() { return Promise.resolve(); },
+    setOption(cle, valeur) { window.FAUX_GRIST.options[cle] = valeur; return Promise.resolve(); },
     setCursorPos({ rowId }) { window.FAUX_GRIST.curseur.push(rowId); return Promise.resolve(); },
     getTable() { return { getTableId: async () => 'Documents' }; },
     docApi: {
+      getDocName: async () => 'doc-invente',
       fetchTable: async (t) => {
         if (meta[t]) return meta[t];
+        if (t === 'Documents') return tableBrute();
+        if (t === 'Projets') return PROJETS;
         throw new Error('table inattendue : ' + t);
       },
       applyUserActions: async () => { throw new Error('la Liste n\'écrit rien à cette étape'); },
@@ -102,9 +136,12 @@
   window.FAUX_GRIST.demarrer = (reglages = {}) => {
     const { colonnes: autre, ...options } = reglages;
     association = Object.fromEntries(Object.entries({ ...ASSOCIATION, ...(autre || {}) }).filter(([, v]) => v !== null));
+    window.FAUX_GRIST.options = { ...options };
     if (rappels.options) rappels.options(options);
     envoyer();
   };
+  /** Grist rappelle onOptions (après un setOption, par exemple). */
+  window.FAUX_GRIST.renvoyerOptions = (options) => rappels.options && rappels.options(options);
   /** Renvoie les lignes (comme Grist après un changement fait ailleurs). */
   window.FAUX_GRIST.renvoyer = envoyer;
   /** Modifie une ligne « dans Grist » (sans passer par le widget), puis la renvoie. */

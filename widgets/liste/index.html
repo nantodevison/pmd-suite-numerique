@@ -15,9 +15,14 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"
           integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg=="
           crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <!-- Briques communes (mode URL uniquement) : pastilles, fenêtre du mode d'emploi -->
+  <!-- Briques communes (mode URL uniquement) : pastilles, fenêtres « ? » et ⚙,
+       filtres, vues enregistrées, tri, petit message (toast) -->
   <link rel="stylesheet" href="../_commun/pastilles.css" />
   <link rel="stylesheet" href="../_commun/fenetre.css" />
+  <link rel="stylesheet" href="../_commun/filtres.css" />
+  <link rel="stylesheet" href="../_commun/vues.css" />
+  <link rel="stylesheet" href="../_commun/tri.css" />
+  <link rel="stylesheet" href="../_commun/messages.css" />
   <style>
 /* ══════════════════════════════════════════════════════════════
    LISTE GRIST — styles (même palette que la Galerie et les Interactions)
@@ -31,6 +36,8 @@
   --text-muted: #718096;
   --accent:     #667eea;
   --selection:  #ebf4ff;
+  --danger:     #e53e3e;
+  --warning:    #dd6b20;
   --border:     #e2e8f0;
   --font:       'Segoe UI', system-ui, sans-serif;
 }
@@ -38,11 +45,11 @@
 html, body { height: 100%; font-family: var(--font); font-size: 13px; color: var(--text); background: var(--bg); }
 body { overflow-y: auto; }
 
-/* Barre du haut, commune aux widgets (#249) : à gauche le titre, le nombre
-   et « ? » ; à droite la recherche. Elle reste en haut quand la liste défile.
-   (⚙ arrivera avec les réglages, étape 2.) */
+/* Haut de page : la barre et celle des vues restent en haut quand la liste défile */
+.haut { position: sticky; top: 0; z-index: 10; }
+/* Barre du haut, commune aux widgets (#249) : à gauche le titre, le nombre,
+   « ? » et ⚙ ; à droite la recherche. */
 .barre {
-  position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; gap: 12px;
   padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
 }
@@ -66,6 +73,40 @@ body { overflow-y: auto; }
   font-family: inherit; font-size: 13px; color: var(--text);
 }
 .recherche:focus { outline: none; border-color: var(--accent); }
+
+/* Barre des vues : onglets, « ＋ Vue », « 🔽 Filtres » et « ⇅ Trier » sont
+   construits par ../_commun/vues.js et barre-vues.js (styles dans vues.css,
+   filtres.css et tri.css). Ici, la barre elle-même, comme dans la Galerie. */
+.barre-vues {
+  display: flex; align-items: center; gap: 6px;
+  height: 46px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+  overflow-x: auto; overflow-y: hidden;
+}
+.barre-vues::-webkit-scrollbar { height: 0; }
+.view-tabs, .resumes-vue { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.resumes-vue { gap: 6px; }
+.filter-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; flex-shrink: 0; }
+/* Liste des colonnes dans l'éditeur d'un filtre et dans le tri */
+.filter-select {
+  padding: 5px 10px; border: 1.5px solid var(--border); border-radius: 8px;
+  font-size: 12px; font-family: var(--font); color: var(--text); background: var(--surface);
+  cursor: pointer; max-width: 180px; min-width: 110px;
+}
+.filter-select:focus { outline: none; border-color: var(--accent); }
+/* Titres et aides des onglets de « Gérer la vue » et de ⚙ */
+.config-etape { font-size: 15px; font-weight: 700; margin: 0 0 6px; }
+.config-aide { font-size: 12px; color: var(--text-muted); margin: 0; }
+
+/* Onglet du nom dans ⚙ (cadre et barre du bas : ../_commun/fenetre.css) */
+.reglages-onglet { display: flex; flex-direction: column; gap: 10px; }
+.reglages-onglet[hidden] { display: none; }
+.reglages-libelle { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.reglages-nom {
+  font: inherit; font-size: 13px; padding: 6px 10px;
+  border: 1px solid var(--border); border-radius: 8px; color: var(--text);
+}
+.reglages-aide { font-size: 12px; color: var(--text-muted); margin: 0; }
+.reglages-rappel { margin-top: 6px; }
 
 /* Colonne de lecture centrée */
 .liste { max-width: 1100px; margin: 0 auto; padding: 6px 20px 40px; }
@@ -102,12 +143,17 @@ body { overflow-y: auto; }
   text-align: center; color: var(--text-muted); line-height: 1.6;
 }
 
-/* Bouton de la fenêtre du mode d'emploi */
+/* Boutons des fenêtres (« ? », ⚙, « Gérer la vue ») */
 .btn-primary {
   background: var(--accent); color: #fff; border: none; border-radius: 8px;
   padding: 7px 16px; font-size: 13px; font-weight: 600; font-family: var(--font); cursor: pointer;
 }
 .btn-primary:hover { background: #5a6fd6; }
+.btn-ghost {
+  background: none; color: var(--text-muted); border: 1.5px solid var(--border);
+  border-radius: 8px; padding: 7px 14px; font-size: 13px; font-family: var(--font); cursor: pointer;
+}
+.btn-ghost:hover { background: var(--col-bg); color: var(--text); }
 
 @media (max-width: 520px) {
   .liste { padding: 6px 10px 40px; }
@@ -123,14 +169,52 @@ body { overflow-y: auto; }
   </style>
 </head>
 <body>
-  <!-- Barre du haut (#249) : titre et nombre écrits par liste.js -->
-  <header class="barre">
-    <span class="barre-titre" id="barre-titre">📋 Liste</span>
-    <span class="barre-compte" id="barre-compte" hidden></span>
-    <button type="button" class="bouton-icone" id="bouton-aide" title="Mode d'emploi">?</button>
-    <input type="search" class="recherche" id="recherche" placeholder="🔍 Rechercher… ou #numéro"
-           title="Tous les mots, dans les colonnes affichées (accents ignorés) ; #12 : ligne n° 12" />
-  </header>
+  <div class="haut">
+    <!-- Barre du haut (#249) : titre et nombre écrits par liste.js -->
+    <header class="barre">
+      <span class="barre-titre" id="barre-titre">📋 Liste</span>
+      <span class="barre-compte" id="barre-compte" hidden></span>
+      <button type="button" class="bouton-icone" id="bouton-aide" title="Mode d'emploi">?</button>
+      <button type="button" class="bouton-icone" id="bouton-reglages" title="Réglages de la Liste">⚙</button>
+      <input type="search" class="recherche" id="recherche" placeholder="🔍 Rechercher… ou #numéro"
+             title="Tous les mots, dans n'importe quelle colonne (accents ignorés) ; #12 : ligne n° 12" />
+    </header>
+
+    <!-- Vues enregistrées et filtres : onglets, « ＋ Vue » et « 🔽 Filtres »
+         sont construits par ../_commun/vues.js ; « ⇅ Trier » ouvre la
+         fenêtre « Gérer la vue » sur l'onglet Tri (../_commun/barre-vues.js). -->
+    <div class="barre-vues" id="barre-vues">
+      <div class="view-tabs" id="view-tabs"></div>
+      <div class="filter-sep"></div>
+      <div class="resumes-vue" id="resumes-vue">
+        <button type="button" id="tri-bouton" class="filtre-ajouter resume-vue">⇅ Trier</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Onglet Tri de « Gérer la vue » : déplacé dans la fenêtre par
+       ../_commun/vues.js, panneau construit par ../_commun/tri.js.
+       data-neutre : le module des vues calcule lui-même si la vue a changé. -->
+  <div hidden>
+    <section id="fv-tri" data-neutre>
+      <h3 class="config-etape">Tri</h3>
+    </section>
+  </div>
+
+  <!-- Onglet de la fenêtre ⚙ (../_commun/fenetre.js) : nom de cette Liste
+       (#264), enregistré dans le document Grist -->
+  <section class="reglages-onglet" id="reglages-onglet-nom" hidden>
+    <h3 class="config-etape">Nom de la Liste</h3>
+    <label class="reglages-libelle" for="reglages-nom">Nom de cette Liste</label>
+    <input type="text" class="reglages-nom" id="reglages-nom" maxlength="60"
+           placeholder="ex. Documents Observatoire" />
+    <p class="reglages-aide">Il s'affiche dans la barre du haut. Les Listes d'un même document qui
+      affichent la même table et portent le même nom partagent leurs réglages (vue active, vues 🔒…).</p>
+    <p class="reglages-aide">⚠️ <strong>Choisissez un nom spécifique, sinon vos réglages se mélangeront
+      avec ceux d'une autre Liste.</strong> Exemple : évitez « Documents » ; préférez « Documents Observatoire ».</p>
+    <p class="reglages-aide reglages-rappel">Après « Appliquer », cliquez sur <strong>Enregistrer</strong> dans
+      Grist (en haut du widget) pour garder ce réglage dans le document.</p>
+  </section>
 
   <!-- Contenu dessiné par liste.js : la liste, ou un message -->
   <main id="contenu"></main>
@@ -142,7 +226,7 @@ body { overflow-y: auto; }
     <div class="aide">
       <h2>Bienvenue dans la liste</h2>
       <p class="aide-intro">Une <strong>ligne par élément</strong> de la table (par exemple les
-        documents d'un projet), rangées par titre de A à Z.</p>
+        documents d'un projet), rangées par titre de A à Z sauf tri choisi.</p>
       <ol class="aide-etapes">
         <li><strong>Colonnes</strong> : elles s'associent dans le panneau de droite de Grist, section
           « Colonnes » du widget. Le titre est obligatoire ; le lien, la description courte et les
@@ -151,6 +235,14 @@ body { overflow-y: auto; }
           adresse qui commence par https:// ou http://).</li>
         <li><strong>🔍 Rechercher</strong> : garde les lignes qui contiennent tous les mots tapés,
           accents et majuscules ignorés ; <strong>#12</strong> retrouve la ligne n° 12.</li>
+        <li><strong>🔽 Filtres</strong> : ne garder que certaines lignes (un projet, un type…), sur
+          n'importe quelle colonne Choix ou Référence de la table.</li>
+        <li><strong>⇅ Trier</strong> : ranger selon une ou plusieurs colonnes ; sans tri choisi, les
+          lignes sont rangées par titre.</li>
+        <li><strong>＋ Vue</strong> : garder filtres et tri sous un nom, 🔒 pour soi ou 👥 pour tous
+          (puis « Enregistrer » de Grist).</li>
+        <li><strong>⚙</strong> : donner un nom à cette Liste (conseillé s'il y en a plusieurs sur la
+          même table).</li>
         <li><strong>Une ligne</strong> : un clic la sélectionne dans Grist (les vues liées suivent).</li>
       </ol>
       <p class="aide-plus"><a href="https://github.com/nantodevison/pmd-suite-numerique/blob/master/widgets/liste/README.md"
@@ -158,6 +250,11 @@ body { overflow-y: auto; }
     </div>
   </section>
 
+  <!-- Petit message en bas de l'écran (toast) -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Petit message (toast) et questions d'abandon -->
+  <script src="../_commun/messages.js"></script>
   <!-- Règle de recherche commune, avant fiche.js qui s'en sert -->
   <script src="../_commun/recherche.js"></script>
   <!-- Markdown → texte brut, règle « lien sûr » -->
@@ -166,10 +263,14 @@ body { overflow-y: auto; }
   <script src="../_commun/pastilles.js"></script>
   <!-- Structure du document (libellés, types, couleurs des choix) -->
   <script src="../_commun/colonnes.js"></script>
-  <!-- Comparaison selon le type Grist (tri par titre) -->
-  <script src="../_commun/tri.js"></script>
-  <!-- Fenêtre du mode d'emploi -->
+  <!-- Fenêtres à onglets (« ? », ⚙, « Gérer la vue ») -->
   <script src="../_commun/fenetre.js"></script>
+  <!-- Règle et panneau des filtres, comparaison et panneau du tri, vues enregistrées -->
+  <script src="../_commun/filtres.js"></script>
+  <script src="../_commun/tri.js"></script>
+  <script src="../_commun/vues.js"></script>
+  <!-- Branchement des vues, des filtres et du tri (commun avec la Galerie) -->
+  <script src="../_commun/barre-vues.js"></script>
   <script src="liste.js"></script>
 </body>
 </html>

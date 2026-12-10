@@ -12,8 +12,8 @@ Banc.lancer(async () => {
   // Sur un widget étroit, les onglets ne tiennent plus : un sélecteur ▾ les remplace (vues.js)
   const selecteur = () => $('#view-tabs .vue-selecteur');
   // Aller sur la vue n° i des onglets (en mode sélecteur : par le module, comme un choix dans la liste)
-  const allerSur = (i) => selecteur() ? UI_VUES.afficher(VUES.rangees()[i].id) : $$('#view-tabs .vue-enregistree')[i].click();
-  const dialogue = () => UI_VUES.fenetre.element;
+  const allerSur = (i) => selecteur() ? AFFICHAGE.ui.afficher(VUES.rangees()[i].id) : $$('#view-tabs .vue-enregistree')[i].click();
+  const dialogue = () => AFFICHAGE.ui.fenetre.element;
 
   // ── Mise en place ──
   ok('toutes les colonnes demandées à Grist (includeColumns)', FAUX_GRIST.optionsRecords?.includeColumns === 'normal',
@@ -45,7 +45,7 @@ Banc.lancer(async () => {
   ok('Projet : « Vitrine » proposée avec 1 carte', $$('#filtre-valeurs .filtre-valeur')
     .some(v => v.textContent.includes('Vitrine') && v.querySelector('.filtre-valeur-nb').textContent === '1'));
   // Attribut « État » affiché : lu dans la colonne Projet_Etat, non associée au widget
-  PANNEAU_FILTRES.definirAttributs('Projet', ['Projet_Etat']);
+  AFFICHAGE.panneauFiltres.definirAttributs('Projet', ['Projet_Etat']);
   const vitrine = $$('#filtre-valeurs .filtre-valeur').find(v => v.textContent.includes('Vitrine'));
   ok('attribut affiché à côté de la valeur (« Fermé »)', vitrine?.querySelector('.filtre-valeur-detail').textContent.includes('Fermé'),
     vitrine?.querySelector('.filtre-valeur-detail').textContent);
@@ -60,7 +60,7 @@ Banc.lancer(async () => {
 
   // ── 💾 depuis « Toutes les cartes » : nouvelle vue perso ──
   $('#fv-nom').value = 'Vitrine';
-  UI_VUES.enregistrerFenetre();
+  AFFICHAGE.ui.enregistrerFenetre();
   await attendre(50);
   const vueVitrine = VUES.toutes().find(v => v.nom === 'Vitrine');
   ok('vue perso créée et active', vueVitrine?.perso && VUES.activeId() === vueVitrine.id);
@@ -83,7 +83,7 @@ Banc.lancer(async () => {
   ok('vue active retenue par le navigateur', localStorage.getItem('galerie.vueActive.doc-invente.EPICs') === vueVitrine.id);
 
   // ── « ＋ Vue » partagée, à partir de filtres réglés ──
-  UI_VUES.afficher(Vues.DEFAUT);
+  AFFICHAGE.ui.afficher(Vues.DEFAUT);
   ETAT.filtres = [{ col: 'Priorite', op: 'nestpas', valeurs: [Filtres.VIDE] }];
   afficherGrille();
   ok('Priorité n\'est pas (vide) : cartes 1 et 2', cartes() === '1,2', cartes());
@@ -114,11 +114,11 @@ Banc.lancer(async () => {
   recherche.dispatchEvent(new Event('input'));
 
   // ── Gérer la vue : retirer le filtre puis Annuler ──
-  UI_VUES.ouvrirFenetre('filtres');
+  AFFICHAGE.ui.ouvrirFenetre('filtres');
   $('#filtres-actifs .filtre-chip-x').click();
   await attendre(50);
   ok('filtre retiré : quatre cartes derrière la fenêtre', cartes() === '1,2,3,4', cartes());
-  UI_VUES.fenetre.fermer({ forcer: true });
+  AFFICHAGE.ui.fenetre.fermer({ forcer: true });
   await attendre(50);
   ok('Annuler : le filtre de la vue revient', ETAT.filtres.length === 1 && cartes() === '1,2', cartes());
 

@@ -71,7 +71,7 @@ Banc.lancer(async () => {
   ok('Rédacteurs est 👤 Moi : la carte 3 (Personne 01 et 03)', cartes() === '3', cartes());
   ok('étiquette courte « 👤 Moi »', ($('#filtres-actifs .filtre-chip')?.textContent || '').includes('👤 Moi'),
     $('#filtres-actifs .filtre-chip')?.textContent);
-  UI_VUES.fenetre.fermer({ forcer: true });
+  AFFICHAGE.ui.fenetre.fermer({ forcer: true });
 
   // ── D. Changer de nom, puis l'oublier (14 personnes > 12 : menu avec recherche) ──
   ETAT.filtres = [{ col: 'Redacteurs', op: 'est', valeurs: [Moi.VALEUR] }];

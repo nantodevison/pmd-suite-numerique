@@ -160,5 +160,5 @@ Banc.lancer(async () => {
   const relire = $$('#filtre-valeurs .filtre-valeur').find(v => v.textContent.includes('Relire le guide'));
   ok('filtres : le statut coché dans la fiche y est aussi affiché',
     relire?.querySelector('.filtre-valeur-detail').textContent === 'En cours', relire?.textContent);
-  UI_VUES.fenetre.fermer({ forcer: true });
+  AFFICHAGE.ui.fenetre.fermer({ forcer: true });
 });

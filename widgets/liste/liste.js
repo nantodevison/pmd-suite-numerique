@@ -14,8 +14,8 @@
          Lien, Description, Pastilles (plusieurs) : facultatives.
 
    CONSTRUITE PAR ÉTAPES (plan de #316) :
-     1. affichage, recherche, tri par titre (ce fichier, aujourd'hui) ;
-     2. filtres, vues enregistrées et tri au choix ;
+     1. affichage, recherche, tri par titre ;
+     2. filtres, vues enregistrées, tri au choix, nom dans ⚙ (aujourd'hui) ;
      3. fiche : modification et création ;
      4. regroupement en zones, si l'usage le demande.
    Règle : une fonction de la Galerie dont la Liste a besoin n'est jamais
@@ -23,30 +23,74 @@
 
    D'OÙ VIENNENT LES VALEURS ? De onRecords, comme dans la Galerie : Grist
    envoie l'id et les colonnes associées, les références sous leur NOM
-   affiché. À cette étape, la Liste n'a besoin d'aucune autre colonne : la
-   table n'est donc pas relue.
+   affiché. Les filtres et le tri portent sur TOUTES les colonnes de la
+   table : les autres sont ajoutées par Colonnes.completerLignes (#239).
+
+   FILTRES ET VUES (étape 2) : les mêmes que la Galerie et le Kanban. On
+   filtre sur n'importe quelle colonne Choix ou Référence (le projet, par
+   exemple) et l'on garde ses réglages dans des vues 👥 partagées ou 🔒
+   personnelles. Le filtrage se fait ici, pas par « Sélectionner par » de
+   Grist (décision du 2026-11-22, #248). Sans tri choisi, les lignes sont
+   rangées par titre.
 
    Briques communes utilisées (../_commun/) :
-     recherche.js : règle de recherche (tous les mots, accents ignorés, #12) ;
-     tri.js       : comparaison selon le type Grist (textes « à la française ») ;
-     fiche.js     : Markdown → texte brut, règle « lien sûr » ;
-     pastilles.js : texte et couleur des pastilles ;
-     colonnes.js  : structure du document (libellés, types, couleurs) ;
-     fenetre.js   : fenêtre du mode d'emploi « ? ».
+     recherche.js  : règle de recherche (tous les mots, accents ignorés, #12) ;
+     tri.js        : comparaison selon le type Grist, panneau du tri ;
+     filtres.js    : règle et panneau des filtres ;
+     vues.js       : vues enregistrées et fenêtre « Gérer la vue » ;
+     barre-vues.js : branchement des trois précédents (comme la Galerie),
+                     nom réglé dans ⚙ et clés de mémoire du navigateur ;
+     fiche.js      : Markdown → texte brut, règle « lien sûr » ;
+     pastilles.js  : texte et couleur des pastilles ;
+     colonnes.js   : structure du document, colonnes non associées ;
+     fenetre.js    : fenêtres « ? » et ⚙ ;
+     messages.js   : petit message en bas de l'écran (toast).
    ══════════════════════════════════════════════════════════════ */
 
 'use strict';
 
 const ETAT = {
-  lignes:    null,   // lignes reçues de Grist ; null avant le premier envoi
+  lignes:    null,   // lignes reçues de Grist (complétées) ; null avant le premier envoi
   colonnes:  {},     // association : { Titre: 'colId', Lien: 'colId', Pastilles: [...] }
   table:     null,   // identifiant de la table reliée au widget
+  docNom:    null,   // identifiant du document (clés de mémoire du navigateur)
   // Structure du document (libellés, types, couleurs des choix), lue une
   // fois par table affichée : voir ../_commun/colonnes.js
   doc:       null,
+  // Colonnes de la table pour le tri et les filtres (Colonnes.decrireTable)
+  colonnesTable:      [],
+  colonnesFiltrables: [],
+  // Filtres et tri affichés (formats de ../_commun/filtres.js et tri.js)
+  filtres:   [],
+  tri:       [],
+  // Nom de cette Liste (réglage ⚙, #264), '' si aucun : il entre dans les
+  // clés de mémoire du navigateur (voir cleMemoire)
+  nomListe:  '',
+  optionsChargees: false,   // vues lues à l'ouverture seulement (voir onOptions)
   recherche: '',     // texte saisi dans la recherche (jamais enregistré)
   selection: null,   // numéro de la ligne sélectionnée dans Grist
 };
+
+/**
+ * Clé de mémoire du navigateur pour la donnée `nom` ('vueActive',
+ * 'vuesPerso', 'attributs') : « liste.nom.document.table », suivie du nom
+ * de cette Liste s'il est réglé dans ⚙. Règle : ../_commun/barre-vues.js.
+ * NE PAS CHANGER : chacun perdrait ses vues perso.
+ */
+function cleMemoire(nom) {
+  return BarreVues.cle('liste', nom, ETAT.docNom, ETAT.table, ETAT.nomListe);
+}
+
+/* Vues enregistrées, filtres et tri : module commun avec la Galerie
+   (../_commun/barre-vues.js). Créé ici, avant que Grist n'appelle
+   onOptions ; l'interface est construite en fin de fichier. */
+const AFFICHAGE = BarreVues.creer({
+  etat: ETAT,
+  cle: cleMemoire,
+  info: (colId) => info(colId),
+  prevenir: (message, duree) => Messages.toast(message, duree),
+  nomDefaut: 'Toutes les lignes',
+});
 
 /* ══════════════════════════════════════════════════════════════
    1. LIEN AVEC GRIST
@@ -54,8 +98,8 @@ const ETAT = {
 
 // grist.ready() doit précéder tout autre appel à l'API Grist.
 grist.ready({
-  // « full » dès cette étape : la structure du document (_grist_Tables_column)
-  // n'est lisible qu'avec l'accès complet, et la fiche écrira (étape 3).
+  // « full » : la structure du document (_grist_Tables_column) n'est
+  // lisible qu'avec l'accès complet, et la fiche écrira (étape 3).
   requiredAccess: 'full',
   columns: [
     { name: 'Titre',       title: 'Titre', type: 'Text' },
@@ -68,6 +112,16 @@ grist.ready({
   ],
 });
 
+// Identifiants du document et de la table, lus une fois au chargement : ils
+// composent les clés de mémoire du navigateur. On garde la « promesse »
+// pour pouvoir les attendre avant de lire les vues.
+const _identitePrete = (async () => {
+  try { ETAT.docNom = await grist.docApi.getDocName(); }
+  catch (err) { console.warn('Liste – nom du document introuvable :', err); }
+  try { ETAT.table = ETAT.table || await grist.getTable().getTableId(); }
+  catch (err) { console.warn('Liste – nom de la table introuvable :', err); }
+})();
+
 // Numéro du dernier envoi de Grist : si un envoi arrive pendant qu'on lit
 // la structure pour le précédent, seul le plus récent est affiché.
 let _dernierEnvoi = 0;
@@ -78,12 +132,31 @@ grist.onRecords(async (lignes, colonnes) => {
     await chargerStructure();
   } catch (err) {
     // Sans la structure, la liste s'affiche quand même : libellés = noms des
-    // colonnes, pastilles sans les couleurs de Grist, tri du texte brut.
+    // colonnes, pastilles sans les couleurs de Grist, tri du texte brut, et
+    // pas de filtre (on ne sait pas quelles colonnes sont des choix).
     console.error('Liste – lecture de la structure impossible :', err);
   }
+  // Colonnes non associées (#239), dont les filtres et le tri ont besoin
+  const completes = await Colonnes.completerLignes(ETAT.doc, ETAT.table, lignes);
   if (envoi !== _dernierEnvoi) return;   // un envoi plus récent est arrivé entre-temps
   ETAT.colonnes = colonnes || {};
-  ETAT.lignes = lignes;
+  ETAT.lignes = completes;
+  afficher();
+});
+
+// Réglages du widget, enregistrés dans le document Grist (grist.setOption) :
+// chaque Liste garde les siens.
+grist.onOptions(async (options) => {
+  // Lus à l'ouverture seulement. Grist rappelle onOptions après chaque
+  // setOption (une vue partagée créée, le nom…), parfois dans le désordre :
+  // relire ramènerait un état périmé. Le widget étant seul à les écrire,
+  // sa copie en mémoire fait foi.
+  if (ETAT.optionsChargees) return;
+  ETAT.optionsChargees = true;   // tout de suite : onOptions peut revenir pendant l'attente
+  ETAT.nomListe = BarreVues.nettoyerNom(options && options.nom);
+  await _identitePrete;           // les clés de mémoire en dépendent
+  AFFICHAGE.vues.charger(options && options.vues);
+  AFFICHAGE.appliquerVue();
   afficher();
 });
 
@@ -94,11 +167,18 @@ grist.onRecord((ligne) => {
     e.classList.toggle('selectionnee', Number(e.dataset.id) === ETAT.selection));
 });
 
-/** Lit la structure du document (../_commun/colonnes.js), une fois par table. */
+/**
+ * Lit la structure du document (../_commun/colonnes.js), une fois par
+ * table, et en tire les colonnes du tri et des filtres.
+ */
 async function chargerStructure() {
   const table = await grist.getTable().getTableId();
   if (table !== ETAT.table) { ETAT.table = table; ETAT.doc = null; }
-  if (!ETAT.doc) ETAT.doc = await Colonnes.lireDocument();
+  if (ETAT.doc) return;
+  ETAT.doc = await Colonnes.lireDocument();
+  const colonnes = Colonnes.decrireTable(ETAT.doc, ETAT.table);
+  ETAT.colonnesTable = colonnes.toutes;
+  ETAT.colonnesFiltrables = colonnes.filtrables;
 }
 
 /** Description d'une colonne de la table, ou une description minimale. */
@@ -121,19 +201,26 @@ function colonnesPastilles() {
    ══════════════════════════════════════════════════════════════ */
 
 /**
- * Lignes affichées : celles qui correspondent à la recherche, rangées par
- * titre de A à Z. Règles communes avec la Galerie et le Kanban :
+ * Lignes affichées : celles qui respectent les filtres de la vue ET la
+ * recherche, rangées selon le tri de la vue, puis par titre de A à Z.
+ * Règles communes avec la Galerie et le Kanban :
+ *   - filtres (../_commun/filtres.js) : tous les filtres (« et ») ; dans un
+ *     filtre, une seule des valeurs cochées suffit (« ou ») ;
  *   - recherche (../_commun/recherche.js) : tous les mots, dans toutes les
- *     colonnes reçues, accents ignorés ; « #12 » cherche la ligne n° 12 ;
+ *     colonnes, accents ignorés ; « #12 » cherche la ligne n° 12 ;
  *   - tri (../_commun/tri.js) : majuscules et accents ignorés, « 2 » avant
- *     « 10 », titres vides à la fin.
- * Le tri au choix de l'utilisateur viendra avec les vues (étape 2).
+ *     « 10 », valeurs vides à la fin.
+ * Le titre sert toujours de dernier critère : sans tri choisi, la liste est
+ * rangée par titre ; avec un tri, il départage les égalités.
  */
 function lignesVisibles() {
   const titre = col('Titre');
-  const visibles = ETAT.lignes.filter(l => Recherche.ligneCorrespond(l, ETAT.recherche));
-  const criteres = [{ col: titre, sens: 'asc' }];
-  return visibles.sort((a, b) => Tri.comparerLignes(a, b, criteres, { [titre]: info(titre) }));
+  const visibles = ETAT.lignes.filter(l =>
+    ETAT.filtres.every(f => Filtres.ligneRespecte(l, f)) && Recherche.ligneCorrespond(l, ETAT.recherche));
+  const criteres = [...ETAT.tri, { col: titre, sens: 'asc' }];
+  // Type et choix déclarés de chaque colonne du tri (ordre des choix de Grist…)
+  const infos = Object.fromEntries(criteres.map(c => [c.col, info(c.col)]));
+  return visibles.sort((a, b) => Tri.comparerLignes(a, b, criteres, infos));
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -144,6 +231,7 @@ const contenu = () => document.getElementById('contenu');
 
 /** Dessine la liste, ou un message s'il n'y a rien à afficher. */
 function afficher() {
+  AFFICHAGE.majBarre();   // onglets des vues, étiquettes des filtres
   if (ETAT.lignes === null) return;   // Grist n'a encore rien envoyé
   majTitre();
 
@@ -157,7 +245,7 @@ function afficher() {
   majCompte(visibles.length);
   if (!visibles.length) {
     afficherMessage(!ETAT.lignes.length ? 'Aucune ligne à afficher.'
-      : 'Aucune ligne ne correspond à la recherche.');
+      : 'Aucune ligne ne correspond aux filtres ou à la recherche.');
     return;
   }
   const liste = document.createElement('section');
@@ -167,22 +255,25 @@ function afficher() {
 }
 
 /**
- * Titre de la barre (#249) : « 📋 Liste », suivi en gris du nom de la table
- * (le nom réglé dans ⚙ le remplacera à l'étape 2, comme dans la Galerie).
- * textContent : rien de Grist n'est lu comme du HTML.
+ * Titre de la barre (#249) : « 📋 Liste », suivi en gris du nom réglé dans
+ * ⚙ (pour se repérer d'un coup d'œil), sinon du nom de la table ; la table
+ * reste lisible au survol. textContent : le nom est saisi par
+ * l'utilisateur, il ne doit jamais être lu comme du HTML.
  */
 function majTitre() {
   const titre = document.getElementById('barre-titre');
   titre.textContent = '📋 Liste';
-  if (ETAT.table) {
+  titre.title = ETAT.table ? `Table : ${ETAT.table}` : '';
+  const precision = ETAT.nomListe || ETAT.table;
+  if (precision) {
     const nom = document.createElement('span');
     nom.className = 'barre-nom';
-    nom.textContent = ' · ' + ETAT.table;
+    nom.textContent = ' · ' + precision;
     titre.appendChild(nom);
   }
 }
 
-/** Nombre de lignes : « 12 », ou « 3 / 12 » quand la recherche en cache. */
+/** Nombre de lignes : « 12 », ou « 3 / 12 » quand filtres ou recherche en cachent. */
 function majCompte(nombre) {
   const compte = document.getElementById('barre-compte');
   compte.hidden = nombre === null;
@@ -276,8 +367,73 @@ function selectionner(id) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   4. BARRE DU HAUT : RECHERCHE ET MODE D'EMPLOI
+   4. RÉGLAGES (bouton ⚙) : NOM DE LA LISTE (#264)
+   Fenêtre commune ../_commun/fenetre.js (barre du bas « Annuler /
+   ✓ Appliquer », confirmation si l'on ferme sans appliquer, Échap).
    ══════════════════════════════════════════════════════════════ */
+
+const FENETRE_REGLAGES = Fenetre.creer({
+  titre: '⚙️ Réglages de la Liste',
+  onglets: [
+    { id: 'nom', libelle: 'Nom de la Liste', contenu: document.getElementById('reglages-onglet-nom'),
+      // Sans nom, la mémoire du navigateur est partagée avec les autres
+      // Listes sans nom de la même table : à savoir, pas une erreur
+      etat: () => (BarreVues.nettoyerNom(document.getElementById('reglages-nom').value)
+        ? { etat: 'ok', aide: 'Nom donné' }
+        : { etat: 'info', aide: 'Sans nom : réglages du navigateur partagés avec les autres Listes sans nom de cette table' }) },
+  ],
+  actions: [
+    { libelle: 'Annuler', classe: 'btn-ghost', fermer: true },
+    // « Appliquer » et non « Enregistrer » : le bouton de Grist reste à cliquer ensuite (#249)
+    { libelle: '✓ Appliquer', classe: 'btn-primary', surClic: enregistrerReglages },
+  ],
+});
+FENETRE_REGLAGES.element.id = 'reglages';   // repère pour le banc d'essai
+
+function ouvrirReglages() {
+  document.getElementById('reglages-nom').value = ETAT.nomListe;
+  FENETRE_REGLAGES.ouvrir('nom');
+}
+
+/**
+ * Enregistre le nom dans les options du widget. Un nom changé change les
+ * clés de mémoire : vues perso et vue active sont relues sous les nouvelles
+ * (rien n'est repris de l'ancien nom) ; les vues 👥 partagées ne changent pas.
+ */
+async function enregistrerReglages() {
+  const nom = BarreVues.nettoyerNom(document.getElementById('reglages-nom').value);
+  try {
+    if (nom !== ETAT.nomListe) {
+      await grist.setOption('nom', nom);
+      ETAT.nomListe = nom;
+      AFFICHAGE.recharger();
+      afficher();
+    }
+    FENETRE_REGLAGES.fermer({ forcer: true });
+    Messages.reglagesAppliques();
+  } catch (err) {
+    Messages.toast(`⚠️ Erreur : ${err.message || err}`, 4000);
+    console.error('Liste – enregistrement des réglages impossible :', err);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   5. BARRE DU HAUT ET ÉVÉNEMENTS DE LA PAGE
+   (liste.js est chargé en fin de page : les éléments existent déjà)
+   ══════════════════════════════════════════════════════════════ */
+
+// Barre des vues, filtres, tri et « Gérer la vue » (module commun)
+AFFICHAGE.construire({
+  redessiner: afficher,
+  compter:    () => ({ affichees: ETAT.lignes ? lignesVisibles().length : 0,
+                       total: ETAT.lignes ? ETAT.lignes.length : 0 }),
+  // « ＋ Ajouter un critère » propose d'abord une colonne de pastilles, puis le titre
+  preferees:  () => [...colonnesPastilles(), col('Titre')].filter(Boolean),
+  texteVide:  'Aucun tri choisi : les lignes sont rangées par titre.',
+  aide:       'Les lignes sans valeur restent en bas ; à égalité, le titre départage.',
+  bulleVide:  'Trier les lignes (par défaut : par titre)',
+  aideDefaut: 'Toutes les lignes que Grist envoie à la Liste',
+});
 
 document.getElementById('recherche').addEventListener('input', (e) => {
   ETAT.recherche = e.target.value;
@@ -295,3 +451,12 @@ const FENETRE_AIDE = Fenetre.creer({
 });
 FENETRE_AIDE.element.classList.add('fenetre-aide');
 document.getElementById('bouton-aide').addEventListener('click', () => FENETRE_AIDE.ouvrir());
+document.getElementById('bouton-reglages').addEventListener('click', ouvrirReglages);
+
+// Échap ferme un petit panneau ouvert (vues, filtres) ; les fenêtres
+// (« ? », ⚙, « Gérer la vue ») gèrent Échap elles-mêmes.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (FENETRE_REGLAGES.estOuverte() || FENETRE_AIDE.estOuverte() || AFFICHAGE.ui.fenetre.estOuverte()) return;
+  if (AFFICHAGE.panneauOuvert()) AFFICHAGE.ui.fermerMenus();
+});

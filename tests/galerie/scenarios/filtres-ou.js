@@ -21,11 +21,11 @@ Banc.lancer(async () => {
   $('#filtres-bouton').click();
   $('#filtre-ajouter').click();
   await attendre(50);
-  ok('nouveau filtre sur Priorité', PANNEAU_FILTRES.edite()?.col === 'Priorite');
+  ok('nouveau filtre sur Priorité', AFFICHAGE.panneauFiltres.edite()?.col === 'Priorite');
   ok('« ＋ ou » visible et proposé (Thèmes est aussi un choix)', visible(plusOu()) && !plusOu().disabled);
   plusOu().click();
   await attendre(50);
-  ok('« ＋ ou » : Thèmes ajoutée', PANNEAU_FILTRES.edite()?.ou?.join() === 'Themes', JSON.stringify(PANNEAU_FILTRES.edite()));
+  ok('« ＋ ou » : Thèmes ajoutée', AFFICHAGE.panneauFiltres.edite()?.ou?.join() === 'Themes', JSON.stringify(AFFICHAGE.panneauFiltres.edite()));
   ok('« ou [Thèmes ▾] ✕ » affiché', autres().length === 1 && visible(autres()[0]) && autres()[0].value === 'Themes');
   ok('liste « ou » : les choix seulement (ni Projet, ni Rédacteurs…)',
     [...autres()[0].options].map(o => o.textContent).join() === 'Thèmes', [...autres()[0].options].map(o => o.textContent).join());
@@ -42,7 +42,7 @@ Banc.lancer(async () => {
 
   $('#filtre-autres .filtre-ou-x').click();
   await attendre(50);
-  ok('✕ : Thèmes retirée, valeurs gardées', !('ou' in PANNEAU_FILTRES.edite()) && PANNEAU_FILTRES.edite().valeurs.length === 2);
+  ok('✕ : Thèmes retirée, valeurs gardées', !('ou' in AFFICHAGE.panneauFiltres.edite()) && AFFICHAGE.panneauFiltres.edite().valeurs.length === 2);
   ok('✕ : seule la carte 2 (Later) reste', cartes() === '2', cartes());
 
   // Une référence : seules les colonnes qui visent la même table
@@ -53,7 +53,7 @@ Banc.lancer(async () => {
   ok('Projet : aucune autre référence vers les projets → « ＋ ou » grisé', plusOu().disabled);
   $('#filtre-supprimer').click();
   await attendre(50);
-  UI_VUES.fenetre.fermer({ forcer: true });
+  AFFICHAGE.ui.fenetre.fermer({ forcer: true });
   ok('filtre supprimé : quatre cartes', cartes() === '1,2,3,4', cartes());
 
   // ── B. « + Nouvelle carte » ──

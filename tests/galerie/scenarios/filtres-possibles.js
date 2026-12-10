@@ -47,12 +47,12 @@ Banc.lancer(async () => {
   ligne('Chantier').querySelector('input').click();
   await attendre(50);
   ok('« Projet est Chantier » : aucune carte', cartes() === '', cartes());
-  ok('filtre retenu sur « Chantier »', PANNEAU_FILTRES.edite()?.valeurs.join() === 'Chantier',
-    JSON.stringify(PANNEAU_FILTRES.edite()));
+  ok('filtre retenu sur « Chantier »', AFFICHAGE.panneauFiltres.edite()?.valeurs.join() === 'Chantier',
+    JSON.stringify(AFFICHAGE.panneauFiltres.edite()));
 
   // Rouvrir le filtre : « Chantier », coché, reste en tête (valeurs cochées d'abord)
-  PANNEAU_FILTRES.fermer();
-  PANNEAU_FILTRES.ouvrir(ETAT.filtres[0]);
+  AFFICHAGE.panneauFiltres.fermer();
+  AFFICHAGE.panneauFiltres.ouvrir(ETAT.filtres[0]);
   await attendre(100);
   ok('réouverture : « Chantier » coché en tête, sans doublon',
     nom(lignes()[0]) === 'Chantier' && lignes().filter(v => nom(v) === 'Chantier').length === 1,
