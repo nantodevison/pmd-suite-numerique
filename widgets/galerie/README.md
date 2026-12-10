@@ -385,7 +385,8 @@ Associer une colonne **pièce jointe** (par exemple `Image`) au champ
   (`EPICs #12`, ou `EPICs (nouvelle carte)`). Les images s'affichent aussi
   dans un texte calculé par une formule et dans la consultation d'un objet
   lié. Mêmes règles et mêmes limites que dans la [Page](../page/README.md)
-  (formats, réduction à 200 Ko, ménage de la table à la main).
+  (formats, réduction à 200 Ko, ménage de la table à la main), et même
+  réglage de la taille : clic sur l'image dans l'Aperçu, ¼ · ½ · ¾ · Pleine (#332).
 - Les textes de l'ancien widget **Notepad** de Grist (format JSON) sont
   affichés convertis en Markdown ; un bandeau propose de les réécrire en
   Markdown dans Grist, une fois pour toutes.

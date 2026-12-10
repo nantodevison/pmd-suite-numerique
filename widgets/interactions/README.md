@@ -136,7 +136,8 @@ première visite, c'est ⚙ qui s'ouvre, tant qu'aucun projet n'est choisi.
   réduite, rangée dans la table des images (voir plus haut), et la
   description ne garde qu'un renvoi court (`![image 1](image:Images/Contenu/42)`) ;
   la source dit d'où elle vient (`Interactions #7`). Mêmes règles que dans
-  la [Page](../page/README.md). Dans la liste, la description reste en texte
+  la [Page](../page/README.md), taille comprise (clic sur l'image dans
+  l'Aperçu : ¼ · ½ · ¾ · Pleine, #332). Dans la liste, la description reste en texte
   simple : l'image n'y apparaît pas.
 - Une colonne calculée par une formule reste en lecture seule, avec la
   mention 🔒.

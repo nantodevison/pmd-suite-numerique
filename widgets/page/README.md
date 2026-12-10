@@ -158,6 +158,15 @@ ligne).
   mémoire. Un contenu qui n'est pas une image, ou une ligne supprimée, devient
   « 🖼 [image introuvable] ».
 
+  **Taille** (#332) : dans l'Aperçu, un clic sur l'image ouvre une petite
+  barre ¼ · ½ · ¾ · Pleine · ↺ Origine (part de la largeur du texte). Le choix
+  s'écrit à la fin du renvoi, `![image 1](image:Images/Contenu/42?l=50)`, et
+  s'enregistre avec « Sauvegarder » ; on peut aussi taper `?l=` suivi d'un
+  nombre de 10 à 100 dans « Modifier » (hors de ces bornes, l'image garde sa
+  taille d'origine). La largeur est posée par le widget à partir de ce nombre :
+  le texte ne peut toujours écrire aucun style. Un clic ailleurs ou Échap
+  referme la barre ; il n'y en a pas dans un texte en lecture seule.
+
   Pourquoi pas une pièce jointe ? Sur le Grist de la DINUM, l'envoi de pièces
   jointes par l'API échoue (erreur 500, constaté le 2026-12-09). Cette
   version-là est gardée sur la branche `wip/images-pieces-jointes-312`.
