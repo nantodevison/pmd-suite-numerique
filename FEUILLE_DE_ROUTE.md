@@ -8,12 +8,9 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-09 18:13_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-10 21:03_
 
 ### 🖐️ À faire
-- [ ] #316 Décrire le cas d'usage et planifier le code (Haute, EPIC « Proposer un widgets "Documents" »)
-- [ ] #317 Vérifier le recouvrement avec le widget Meetings (Haute, EPIC « Proposer un widgets "Documents" »)
-- [ ] #319 tester un MVP (Moyenne, EPIC « Proposer un widgets "Documents" »)
 - [ ] #200 Kanban : filtrer sur n'importe quelle colonne (texte, nombre, date…) (Basse, EPIC « Améliorer l'interface du kanban »)
 - [ ] #227 Rechercher dans les menus de choix d'une référence quand la liste est longue (Basse, EPIC « Améliorer l'interface du kanban »)
 - [ ] #228 Proposer les colonnes natives de la table visée comme attributs d'une référence (façon Notion) (Basse, EPIC « Améliorer l'interface du kanban »)
@@ -22,11 +19,11 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - [ ] #300 Galerie : modifier un objet lié depuis sa fiche de consultation (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #303 Filtres : une référence en erreur est découpée en fausses valeurs (« E », « InvalidTypedValue »…) (Basse, EPIC « Corriger les Bugs »)
 - [ ] #311 AJouter un vue de "causalité" traduisant les bloque et bloqué par (Basse, EPIC « Améliorer l'interface du kanban »)
-- [ ] #331 Vérifier l'affichage des images collées dans la consultation d'un objet lié (Galerie) (Basse, EPIC « Corriger les Bugs »)
 - [ ] #318 Rechercher à mutualiser le code (EPIC « Proposer un widgets "Documents" »)
 
 ### ♻️ En cours
 - [ ] #247 Structurer les pages Grist dédiées à Andrea (Moyenne, EPIC « Créer un MVP pour Andrea »)
+- [ ] #319 tester un MVP (Moyenne, EPIC « Proposer un widgets "Documents" »)
 
 <!-- fin kanban -->
 
