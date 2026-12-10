@@ -16,7 +16,8 @@
       champ de saisie qui bascule entre « Aperçu » et « Modifier ».
 
    3. La version « texte brut » d'un Markdown, pour les aperçus courts
-      (sur une carte, on ne veut voir ni « ** » ni « # »).
+      (sur une carte, on ne veut voir ni « ** » ni « # ») ; et la règle
+      « lien sûr » (lienSur) d'une adresse rendue cliquable (🔗).
 
    4. La conversion des textes écrits avec l'ancien widget « Notepad » de
       Grist (format JSON {"ops": […]}) en Markdown. Elle s'applique d'office
@@ -341,6 +342,18 @@
     // contrairement à un élément de la page (une image y serait téléchargée).
     const doc = new DOMParser().parseFromString(markdownVersHtml(texte), 'text/html');
     return doc.body.textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  /**
+   * Adresse d'une cellule qu'on peut rendre cliquable (🔗) sans risque :
+   * seulement une adresse web http(s) d'un seul tenant, jamais
+   * « javascript: » ni « data: », qui exécuteraient du code avec l'accès
+   * complet du widget. Renvoie l'adresse nettoyée des espaces, ou null.
+   * Commune aux widgets Interactions et Liste.
+   */
+  function lienSur(valeur) {
+    const s = String(valeur ?? '').trim();
+    return /^https?:\/\/\S+$/i.test(s) ? s : null;
   }
 
   /*
@@ -1172,7 +1185,7 @@
 
   // Seul objet rendu visible au reste de la page.
   window.Fiche = {
-    markdownVersHtml, markdownVersTexte, champMarkdown, changerTailleImage,
+    markdownVersHtml, markdownVersTexte, lienSur, champMarkdown, changerTailleImage,
     estNotepad, notepadVersMarkdown,
     menuChoix, menuDate, menuRecherche, fermerMenu, champTitre, dessinerAttributs,
     installer, ouvrir, fermer, disposition,

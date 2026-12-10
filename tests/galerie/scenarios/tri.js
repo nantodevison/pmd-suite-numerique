@@ -14,7 +14,7 @@ Banc.lancer(async () => {
   await Banc.demarrer();
   const { ok, attendre, $, $$ } = Banc;
   const cartes = () => Banc.cartes().join();
-  const dialogue = () => UI_VUES.fenetre.element;
+  const dialogue = () => AFFICHAGE.ui.fenetre.element;
   const lignes = () => $$('#tri-criteres .tri-critere');
   // Bouton de sens n° j (0 : croissant, 1 : décroissant) du critère n° i
   const sens = (i, j) => lignes()[i].querySelectorAll('.filtre-op')[j];
@@ -85,24 +85,24 @@ Banc.lancer(async () => {
 
   // ── 💾 : le tri est enregistré dans la vue ──
   $('#fv-nom').value = 'Par projet';
-  UI_VUES.enregistrerFenetre();
+  AFFICHAGE.ui.enregistrerFenetre();
   await attendre(50);
   const vue = VUES.toutes().find(v => v.nom === 'Par projet');
   ok('tri enregistré dans la vue', vue && JSON.stringify(vue.tri) === '[{"col":"Projet","sens":"desc"}]', JSON.stringify(vue?.tri));
-  UI_VUES.afficher(Vues.DEFAUT);
+  AFFICHAGE.ui.afficher(Vues.DEFAUT);
   await attendre(50);
   ok('« Toutes les cartes » : pas de tri, ordre de Grist', ETAT.tri.length === 0 && cartes() === '1,2,3,4', cartes());
   ok('bouton revenu à « ⇅ Trier »', $('#tri-bouton').textContent === '⇅ Trier', $('#tri-bouton').textContent);
-  UI_VUES.afficher(vue.id);
+  AFFICHAGE.ui.afficher(vue.id);
   await attendre(50);
   ok('retour sur la vue : son tri rechargé', cartes() === '3,1,2,4', cartes());
 
   // ── Annuler restaure le tri de la vue ──
-  UI_VUES.ouvrirFenetre('tri');
+  AFFICHAGE.ui.ouvrirFenetre('tri');
   $('#tri-retirer-tout').click();
   ok('« Retirer le tri » : ordre de Grist derrière la fenêtre', ETAT.tri.length === 0 && cartes() === '1,2,3,4', cartes());
   ok('« Retirer le tri » grisé une fois le tri retiré', $('#tri-retirer-tout').disabled);
-  UI_VUES.fenetre.fermer({ forcer: true });
+  AFFICHAGE.ui.fenetre.fermer({ forcer: true });
   await attendre(50);
   ok('Annuler : le tri de la vue revient', JSON.stringify(ETAT.tri) === '[{"col":"Projet","sens":"desc"}]' && cartes() === '3,1,2,4',
     cartes());
@@ -118,20 +118,20 @@ Banc.lancer(async () => {
   const ancienne = VUES.construire('Ancienne', true, { filtres: [],
     tri: [{ col: 'Disparue', sens: 'desc' }, { sens: 'asc' }, { col: 'Titre', sens: 'bizarre' }] });
   VUES.ajouter(ancienne);
-  UI_VUES.afficher(ancienne.id);
+  AFFICHAGE.ui.afficher(ancienne.id);
   await attendre(50);
   ok('tri nettoyé : critère sans colonne écarté, sens inconnu → croissant',
     JSON.stringify(ETAT.tri) === '[{"col":"Disparue","sens":"desc"},{"col":"Titre","sens":"asc"}]', JSON.stringify(ETAT.tri));
   ok('colonne disparue : sans effet, Titre départage', cartes() === '3,4,1,2', cartes());
-  UI_VUES.ouvrirFenetre('tri');
+  AFFICHAGE.ui.ouvrirFenetre('tri');
   const absente = [...lignes()[0].querySelectorAll('option')].find(o => o.value === 'Disparue');
   ok('colonne disparue signalée « (absente) »', absente?.textContent === 'Disparue (absente)', absente?.textContent);
 
   // ── Limite de critères ──
   ETAT.tri = Array.from({ length: Tri.CRITERES_MAX }, () => ({ col: 'Titre', sens: 'asc' }));
-  PANNEAU_TRI.remplir();
+  AFFICHAGE.panneauTri.remplir();
   ok(`« ＋ Ajouter un critère » grisé à ${Tri.CRITERES_MAX} critères`, $('#tri-ajouter').disabled);
-  UI_VUES.fenetre.fermer({ forcer: true });
+  AFFICHAGE.ui.fenetre.fermer({ forcer: true });
   await attendre(50);
 
   // ── Échap ferme encore la fiche (le panneau du tri, posé dans la fenêtre, ne compte pas) ──

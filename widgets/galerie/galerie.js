@@ -98,41 +98,41 @@ const ETAT = {
   moi:        null,
 };
 
-/* Registre des vues enregistrées (#204), commun avec le Kanban : voir
-   ../_commun/vues.js. Vues 👥 partagées dans les options du widget (chaque
-   Galerie a les siennes), vues 🔒 perso et vue active dans le navigateur.
-   Pas de contexte (la Galerie n'a pas de projet) : toutes les vues
-   s'affichent. Créé ici, avant que Grist n'appelle onOptions. */
-const VUES = Vues.creer({
-  cle: (nom) => cleMemoire(nom),
+/**
+ * Clé de mémoire du navigateur pour la donnée `nom` ('vueActive',
+ * 'vuesPerso', 'attributs', 'groupesReplies'), ou null si le document est
+ * encore inconnu : « galerie.nom.document.table », suivie du nom de cette
+ * Galerie s'il est réglé dans ⚙ (#264). Règle et raisons :
+ * ../_commun/barre-vues.js. NE PAS CHANGER : chacun perdrait ses vues perso.
+ */
+function cleMemoire(nom) {
+  return BarreVues.cle('galerie', nom, ETAT.docNom, ETAT.table, ETAT.nomGalerie);
+}
+
+/* Vues enregistrées (#204), filtres et tri (#232), branchés par le module
+   commun ../_commun/barre-vues.js (le même que la Liste). Vues 👥
+   partagées dans les options du widget (chaque Galerie a les siennes),
+   vues 🔒 perso et vue active dans le navigateur. Pas de contexte (la
+   Galerie n'a pas de projet) : toutes les vues s'affichent. Créé ici,
+   avant que Grist n'appelle onOptions ; l'interface est construite une
+   fois la page chargée (section 8). La Galerie y ajoute son regroupement
+   (#233), rangé dans la vue. */
+const AFFICHAGE = BarreVues.creer({
+  etat: ETAT,
+  cle: cleMemoire,
+  info: (colId) => info(colId),
   prevenir: (message, duree) => afficherToast(message, duree),
+  // Regroupement (#233) : un identifiant de colonne, sinon aucun
+  appliquerPropre: (vue) => {
+    ETAT.groupe = vue && typeof vue.regroupement === 'string' && vue.regroupement ? vue.regroupement : null;
+  },
 });
+const VUES = AFFICHAGE.vues;
 
 /* Attributs affichés à côté des valeurs d'une référence (ex. le statut de
    chaque tâche), retenus par le navigateur : la même mémoire sert au panneau
    des filtres (#223) et aux objets liés de la fiche (#184). */
-const MEMOIRE_ATTRIBUTS = Filtres.memoireAttributs(() => cleMemoire('attributs'));
-
-/**
- * Clé de mémoire du navigateur pour la donnée `nom` ('vueActive',
- * 'vuesPerso', 'attributs', 'groupesReplies'), ou null si le document est encore inconnu.
- * Tous les widgets publiés sur nantodevison.github.io partagent cette
- * mémoire : la clé contient donc le document et la table, et le nom de
- * cette Galerie s'il est réglé dans ⚙ (#264).
- *
- * Pourquoi un nom saisi par l'utilisateur ? Sans lui, deux Galeries sur la
- * même table (une page par projet, par exemple) partagent vue active, vues
- * perso, taille des cartes… Le widget ne peut pas se distinguer seul : il ne
- * voit pas l'adresse de sa page (cadre d'un autre site) et l'API Grist ne la
- * donne pas ; un identifiant tiré au hasard serait copié avec la page
- * dupliquée. Sans nom, la clé reste celle d'avant #264.
- * NE PAS CHANGER le format de ces clés : chacun perdrait ses vues perso.
- */
-function cleMemoire(nom) {
-  if (!ETAT.docNom || !ETAT.table) return null;
-  const cle = `galerie.${nom}.${ETAT.docNom}.${ETAT.table}`;
-  return ETAT.nomGalerie ? `${cle}.${ETAT.nomGalerie}` : cle;
-}
+const MEMOIRE_ATTRIBUTS = AFFICHAGE.memoireAttributs;
 
 /* ══════════════════════════════════════════════════════════════
    1. LIEN AVEC GRIST
@@ -251,81 +251,29 @@ async function chargerInfosColonnes() {
 }
 
 /**
- * Complète les cartes reçues de Grist avec les colonnes NON associées (#239).
- * On relit la table (fetchTable donne toutes ses colonnes), puis chaque carte
- * reçoit, par son numéro, les valeurs qui lui manquent, au format d'onRecords
- * pour que le reste du widget ne voie aucune différence :
- *   - liste « encodée » ['L', a, b] → [a, b] ;
- *   - référence : son NOM affiché, lu dans la colonne cachée de Grist
- *     (colAffichage), sinon dans la table visée.
- * Seules les cartes envoyées par Grist sont complétées : « Sélectionner
- * par » et les filtres de la vue Grist restent respectés.
- * En cas d'échec, les cartes sont gardées telles quelles.
+ * Complète les cartes reçues de Grist avec les colonnes NON associées (#239),
+ * au format d'onRecords : module commun ../_commun/colonnes.js (le même que
+ * la Liste). En cas d'échec, les cartes sont gardées telles quelles.
  */
-async function completerLignes(lignes) {
-  if (!ETAT.doc || !lignes.length) return lignes;
-  const recues = new Set(Object.keys(lignes[0]));
-  const manquantes = ETAT.doc.colonnes(ETAT.table).filter(c => !recues.has(c.colId));
-  if (!manquantes.length) return lignes;
-  try {
-    const table = await grist.docApi.fetchTable(ETAT.table);
-    const rang = new Map(table.id.map((id, i) => [id, i]));   // numéro de carte → rang dans la table
-    const convertir = {};
-    for (const c of manquantes) {
-      if (c.colId in table) convertir[c.colId] = await convertisseur(c, table);
-    }
-    return lignes.map(ligne => {
-      const i = rang.get(ligne.id);
-      if (i === undefined) return ligne;
-      const complete = { ...ligne };
-      Object.entries(convertir).forEach(([colId, f]) => { complete[colId] = f(table[colId][i], i); });
-      return complete;
-    });
-  } catch (err) {
-    console.warn('Galerie – colonnes non associées illisibles :', err);
-    return lignes;
-  }
+function completerLignes(lignes) {
+  return Colonnes.completerLignes(ETAT.doc, ETAT.table, lignes);
 }
 
 /** Liste « encodée » par Grist ['L', a, b…] → [a, b…] ; autre valeur inchangée. */
 const decoderListe = (v) => Colonnes.decoderListe(v);
 
-/**
- * Fonction (valeur, rang) → valeur au format d'onRecords, pour la colonne `c`
- * lue par fetchTable dans `table` (module commun ../_commun/colonnes.js) :
- * référence sous son nom, liste décodée.
- */
-function convertisseur(c, table) {
-  return Colonnes.convertisseur(ETAT.doc, ETAT.table, c, table);
-}
 
 /**
- * Colonnes de la table pour les filtres (#204), d'après la structure du
- * document. Seules les colonnes Choix, Choix multiple, Référence et Liste
- * de références sont filtrables (même règle que le Kanban). Une colonne
- * « rapportée » d'une autre table ($Projet.Statut) est nommée
- * « Projet › Statut » : elle sert d'attribut à sa référence (#223).
+ * Colonnes de la table pour le tri, les filtres (#204) et le regroupement
+ * (#233), d'après la structure du document : règle commune
+ * ../_commun/colonnes.js (Colonnes.decrireTable). Une colonne « rapportée »
+ * ($Projet.Statut) y est nommée « Projet › Statut » (#223).
  */
 function preparerColonnesFiltrables() {
-  ETAT.colonnesTable = ETAT.doc.colonnes(ETAT.table).map(c => {
-    const r = c.rapportee;
-    const reference = r && ETAT.doc.colonne(ETAT.table, r.colRef);
-    return {
-      colId:    c.colId,
-      type:     c.type,
-      label:    r ? `${r.via} › ${r.attribut}` : c.libelle,
-      ref:      r ? r.colRef : null,     // référence dont elle est un attribut
-      attribut: r ? r.attribut : null,   // libellé court de l'attribut
-      // Colonne d'origine ($Taches.statut → Taches.statut) : ses choix
-      // ordonnent les objets liés, ses couleurs colorent l'attribut (#184)
-      source:   reference ? ETAT.doc.colonne(reference.tableVisee, r.colSource) : null,
-    };
-  }).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
-  ETAT.colonnesFiltrables = ETAT.colonnesTable
-    .filter(c => /^(Choice|ChoiceList|Ref:.+|RefList:.+)$/.test(c.type));
-  // Regroupement (#233) : les mêmes, plus les cases à cocher (oui / non)
-  ETAT.colonnesGroupables = ETAT.colonnesTable
-    .filter(c => /^(Choice|ChoiceList|Ref:.+|RefList:.+|Bool)$/.test(c.type));
+  const colonnes = Colonnes.decrireTable(ETAT.doc, ETAT.table);
+  ETAT.colonnesTable      = colonnes.toutes;
+  ETAT.colonnesFiltrables = colonnes.filtrables;
+  ETAT.colonnesGroupables = colonnes.groupables;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -1447,121 +1395,45 @@ function changerGroupe(colId) {
    4 bis. FILTRES ET VUES ENREGISTRÉES (#204)
    La barre des vues, ses petits panneaux, la fenêtre « Gérer la vue » et
    les panneaux des filtres et du tri (#232) sont construits par les
-   modules communs avec le Kanban (../_commun/vues.js, filtres.js et
-   tri.js). La Galerie leur prête son état affiché (ETAT.filtres, ETAT.tri)
-   et ses cartes, et redessine la grille quand ils changent quelque chose.
+   modules communs (../_commun/vues.js, filtres.js et tri.js), branchés
+   par ../_commun/barre-vues.js (AFFICHAGE, créé en tête du fichier). La
+   Galerie leur prête son état affiché (ETAT.filtres, ETAT.tri) et ses
+   cartes, et y ajoute ce qui lui est propre : « 👤 Moi » (#297) et
+   l'onglet Regrouper (#233).
    ══════════════════════════════════════════════════════════════ */
 
-let UI_VUES = null;          // interface des vues, créée au chargement de la page
-let PANNEAU_FILTRES = null;  // panneau des filtres, dans l'onglet Filtres de « Gérer la vue »
-let PANNEAU_TRI = null;      // panneau du tri, dans l'onglet Tri de « Gérer la vue » (#232)
-
-/** Filtres et tri de la vue active, copiés : les modifier ne touche pas la vue. */
-function appliquerVue() {
-  const vue = VUES.active();
-  ETAT.filtres = vue ? Filtres.copier(vue.filtres) : [];
-  // Tri.nettoyer renvoie une copie bien formée (la vue vient du document ou du navigateur)
-  ETAT.tri = vue ? Tri.nettoyer(vue.tri) : [];
-  // Regroupement (#233) : un identifiant de colonne, sinon aucun
-  ETAT.groupe = vue && typeof vue.regroupement === 'string' && vue.regroupement ? vue.regroupement : null;
-}
+/** Filtres, tri et regroupement de la vue active, copiés : les modifier ne touche pas la vue. */
+function appliquerVue() { AFFICHAGE.appliquerVue(); }
 
 /** Onglets des vues, étiquettes des filtres et bas de « Gérer la vue », à jour. */
-function majBarreVues() {
-  if (!UI_VUES) return;
-  PANNEAU_FILTRES.dessinerEtiquettes();   // qui met aussi à jour « 🔽 Filtres »
-  UI_VUES.dessinerBarre();
-  UI_VUES.majFenetre();
-}
+function majBarreVues() { AFFICHAGE.majBarre(); }
 
 /** Colonnes rapportées de la référence `colId` (ex. pour 'Projet' : Projet › Statut). */
-function attributsDe(colId) {
-  return ETAT.colonnesTable.filter(c => c.ref === colId);
-}
+function attributsDe(colId) { return AFFICHAGE.attributsDe(colId); }
 
-/**
- * Couleur Grist d'un choix ({ fond, texte }), ou null s'il n'en a pas.
- * Une colonne rapportée ($Taches.statut) n'a pas de couleurs à elle : on
- * prend celles de sa colonne d'origine (#184).
- */
-function styleChoix(colId, texte) {
-  const source = (ETAT.colonnesTable.find(c => c.colId === colId) || {}).source;
-  return info(colId).couleurs[texte] || (source && source.couleurs[texte]) || null;
-}
+/** Couleur Grist d'un choix ({ fond, texte }), ou null (règle : ../_commun/barre-vues.js). */
+function styleChoix(colId, texte) { return AFFICHAGE.styleChoix(colId, texte); }
 
-function creerPanneauFiltres(zone) {
-  PANNEAU_FILTRES = Filtres.creerPanneau({
-    zone,
-    colonnes:         () => ETAT.colonnesFiltrables,
-    filtres:          () => ETAT.filtres,
-    remplacerFiltres: (liste) => { ETAT.filtres = liste; },
-    lignes:           () => ETAT.lignes,
-    choixDe:          (colId) => info(colId).choix,   // ordre des choix de Grist (#236)
-    styleChoix,
-    attributsDe,
+/** Construit la barre des vues et « Gérer la vue », avec ce que la Galerie y ajoute. */
+function creerInterfaceVues() {
+  AFFICHAGE.construire({
+    redessiner:       afficherGrille,
+    compter:          () => ({ affichees: lignesVisibles().length, total: ETAT.lignes.length }),
+    // Tri : « ＋ Ajouter un critère » propose d'abord une colonne de
+    // pastilles, puis le titre : ce que l'on voit sur la carte.
+    preferees:        () => [...colonnesPastilles(), ETAT.colonnes && ETAT.colonnes.Titre],
+    texteVide:        'Aucun tri choisi : les cartes suivent l\'ordre de Grist.',
+    aide:             'Les cartes sans valeur restent en bas ; à égalité, l\'ordre de Grist départage.',
+    bulleVide:        'Trier les cartes (par défaut : ordre de Grist)',
     // « 👤 Moi » (#297) : proposé en tête sur les colonnes des personnes
     valeursProposees,
-    // Toutes les valeurs possibles, même sans carte (#302)
-    valeursPossibles,
     libelleValeur:    (v, detaille) => (v === MOI ? Moi.libelle(detaille, nomMoi())
       : v === Filtres.VIDE ? Filtres.LIBELLE_VIDE : v),
     classeValeur:     (v) => (v === MOI ? 'speciale moi' : ''),
-    // Attributs affichés (#223) : retenus par le navigateur, comme les vues perso
-    memoire:          MEMOIRE_ATTRIBUTS,
-    surChangement:    afficherGrille,
-    // Résumés de la barre, à jour après chaque dessin des étiquettes
-    surEtiquettes:    () => {
-      if (UI_VUES) UI_VUES.majBoutonFiltres();
-      if (PANNEAU_TRI) PANNEAU_TRI.majBouton();
-      majBoutonGroupes();
-    },
-  });
-  return PANNEAU_FILTRES;
-}
-
-/**
- * Panneau du tri (#232), commun avec le Kanban : toutes les colonnes de la
- * table sont proposées (plus « # Numéro », ajouté par le module).
- * « ＋ Ajouter un critère » propose d'abord une colonne de pastilles, puis
- * le titre : ce que l'on voit sur la carte.
- */
-function creerPanneauTri(zone) {
-  PANNEAU_TRI = Tri.creerPanneau({
-    zone,
-    bouton:        document.getElementById('tri-bouton'),
-    colonnes:      () => ETAT.colonnesTable,
-    typeDe:        (colId) => info(colId).type,
-    tri:           () => ETAT.tri,
-    remplacerTri:  (tri) => { ETAT.tri = tri; },
-    preferees:     () => [...colonnesPastilles(), ETAT.colonnes && ETAT.colonnes.Titre],
-    texteVide:     'Aucun tri choisi : les cartes suivent l\'ordre de Grist.',
-    aide:          'Les cartes sans valeur restent en bas ; à égalité, l\'ordre de Grist départage.',
-    bulleVide:     'Trier les cartes (par défaut : ordre de Grist)',
-    surChangement: afficherGrille,
-  });
-}
-
-function creerInterfaceVues() {
-  creerPanneauTri(document.getElementById('fv-tri'));   // avant l'interface, qui reçoit son onglet
-  UI_VUES = Vues.creerInterface(VUES, {
-    barre:            document.getElementById('barre-vues'),
-    zoneVues:         document.getElementById('view-tabs'),
-    zoneResumes:      document.getElementById('resumes-vue'),
-    filtres:          () => ETAT.filtres,
-    remplacerFiltres: (liste) => { ETAT.filtres = liste; },
-    tri:              () => ETAT.tri,
-    remplacerTri:     (tri) => { ETAT.tri = tri; },
-    nettoyerTri:      Tri.nettoyer,
-    appliquerVue,
-    redessiner:       afficherGrille,
-    compter:          () => ({ affichees: lignesVisibles().length, total: ETAT.lignes.length }),
-    panneauFiltres:   creerPanneauFiltres,
-    // Onglets Tri (#232) et Regrouper (#233), remplis à chaque ouverture de la fenêtre
-    onglets: [
-      { id: 'tri',     libelle: 'Tri',       contenu: document.getElementById('fv-tri') },
-      { id: 'groupes', libelle: 'Regrouper', contenu: document.getElementById('fv-groupes') },
-    ],
-    surOuverture:     () => { PANNEAU_TRI.remplir(); remplirGroupes(); },
+    surEtiquettes:    majBoutonGroupes,
+    // Onglet Regrouper (#233), rempli à chaque ouverture de la fenêtre
+    onglets:          [{ id: 'groupes', libelle: 'Regrouper', contenu: document.getElementById('fv-groupes') }],
+    surOuverture:     remplirGroupes,
     // Regroupement (#233) : repris par une nouvelle vue, écrit par 💾,
     // photographié à l'ouverture de la fenêtre pour qu'Annuler le rétablisse
     contenu:          () => ({ regroupement: ETAT.groupe }),
@@ -1571,19 +1443,11 @@ function creerInterfaceVues() {
     modifiee:         (groupe) => ETAT.groupe !== groupe,
     decrireContenu:   'les filtres, le tri et le regroupement',
     aideDefaut:       'Toutes les lignes que Grist envoie à la Galerie',
-    prevenir:         afficherToast,
   });
 }
 
-/**
- * Un petit panneau flottant (vues, filtres) est-il ouvert ? Ceux posés dans
- * la fenêtre « Gérer la vue » (le panneau du tri, #232) ne comptent pas :
- * ils ne sont jamais masqués, ils suivent la fenêtre.
- */
-function panneauOuvert() {
-  return [...document.querySelectorAll('.filtre-popover')]
-    .some(p => !p.classList.contains('hidden') && !p.closest('.fenetre'));
-}
+/** Un petit panneau flottant (vues, filtres) est-il ouvert ? */
+function panneauOuvert() { return AFFICHAGE.panneauOuvert(); }
 
 /* ══════════════════════════════════════════════════════════════
    5. FICHE
@@ -2467,39 +2331,15 @@ function valeursProposees(colonnes, dejaCochees) {
   return proposees;
 }
 
-/**
- * Toutes les valeurs que peuvent prendre les colonnes d'un filtre (#302),
- * même si aucune carte ne les porte : les choix déclarés d'une colonne
- * Choix, toutes les lignes de la table visée par une référence (ex. tous
- * les projets, pas seulement ceux qui ont déjà un EPIC). Le panneau
- * (../_commun/filtres.js) ajoute celles qui manquent, grisées, à 0.
- * La structure est relue à chaque fois : une ligne ajoutée dans Grist
- * depuis l'ouverture du widget est proposée.
- * @param {string[]} colonnes - colonne(s) du filtre, réunies par « ou » (#281)
- */
-async function valeursPossibles(colonnes) {
-  const choix = colonnes.flatMap(c => info(c).choix || []);
-  const references = colonnes.filter(c => /^Ref(List)?:/.test(info(c).type || ''));
-  if (!references.length) return choix;
-  const doc = await Colonnes.lireDocument();
-  const noms = [];
-  for (const c of references) {
-    const ref = await Colonnes.lireReference(doc, ETAT.table, c);
-    if (ref) noms.push(...ref.options.map(o => o.nom));
-  }
-  return [...choix, ...noms];
-}
 
 /* ══════════════════════════════════════════════════════════════
    6. RÉGLAGES (bouton ⚙) : NOM DE LA GALERIE, MODÈLE DES NOUVELLES
    CARTES, TABLE DES PERSONNES (#297)
    ══════════════════════════════════════════════════════════════ */
 
-const LONGUEUR_NOM_GALERIE = 60;   // assez pour « EPICs Observatoire des trafics »
-
-/** Nom de Galerie tel qu'on le range : texte, sans espaces autour, 60 caractères au plus. */
+/** Nom de Galerie tel qu'on le range : texte, sans espaces autour, 60 caractères au plus (../_commun/barre-vues.js). */
 function nettoyerNomGalerie(nom) {
-  return typeof nom === 'string' ? nom.trim().slice(0, LONGUEUR_NOM_GALERIE) : '';
+  return BarreVues.nettoyerNom(nom);
 }
 
 /**
@@ -2515,8 +2355,7 @@ function changerNomGalerie(nom) {
   ETAT.nomGalerie = nom;
   _repliees = null;
   _tailleSeance = null;
-  VUES.charger(VUES.toutes().filter(v => !v.perso));
-  appliquerVue();
+  AFFICHAGE.recharger();
   afficherGrille();
 }
 
@@ -2753,20 +2592,13 @@ async function convertirNotepad() {
 document.addEventListener('DOMContentLoaded', () => {
   // Barre des vues et « Gérer la vue » (#204) ; Grist a pu envoyer ses
   // données avant : on dessine la barre tout de suite.
+  // (le module commun branche aussi « ⇅ Trier » et le clic ailleurs qui ferme les panneaux)
   creerInterfaceVues();
-  majBarreVues();
-  // « ⇅ Trier » (#232) : ouvre « Gérer la vue » sur l'onglet Tri
-  document.getElementById('tri-bouton').addEventListener('click', () => UI_VUES.ouvrirFenetre('tri'));
   // « ▤ Regrouper » (#233) : ouvre « Gérer la vue » sur l'onglet Regrouper
-  document.getElementById('groupe-bouton').addEventListener('click', () => UI_VUES.ouvrirFenetre('groupes'));
+  document.getElementById('groupe-bouton').addEventListener('click', () => AFFICHAGE.ui.ouvrirFenetre('groupes'));
   document.getElementById('groupe-colonne').addEventListener('change', (e) => changerGroupe(e.target.value));
   // « ▦ Moyenne ▾ » (#237) : taille des cartes
   document.getElementById('taille-bouton').addEventListener('click', ouvrirMenuTaille);
-  // Un clic ailleurs ferme les panneaux des vues et des filtres (sauf sur ce qui en ouvre un)
-  document.addEventListener('mousedown', (e) => {
-    if (e.target.closest('.fenetre, .filtre-popover, #vue-ajouter, .vue-menu-btn, .vue-selecteur, .fiche-menu')) return;
-    UI_VUES.fermerMenus();
-  });
 
   Fiche.installer(panneau(), {
     actions: document.getElementById('fiche-actions'),
@@ -2790,9 +2622,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key !== 'Escape') return;
     // Réglages, mode d'emploi ou « Gérer la vue » ouverts : Échap ne concerne
     // qu'eux (fenetre.js les ferme elle-même, avec confirmation si besoin).
-    if (fenetreReglages().estOuverte() || fenetreAide().estOuverte() || UI_VUES.fenetre.estOuverte()) return;
+    if (fenetreReglages().estOuverte() || fenetreAide().estOuverte() || AFFICHAGE.ui.fenetre.estOuverte()) return;
     // Un panneau des vues ou un filtre ouvert : on le ferme, lui seul
-    if (panneauOuvert()) { UI_VUES.fermerMenus(); return; }
+    if (panneauOuvert()) { AFFICHAGE.ui.fermerMenus(); return; }
     // Consultation d'un objet lié (#240) : Échap ramène à la carte
     if (ETAT.fiche.consultation) { retourCarte(); return; }
     if (panneau().classList.contains('open')) fermerFiche();

@@ -15,7 +15,7 @@
 Banc.lancer(async () => {
   await Banc.demarrer();
   const { ok, attendre, $, $$ } = Banc;
-  const dialogue = () => UI_VUES.fenetre.element;
+  const dialogue = () => AFFICHAGE.ui.fenetre.element;
   // Zones affichées : « valeur:cartes » (« Atelier:1,2|Vitrine:3 »)
   const zones = () => $$('#grille .groupe').map(z =>
     `${z.dataset.valeur}:${[...z.querySelectorAll('.carte')].map(c => c.dataset.id).join(',')}`).join('|');
@@ -78,7 +78,7 @@ Banc.lancer(async () => {
 
   // ── 💾 depuis « Toutes les cartes » : nouvelle vue regroupée ──
   $('#fv-nom').value = 'Par projet';
-  UI_VUES.enregistrerFenetre();
+  AFFICHAGE.ui.enregistrerFenetre();
   await attendre(50);
   const vue = VUES.toutes().find(v => v.nom === 'Par projet');
   ok('nouvelle vue : regroupement « Projet » enregistré', vue?.regroupement === 'Projet' && VUES.activeId() === vue.id,
@@ -102,53 +102,53 @@ Banc.lancer(async () => {
   ok('toujours repliée après un nouveau dessin (données reçues de Grist…)', zone('Atelier').classList.contains('repliee'));
 
   // ── Changer de vue ──
-  UI_VUES.afficher(Vues.DEFAUT);
+  AFFICHAGE.ui.afficher(Vues.DEFAUT);
   await attendre(50);
   ok('« Toutes les cartes » : pas de zone', $$('#grille .groupe').length === 0 && ETAT.groupe === null);
   ok('bouton revenu à « ▤ Regrouper »', $('#groupe-bouton').textContent === '▤ Regrouper');
-  UI_VUES.afficher(vue.id);
+  AFFICHAGE.ui.afficher(vue.id);
   await attendre(50);
   ok('retour sur la vue : zones et repli retrouvés', zone('Atelier')?.classList.contains('repliee') && !zone('Vitrine').classList.contains('repliee'));
   zone('Atelier').querySelector('.groupe-entete').click();
   ok('second clic : zone dépliée', !zone('Atelier').classList.contains('repliee') && !zone('Atelier').querySelector('.groupe-cartes').hidden);
 
   // ── 💾 sur une vue existante ──
-  UI_VUES.ouvrirFenetre('groupes');
+  AFFICHAGE.ui.ouvrirFenetre('groupes');
   ok('liste sur la colonne de la vue', $('#groupe-colonne').value === 'Projet');
   choisir('Priorite');
-  UI_VUES.enregistrerFenetre();
+  AFFICHAGE.ui.enregistrerFenetre();
   await attendre(50);
   ok('💾 : regroupement écrit dans la vue existante', vue.regroupement === 'Priorite', JSON.stringify(vue));
   ok('vue perso retenue avec son regroupement', (localStorage.getItem('galerie.vuesPerso.doc-invente.EPICs') || '').includes('"regroupement":"Priorite"'));
 
   // ── Annuler rétablit le regroupement ──
-  UI_VUES.ouvrirFenetre('groupes');
+  AFFICHAGE.ui.ouvrirFenetre('groupes');
   choisir('');
   ok('« Aucun regroupement » : plus de zone derrière la fenêtre', $$('#grille .groupe').length === 0);
   ok('fenêtre marquée modifiée', dialogue().classList.contains('modifiee'));
-  UI_VUES.fenetre.fermer({ forcer: true });
+  AFFICHAGE.ui.fenetre.fermer({ forcer: true });
   await attendre(50);
   ok('Annuler : le regroupement de la vue revient', ETAT.groupe === 'Priorite' && zones() === 'Now:1|Later:2|(vide):3,4', zones());
 
   // ── Vue venue du document : colonne disparue, valeur mal formée ──
   const disparue = VUES.construire('Disparue', true, { filtres: [], tri: [], regroupement: 'Disparue' });
   VUES.ajouter(disparue);
-  UI_VUES.afficher(disparue.id);
+  AFFICHAGE.ui.afficher(disparue.id);
   await attendre(50);
   ok('colonne disparue : toutes les cartes sous « (vide) »', zones() === '(vide):1,2,3,4', zones());
-  UI_VUES.ouvrirFenetre('groupes');
+  AFFICHAGE.ui.ouvrirFenetre('groupes');
   const absente = [...$('#groupe-colonne').options].find(o => o.value === 'Disparue');
   ok('colonne disparue signalée « (absente) »', absente?.textContent === 'Disparue (absente)', absente?.textContent);
-  UI_VUES.fenetre.fermer({ forcer: true });
+  AFFICHAGE.ui.fenetre.fermer({ forcer: true });
   await attendre(50);
   const bizarre = VUES.construire('Bizarre', true, { filtres: [], tri: [], regroupement: 42 });
   VUES.ajouter(bizarre);
-  UI_VUES.afficher(bizarre.id);
+  AFFICHAGE.ui.afficher(bizarre.id);
   await attendre(50);
   ok('regroupement mal formé : ignoré', ETAT.groupe === null && $$('#grille .groupe').length === 0);
 
   // ── Échap ferme encore la fiche ──
-  UI_VUES.afficher(vue.id);
+  AFFICHAGE.ui.afficher(vue.id);
   await attendre(50);
   ouvrirFiche(1);
   await attendre(50);

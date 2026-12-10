@@ -236,11 +236,8 @@ function maintenant() {
 
 const contenu = () => document.getElementById('contenu');
 
-/** Lien sûr : seulement une adresse http(s), jamais « javascript: ». null sinon. */
-function lienSur(v) {
-  const s = String(v ?? '').trim();
-  return /^https?:\/\/\S+$/i.test(s) ? s : null;
-}
+/** Lien sûr : seulement une adresse http(s), jamais « javascript: ». null sinon (règle commune : ../_commun/fiche.js). */
+const lienSur = (v) => Fiche.lienSur(v);
 
 /** Noms des personnes d'une valeur brute (liste de numéros). */
 function nomsPersonnes(v) {

@@ -25,6 +25,9 @@
      await Colonnes.valeurAEcrire(doc, 'Taches', 'EPIC', 'Refonte')  → 12 (numéro à écrire)
      const f = await Colonnes.convertisseur(doc, 'Taches', doc.colonne('Taches', 'EPIC'), table);
      f(table.EPIC[i], i)  → 'Refonte' (valeur de fetchTable → valeur d'onRecords)
+     await Colonnes.completerLignes(doc, 'EPICs', lignes)  → lignes d'onRecords + colonnes non associées
+     Colonnes.decrireTable(doc, 'EPICs')  → { toutes, filtrables, groupables } (tri, filtres)
+     await Colonnes.valeursPossibles('EPICs', ['Projet'])  → toutes les valeurs d'un filtre (#302)
 
    FRAÎCHEUR : un `doc` est une photo du document à l'instant de sa lecture
    (structure, et tables lues ensuite par lireLignes / lireReference). Pour
@@ -280,6 +283,106 @@
     };
   }
 
+  /* ── Lignes d'onRecords complétées, colonnes filtrables ───────────
+     Fonctions sorties de la Galerie pour la Liste (#319, étape 2) : un
+     widget qui déclare des associations ne reçoit d'onRecords que les
+     colonnes associées (#239) ; filtres, tri et attributs ont besoin des
+     autres. */
+
+  /**
+   * Complète les lignes reçues d'onRecords avec les colonnes NON associées
+   * de la table `tableId` (#239). La table est relue (fetchTable donne
+   * toutes ses colonnes), puis chaque ligne reçoit, par son numéro, les
+   * valeurs qui lui manquent, au format d'onRecords (convertisseur) : le
+   * widget ne voit aucune différence.
+   * Seules les lignes envoyées par Grist sont complétées : « Sélectionner
+   * par » et les filtres de la vue Grist restent respectés.
+   * En cas d'échec, les lignes sont rendues telles quelles.
+   * @param {Document|null} doc - structure lue par lireDocument (null : rien à faire)
+   */
+  async function completerLignes(doc, tableId, lignes) {
+    if (!doc || !lignes.length) return lignes;
+    const recues = new Set(Object.keys(lignes[0]));
+    const manquantes = doc.colonnes(tableId).filter(c => !recues.has(c.colId));
+    if (!manquantes.length) return lignes;
+    try {
+      const table = await grist.docApi.fetchTable(tableId);
+      const rang = new Map(table.id.map((id, i) => [id, i]));   // numéro de ligne → rang dans la table
+      const convertir = {};
+      for (const c of manquantes) {
+        if (c.colId in table) convertir[c.colId] = await convertisseur(doc, tableId, c, table);
+      }
+      return lignes.map(ligne => {
+        const i = rang.get(ligne.id);
+        if (i === undefined) return ligne;
+        const complete = { ...ligne };
+        Object.entries(convertir).forEach(([colId, f]) => { complete[colId] = f(table[colId][i], i); });
+        return complete;
+      });
+    } catch (err) {
+      console.warn('Colonnes – colonnes non associées illisibles :', err);
+      return lignes;
+    }
+  }
+
+  /**
+   * Colonnes de la table pour le tri, les filtres et le regroupement (#204,
+   * #233), rangées par libellé :
+   *   toutes     : { colId, type, label, ref, attribut, source } ;
+   *   filtrables : Choix, Choix multiple, Référence, Liste de références
+   *                (même règle que le Kanban) ;
+   *   groupables : les mêmes, plus les cases à cocher (oui / non).
+   * Une colonne « rapportée » d'une autre table ($Projet.Statut) est nommée
+   * « Projet › Statut » : elle sert d'attribut à sa référence (#223) ; ref
+   * est alors la référence, attribut son libellé court, et source la
+   * colonne d'origine (ses choix et couleurs, #184).
+   */
+  function decrireTable(doc, tableId) {
+    const toutes = doc.colonnes(tableId).map(c => {
+      const r = c.rapportee;
+      const reference = r && doc.colonne(tableId, r.colRef);
+      return {
+        colId:    c.colId,
+        type:     c.type,
+        label:    r ? `${r.via} › ${r.attribut}` : c.libelle,
+        ref:      r ? r.colRef : null,
+        attribut: r ? r.attribut : null,
+        source:   reference ? doc.colonne(reference.tableVisee, r.colSource) : null,
+      };
+    }).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+    return {
+      toutes,
+      filtrables: toutes.filter(c => /^(Choice|ChoiceList|Ref:.+|RefList:.+)$/.test(c.type)),
+      groupables: toutes.filter(c => /^(Choice|ChoiceList|Ref:.+|RefList:.+|Bool)$/.test(c.type)),
+    };
+  }
+
+  /**
+   * Toutes les valeurs que peuvent prendre les colonnes d'un filtre (#302),
+   * même si aucune ligne ne les porte : les choix déclarés d'une colonne
+   * Choix, toutes les lignes de la table visée par une référence. La
+   * structure est relue à chaque fois : une ligne ajoutée dans Grist
+   * depuis l'ouverture du widget est proposée.
+   * @param {string[]} colonnes - colonne(s) du filtre, réunies par « ou » (#281)
+   */
+  async function valeursPossibles(tableId, colonnes) {
+    const doc = await lireDocument();
+    const valeurs = [];
+    for (const colId of colonnes) {
+      const c = doc.colonne(tableId, colId);
+      if (!c) continue;
+      valeurs.push(...(c.choix || []));
+      if (c.tableVisee) {
+        const ref = await lireReference(doc, tableId, colId);
+        if (ref) valeurs.push(...ref.options.map(o => o.nom));
+      }
+    }
+    return valeurs;
+  }
+
   // Seul objet rendu visible au reste de la page.
-  window.Colonnes = { lireDocument, lireLignes, lireReference, valeurAEcrire, decoderListe, convertisseur };
+  window.Colonnes = {
+    lireDocument, lireLignes, lireReference, valeurAEcrire, decoderListe, convertisseur,
+    completerLignes, decrireTable, valeursPossibles,
+  };
 })();
