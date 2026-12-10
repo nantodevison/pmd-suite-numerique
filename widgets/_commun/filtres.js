@@ -388,9 +388,10 @@
    *     qui ne figurent pas dans le formulaire (sinon on ne le saurait pas) ;
    *   - « ⚠️ Avec ces valeurs, la carte sera masquée par la vue (EPIC) ».
    * La zone est masquée s'il n'y a rien à dire.
-   * @param {{ preremplies?: Array<{libelle, valeur}>, masqueePar?: string[] }} avis
+   * @param {{ preremplies?: Array<{libelle, valeur}>, masqueePar?: string[], objet?: string }} avis
+   *   objet : nom de ce qu'on crée (« la carte » par défaut, « la ligne » pour la Liste)
    */
-  function dessinerAvisVue(zone, { preremplies = [], masqueePar = [] } = {}) {
+  function dessinerAvisVue(zone, { preremplies = [], masqueePar = [], objet = 'la carte' } = {}) {
     zone.replaceChildren();
     zone.classList.add('avis-vue');
     if (preremplies.length) {
@@ -402,7 +403,7 @@
     if (masqueePar.length) {
       zone.append(el('div', {
         className: 'avis-vue-alerte',
-        textContent: `⚠️ Avec ces valeurs, la carte sera masquée par la vue (${masqueePar.join(', ')})`,
+        textContent: `⚠️ Avec ces valeurs, ${objet} sera masquée par la vue (${masqueePar.join(', ')})`,
       }));
     }
     zone.hidden = !preremplies.length && !masqueePar.length;
