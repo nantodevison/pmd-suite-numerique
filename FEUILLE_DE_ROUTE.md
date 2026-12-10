@@ -8,10 +8,10 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-10 22:54_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-10 23:07_
 
 ### 🖐️ À faire
-- [ ] #334 Galerie : recliquer sur la carte dont la fiche est ouverte efface la saisie non sauvegardée (Moyenne, EPIC « Corriger les Bugs »)
+- [ ] #335 Kanban : recliquer sur la carte dont la fiche est ouverte efface la saisie non sauvegardée (Moyenne, EPIC « Corriger les Bugs »)
 - [ ] #200 Kanban : filtrer sur n'importe quelle colonne (texte, nombre, date…) (Basse, EPIC « Améliorer l'interface du kanban »)
 - [ ] #227 Rechercher dans les menus de choix d'une référence quand la liste est longue (Basse, EPIC « Améliorer l'interface du kanban »)
 - [ ] #228 Proposer les colonnes natives de la table visée comme attributs d'une référence (façon Notion) (Basse, EPIC « Améliorer l'interface du kanban »)
@@ -20,7 +20,6 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - [ ] #300 Galerie : modifier un objet lié depuis sa fiche de consultation (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #303 Filtres : une référence en erreur est découpée en fausses valeurs (« E », « InvalidTypedValue »…) (Basse, EPIC « Corriger les Bugs »)
 - [ ] #311 AJouter un vue de "causalité" traduisant les bloque et bloqué par (Basse, EPIC « Améliorer l'interface du kanban »)
-- [ ] #318 Rechercher à mutualiser le code (EPIC « Proposer un widgets "Documents" »)
 
 ### ♻️ En cours
 - [ ] #247 Structurer les pages Grist dédiées à Andrea (Moyenne, EPIC « Créer un MVP pour Andrea »)
@@ -36,7 +35,7 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - [ ] Essayer taches.py voir sur un vrai projet Notion (testé sur faux serveur seulement)
 - [ ] MVP Andrea (#247) : structurer les pages Grist d'Andrea avec la Page et les Interactions (par URL) ; la Page peut servir de source « Sélectionner par » pour la Galerie ; passer Page et Interactions « en test » au catalogue une fois branchées ; donner un nom spécifique à chaque Galerie dans ⚙ (#264), y compris sur les pages dupliquées, puis « Enregistrer » ; retirer la pastille `identifiant` des Galeries d'EPICs (doublon du numéro, #244)
 - [ ] « 👤 Moi » dans la Galerie (#297, publié) : dans ⚙ de chaque Galerie qui en a besoin, onglet « Qui suis-je ? », choisir la table des personnes, « Appliquer » puis « Enregistrer » dans Grist (Ctrl + F5 d'abord)
-- [ ] #331 : copier la ligne de l'image telle qu'écrite dans la cellule Description de la copie de test, pour savoir si le texte ou le code est en cause
+- [ ] Widget Liste (#319) : le brancher par URL dans le document réel (accès complet, nom dans ⚙, puis « Enregistrer »), essayer en usage réel le clic qui ouvre le lien et l'icône de la fiche, puis le passer « en test » au catalogue
 
 ## En cours
 - [ ] Refaire le modèle ⚙ de la Galerie dans le document réel
