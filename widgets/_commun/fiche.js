@@ -191,7 +191,18 @@
   // rangée dans la ligne 42 de la table Images, colonne Contenu. DOMPurify
   // retirerait cette adresse (« image: » n'est pas un protocole qu'il
   // connaît) : on la garde, si elle a EXACTEMENT cette forme.
-  const MOTIF_IMAGE = /^image:([A-Za-z][A-Za-z0-9_]{0,63})\/([A-Za-z][A-Za-z0-9_]{0,63})\/(\d{1,9})$/;
+  // Taille facultative (#332) : « image:Images/Contenu/42?l=50 » = image
+  // affichée sur 50 % de la largeur du texte (de 10 à 100 ; hors de ces
+  // bornes, la taille est ignorée et l'image garde sa taille naturelle).
+  const MOTIF_IMAGE = /^image:([A-Za-z][A-Za-z0-9_]{0,63})\/([A-Za-z][A-Za-z0-9_]{0,63})\/(\d{1,9})(?:\?l=(\d{1,3}))?$/;
+  const LARGEUR_MIN = 10;
+  const LARGEUR_MAX = 100;
+
+  /** Largeur lue dans un renvoi (texte de chiffres) → nombre de 10 à 100, ou null. */
+  function largeurValide(chiffres) {
+    const n = Number(chiffres);
+    return Number.isInteger(n) && n >= LARGEUR_MIN && n <= LARGEUR_MAX ? n : null;
+  }
   DOMPurify.addHook('uponSanitizeAttribute', function (noeud, donnee) {
     if (noeud.nodeName === 'IMG' && donnee.attrName === 'src' && MOTIF_IMAGE.test(donnee.attrValue)) {
       donnee.forceKeepAttr = true;
@@ -214,6 +225,13 @@
         noeud.setAttribute('data-image-col', renvoi[2]);
         noeud.setAttribute('data-image-ligne', renvoi[3]);
         noeud.setAttribute('class', 'md-image');
+        // Taille (#332) : posée ici par le code, à partir d'un nombre vérifié.
+        // Le texte, lui, ne peut toujours pas écrire d'attribut style.
+        const largeur = largeurValide(renvoi[4]);
+        if (largeur) {
+          noeud.setAttribute('data-image-largeur', String(largeur));
+          noeud.setAttribute('style', `width: ${largeur}%`);
+        }
       } else if (src.startsWith('data:image/')) {
         noeud.setAttribute('class', 'md-image');   // image embarquée : même mise en page
       } else if (!IMAGES_AUTORISEES.some(debut => src.startsWith(debut))) {
@@ -273,6 +291,49 @@
     return lignes.join('\n');
   }
 
+  /*
+   * Taille d'une image collée (#332), même principe que les cases : l'image
+   * cliquée dans l'aperçu est reliée au texte par son rang, parmi les images
+   * qui citent la même ligne (« image:Images/Contenu/5 », d'ordinaire une
+   * seule fois dans le texte), blocs de code exclus.
+   */
+
+  /**
+   * Change la taille de l'image `renvoi` (« image:Images/Contenu/5 », sans
+   * taille) de rang « rang » (à partir de 0) dans un texte Markdown.
+   *   total   : nombre d'images de ce renvoi affichées dans le rendu
+   *   largeur : nouvelle largeur en % (10 à 100), ou null pour la taille d'origine
+   * Renvoie le nouveau texte, ou null si le texte ne cite pas exactement
+   * « total » fois ce renvoi : on préfère ne rien toucher.
+   */
+  function changerTailleImage(texte, renvoi, rang, total, largeur) {
+    // Le renvoi vient du rendu (motif vérifié) : on n'échappe que « / ».
+    // Il est suivi d'une taille éventuelle, puis de « ) » ou d'une espace (titre).
+    const motif = new RegExp('(\\]\\(\\s*' + renvoi.replace(/\//g, '\\/') + ')(?:\\?l=\\d{1,3})?(?=[\\s)])', 'g');
+    const lignes = texte.split('\n');
+    const trouvees = [];   // { i : n° de ligne, debut, fin : position du renvoi et de sa taille }
+    let dansCode = false;
+    lignes.forEach((ligne, i) => {
+      if (/^\s*(```|~~~)/.test(ligne)) { dansCode = !dansCode; return; }
+      if (dansCode) return;
+      for (const m of ligne.matchAll(motif)) trouvees.push({ i, debut: m.index, fin: m.index + m[0].length, tete: m[1] });
+    });
+    if (trouvees.length !== total || rang < 0 || rang >= total) return null;
+    const { i, debut, fin, tete } = trouvees[rang];
+    const taille = largeur ? `?l=${largeur}` : '';
+    lignes[i] = lignes[i].slice(0, debut) + tete + taille + lignes[i].slice(fin);
+    return lignes.join('\n');
+  }
+
+  // Tailles proposées par la barre qui s'ouvre au clic sur une image (#332)
+  const TAILLES_IMAGE = [
+    [25, '¼', 'Un quart de la largeur du texte'],
+    [50, '½', 'La moitié de la largeur du texte'],
+    [75, '¾', 'Les trois quarts de la largeur du texte'],
+    [100, 'Pleine', 'Toute la largeur du texte'],
+    [null, '↺ Origine', 'Taille d\'origine de l\'image'],
+  ];
+
   /** Markdown → texte brut sur une ligne (pour les aperçus sur les cartes). */
   function markdownVersTexte(texte) {
     if (!texte) return '';
@@ -314,6 +375,8 @@
 
   // Ligne ajoutée à l'aide-mémoire quand le champ accepte les images (#312)
   const MEMO_IMAGE = ['Image, capture d\'écran', 'Ctrl + V pour la coller,\nou glisser le fichier ici'];
+  // … et sa taille (#332)
+  const MEMO_TAILLE = ['Taille d\'une image', 'clic sur l\'image dans l\'Aperçu,\nou « ?l=50 » (en % de la largeur)\nà la fin du renvoi :\n…/Contenu/5?l=50)'];
 
   /** Construit l'aide-mémoire : un libellé et sa syntaxe, en texte brut. */
   function memoMarkdown(avecImages) {
@@ -323,7 +386,7 @@
     titre.className = 'fiche-md-memo-titre';
     titre.textContent = 'Aide-mémoire Markdown';
     memo.appendChild(titre);
-    (avecImages ? [...MEMO_MARKDOWN, MEMO_IMAGE] : MEMO_MARKDOWN).forEach(([libelle, syntaxe]) => {
+    (avecImages ? [...MEMO_MARKDOWN, MEMO_IMAGE, MEMO_TAILLE] : MEMO_MARKDOWN).forEach(([libelle, syntaxe]) => {
       const nom = document.createElement('div');
       nom.className = 'fiche-md-memo-libelle';
       nom.textContent = libelle;
@@ -482,6 +545,7 @@
         b.setAttribute('aria-pressed', String(m === mode));
       });
       alerte.hidden = true;
+      fermerBarreTaille();   // l'aperçu va être redessiné (#332)
       if (mode === 'saisie') {
         saisie.focus();
       } else if (mode === 'apercu') {
@@ -516,10 +580,98 @@
       saisie.value = texte;
       surChangement(texte);
     });
-    // Un lien du texte s'ouvre dans un nouvel onglet, pas dans le widget.
+    /* Taille des images collées (#332). Un clic sur une image de l'aperçu
+       ouvre une petite barre de tailles posée sur son coin haut gauche ;
+       le choix réécrit le renvoi dans le texte (« …/5?l=50 »), à
+       enregistrer avec « Sauvegarder » comme toute modification. Un clic
+       ailleurs ou la touche Échap referme la barre. */
+    const barreTaille = document.createElement('div');
+    barreTaille.className = 'fiche-md-taille';
+    barreTaille.hidden = true;
+    let imageChoisie = null;   // image dont la barre règle la taille
+    const boutonsTaille = TAILLES_IMAGE.map(([largeur, libelle, bulle]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = libelle;
+      b.title = bulle;
+      b.dataset.largeur = largeur || '';
+      b.addEventListener('click', () => choisirTaille(largeur));
+      barreTaille.appendChild(b);
+      return b;
+    });
+    corps.appendChild(barreTaille);
+
+    /** Clic hors de la barre et de l'image : on la referme. */
+    function clicAilleurs(e) {
+      if (!barreTaille.contains(e.target) && e.target !== imageChoisie) fermerBarreTaille();
+    }
+    function toucheEchap(e) { if (e.key === 'Escape') fermerBarreTaille(); }
+
+    function fermerBarreTaille() {
+      if (imageChoisie) imageChoisie.classList.remove('md-image-choisie');
+      imageChoisie = null;
+      barreTaille.hidden = true;
+      // Écoutes posées sur toute la page seulement le temps que la barre est ouverte
+      document.removeEventListener('pointerdown', clicAilleurs, true);
+      document.removeEventListener('keydown', toucheEchap, true);
+    }
+
+    /** Place la barre sur le coin haut gauche de l'image et montre la taille en cours. */
+    function placerBarreTaille() {
+      const img = imageChoisie.getBoundingClientRect();
+      const cadre = corps.getBoundingClientRect();
+      barreTaille.style.top = `${img.top - cadre.top + 6}px`;
+      barreTaille.style.left = `${img.left - cadre.left + 6}px`;
+      const actuelle = imageChoisie.dataset.imageLargeur || '';
+      boutonsTaille.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.largeur === actuelle)));
+    }
+
+    function ouvrirBarreTaille(img) {
+      if (imageChoisie) imageChoisie.classList.remove('md-image-choisie');
+      imageChoisie = img;
+      img.classList.add('md-image-choisie');
+      barreTaille.hidden = false;
+      placerBarreTaille();
+      document.addEventListener('pointerdown', clicAilleurs, true);
+      document.addEventListener('keydown', toucheEchap, true);
+    }
+
+    /** Applique la largeur choisie (en %, ou null) au texte puis à l'image. */
+    function choisirTaille(largeur) {
+      const img = imageChoisie;
+      if (!img) return;
+      const { imageTable: table, imageCol: col, imageLigne: ligne } = img.dataset;
+      // Images de l'aperçu qui citent la même ligne : rang de celle-ci parmi elles
+      const memes = [...rendu.querySelectorAll('img[data-image-ligne]')].filter(i =>
+        i.dataset.imageTable === table && i.dataset.imageCol === col && i.dataset.imageLigne === ligne);
+      const nouveau = changerTailleImage(texte, `image:${table}/${col}/${ligne}`, memes.indexOf(img), memes.length, largeur);
+      if (nouveau === null) {
+        fermerBarreTaille();
+        alerte.textContent = '⚠️ Image introuvable dans le texte : changez sa taille avec « Modifier ».';
+        alerte.hidden = false;
+        return;
+      }
+      if (nouveau !== texte) {
+        texte = nouveau;
+        saisie.value = texte;
+        surChangement(texte);
+      }
+      if (largeur) {
+        img.style.width = `${largeur}%`;
+        img.dataset.imageLargeur = String(largeur);
+      } else {
+        img.style.removeProperty('width');
+        delete img.dataset.imageLargeur;
+      }
+      placerBarreTaille();
+    }
+
+    // Clic dans l'aperçu : un lien s'ouvre dans un nouvel onglet, pas dans
+    // le widget ; une image collée (déjà affichée) ouvre la barre des tailles.
     rendu.addEventListener('click', (e) => {
       const lien = e.target.closest('a');
-      if (lien) { e.preventDefault(); window.open(lien.href, '_blank', 'noopener'); }
+      if (lien) { e.preventDefault(); window.open(lien.href, '_blank', 'noopener'); return; }
+      if (e.target.matches('img[data-image-ligne]')) ouvrirBarreTaille(e.target);
     });
 
     bloc.append(barre, corps);
@@ -1020,7 +1172,7 @@
 
   // Seul objet rendu visible au reste de la page.
   window.Fiche = {
-    markdownVersHtml, markdownVersTexte, champMarkdown,
+    markdownVersHtml, markdownVersTexte, champMarkdown, changerTailleImage,
     estNotepad, notepadVersMarkdown,
     menuChoix, menuDate, menuRecherche, fermerMenu, champTitre, dessinerAttributs,
     installer, ouvrir, fermer, disposition,
