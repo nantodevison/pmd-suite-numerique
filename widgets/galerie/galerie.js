@@ -1104,7 +1104,10 @@ const piedFiche = () => panneau().querySelector('.fiche-panneau-pied');
 function ficheModifiee() { return Object.keys(ETAT.fiche.modifs).length > 0; }
 
 function ouvrirFiche(id) {
-  if (ficheModifiee() && ETAT.fiche.id !== id) {
+  if (ficheModifiee()) {
+    // Même carte, recliquée à côté de sa fiche : la saisie en cours est
+    // gardée. Redessiner la fiche l'effacerait sans prévenir (#334).
+    if (ETAT.fiche.id === id) return;
     if (!Messages.abandonner('fiche')) return;
   }
   ETAT.fiche = { id, nouvelle: false, modifs: {} };

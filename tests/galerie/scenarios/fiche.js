@@ -41,6 +41,15 @@ Banc.lancer(async () => {
   ok('modifié : indicateur visible', $('#fiche-modifie').classList.contains('visible'));
   ok('modifié : « Sauvegarder » actif', !$('#fiche-sauver').disabled);
 
+  // Recliquer sur la MÊME carte (visible quand la fiche est sur le côté) :
+  // la saisie est gardée, sans question (#334)
+  $('.carte[data-id="3"]').click();
+  await Banc.attendre(100);
+  ok('même carte recliquée : saisie gardée', $('#fiche-corps .fiche-titre').value === 'Archiver le site inventé',
+    $('#fiche-corps .fiche-titre').value);
+  ok('même carte recliquée : toujours à sauvegarder, sans question', !$('#fiche-sauver').disabled
+    && $('#fiche-modifie').classList.contains('visible') && Banc.confirmations.length === 0);
+
   // Changer de carte avec des modifications : confirmation ; « Annuler » garde la fiche
   Banc.repondre(false);
   ouvrirFiche(1);
