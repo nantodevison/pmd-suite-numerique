@@ -1,11 +1,18 @@
 # Widget Liste (`liste`)
 
 Affiche les lignes d'une table **en liste**, une ligne par élément : titre,
-description courte en gris, pastilles, et **🔗** pour ouvrir le lien de la
-ligne dans un nouvel onglet. Premier usage : la **liste des documents d'un
-projet** (Box, Docs…), pour ne plus les chercher dans Box (EPIC « Documents »).
+description courte en gris, pastilles. Un **clic ouvre le lien** de la ligne
+dans un nouvel onglet ; **✏️** ouvre sa fiche. Premier usage : la **liste des
+documents d'un projet** (Box, Docs…), pour ne plus les chercher dans Box (EPIC
+« Documents »).
 
-Statut : **en développement** (étape 2 sur 4, #316 et #319).
+Statut : **en développement** (étape 3 sur 4, #316 et #319).
+
+**L'idée** (décision du 2026-12-10) : on cherche la simplicité dans une liste,
+le détail dans une galerie. La Liste ressemble donc à la Galerie pour
+l'affichage (vues, filtres, tri, pastilles), et à Interactions une fois la
+fiche ouverte (« libellé : valeur », colonnes associées seulement). Qui veut
+plus de détails ouvre une Galerie sur la même table.
 
 ## Construit par étapes
 
@@ -19,7 +26,7 @@ servent.
 |---|---|---|
 | 1 | Affichage : lignes, 🔗, description, pastilles, recherche, tri par titre | ✅ |
 | 2 | Filtres, vues enregistrées, tri au choix, nom de la liste dans ⚙ | ✅ |
-| 3 | Fiche : modification et création (projet prérempli d'après la vue) | à venir |
+| 3 | Clic qui ouvre le lien (à l'essai), fiche ✏️, création « ＋ Nouveau » préremplie d'après la vue | ✅ |
 | 4 | Regroupement en zones (par type…), si l'usage le demande | plus tard |
 
 ## Fichiers
@@ -27,13 +34,16 @@ servent.
 | Fichier | Rôle |
 |---|---|
 | `index.html` | Structure HTML et styles ; charge `liste.js` |
-| `liste.js` | Logique Grist : lignes reçues, filtres, recherche, tri, affichage, réglages ⚙ |
+| `liste.js` | Logique Grist : lignes reçues, filtres, recherche, tri, affichage, fiche, création, réglages ⚙ |
 | [`../_commun/barre-vues.js`](../_commun/barre-vues.js) | Branchement des vues, des filtres et du tri (le même que la Galerie), clés de mémoire, nom réglé dans ⚙ |
 | [`../_commun/vues.js`](../_commun/vues.js), [`vues.css`](../_commun/vues.css) | Vues enregistrées et fenêtre « Gérer la vue » |
 | [`../_commun/filtres.js`](../_commun/filtres.js), [`filtres.css`](../_commun/filtres.css) | Règle et panneau des filtres |
 | [`../_commun/tri.js`](../_commun/tri.js), [`tri.css`](../_commun/tri.css) | Comparaison selon le type Grist, panneau du tri |
 | [`../_commun/recherche.js`](../_commun/recherche.js) | Règle de recherche, commune avec le Kanban et la Galerie |
-| [`../_commun/fiche.js`](../_commun/fiche.js) | Markdown → texte brut (description), règle « lien sûr » (commune avec Interactions) |
+| [`../_commun/fiche.js`](../_commun/fiche.js), [`fiche.css`](../_commun/fiche.css) | Panneau de la fiche (côté / centre), titre, champ Markdown, règle « lien sûr » (commune avec Interactions) |
+| [`../_commun/champs.js`](../_commun/champs.js), [`champs.css`](../_commun/champs.css) | Présentation « libellé : valeur » de la fiche, champ du lien |
+| [`../_commun/edition.js`](../_commun/edition.js) | Menus des pastilles et préremplissage d'après la vue, communs avec la Galerie |
+| [`../_commun/condition.js`](../_commun/condition.js) | Conditions de liste déroulante de Grist (#238) |
 | [`../_commun/pastilles.js`](../_commun/pastilles.js), [`pastilles.css`](../_commun/pastilles.css) | Texte et couleur des pastilles |
 | [`../_commun/colonnes.js`](../_commun/colonnes.js) | Structure du document, colonnes non associées, colonnes filtrables |
 | [`../_commun/fenetre.js`](../_commun/fenetre.js), [`fenetre.css`](../_commun/fenetre.css) | Fenêtres « ? », ⚙ et « Gérer la vue » |
@@ -52,7 +62,7 @@ https://nantodevison.github.io/pmd-suite-numerique/widgets/liste/
 Voir [../README.md](../README.md#brancher-un-widget-par-url-github-pages) pour
 l'avertissement et le niveau d'accès. L'**accès complet** est demandé : la
 structure du document et les colonnes non associées ne sont lisibles qu'avec
-lui, et la fiche écrira dans la table (étape 3).
+lui, et la fiche écrit dans la table.
 
 Banc d'essai, à jouer avant toute PR qui touche ce widget ou `_commun/` :
 [`tests/liste/`](../../tests/liste/).
@@ -72,9 +82,9 @@ widget :
 | Champ | Obligatoire | Types | Rôle | Exemple (`Documents`) |
 |---|---|---|---|---|
 | **Titre** | oui | Texte | titre de la ligne ; sert au tri | `Titre` |
-| **Lien** | non | Texte | adresse ouverte par 🔗 | `url` |
+| **Lien** | non | Texte | adresse ouverte par un clic sur la ligne | `url` |
 | **Description** | non | Texte | description courte, en gris à la suite du titre, coupée par « … » (Markdown retiré) | — |
-| **Pastilles** | non | Texte, nombre, date, choix, choix multiple, référence, liste de références… (plusieurs colonnes) | une pastille par valeur, aux couleurs des choix de Grist | `Type`, `Projet` |
+| **Pastilles** | non | Texte, nombre, date, choix, choix multiple, référence, liste de références… (plusieurs colonnes) | une pastille par valeur, aux couleurs des choix de Grist ; une ligne de la fiche par colonne | `Type`, `Projet` |
 
 ### 3. Le projet affiché
 
@@ -82,7 +92,7 @@ Par un **filtre de vue du widget**, comme dans la Galerie : « 🔽 Filtres »,
 « ＋ Filtre », colonne `Projet`, cocher le projet, puis enregistrer la vue
 (👥 pour tous, puis « Enregistrer » de Grist). Pas de « Sélectionner par » de
 Grist : le widget ne connaîtrait pas ce lien, et ne pourrait pas préremplir le
-projet des nouveaux documents (étape 3).
+projet des nouveaux documents.
 
 ### 4. Le nom de la Liste (⚙)
 
@@ -97,7 +107,7 @@ cliquer sur **Enregistrer** dans Grist.
 Même disposition que les autres widgets (#249) : à gauche, **📋 Liste** suivi
 en gris du nom réglé dans ⚙ (à défaut, du nom de la table), le nombre de
 lignes affichées (« 3 / 12 » quand filtres ou recherche en cachent), **?** et
-**⚙** ; à droite, la recherche.
+**⚙** ; à droite, la recherche et **＋ Nouveau**.
 
 Dessous, la **barre des vues**, la même que dans la Galerie : un onglet par
 vue (« Toutes les lignes », vues 👥 partagées, vues 🔒 personnelles ; un
@@ -113,24 +123,52 @@ porte (un projet sans document) est quand même proposée, grisée.
   du tri (majuscules et accents ignorés, « n° 2 » avant « n° 10 », titres
   vides à la fin). Avec un tri choisi (« ⇅ Trier »), le titre départage les
   égalités.
-- **Une ligne** : titre, description courte en gris sur la même ligne
-  (texte complet au survol), pastilles à droite, puis 🔗. Sur un widget
+- **Une ligne** : titre, description courte en gris sur la même ligne,
+  pastilles à droite, puis ✏️. Textes complets au survol. Sur un widget
   étroit, la description et les pastilles passent sous le titre.
-- **🔗** : ouvre le lien dans un nouvel onglet. Par sécurité, il n'apparaît
-  que pour une adresse qui commence par `https://` ou `http://` (règle
-  commune avec Interactions) ; une adresse sans ce début n'est pas cliquable.
-- **Clic** (ou Entrée au clavier) sur une ligne : elle devient la ligne
-  courante de Grist, les vues liées suivent. Une ligne sélectionnée dans
-  Grist est surlignée dans la liste. La fiche s'ouvrira ici à l'étape 3.
+- **Clic sur la ligne** (ou Entrée au clavier), **à l'essai** :
+  - un **↗** suit le titre : le lien s'ouvre dans un nouvel onglet. C'est un
+    vrai lien : Ctrl + clic, clic molette et « Copier l'adresse » fonctionnent ;
+  - pas de ↗ : la ligne n'a pas d'adresse utilisable, le clic ouvre sa fiche.
+  Par sécurité, seule une adresse qui commence par `https://` ou `http://`
+  est suivie (règle commune avec Interactions).
+- **✏️** : ouvre toujours la fiche.
+- **Vues liées** : la ligne cliquée devient la ligne courante de Grist. Une
+  ligne sélectionnée dans Grist est surlignée dans la liste.
 - **🔍 Rechercher** : règle commune avec le Kanban et la Galerie : tous les
   mots tapés, dans n'importe quel ordre, accents et majuscules ignorés, dans
   toutes les colonnes de la table (noms des références compris) ; `#12`
   retrouve la ligne n° 12. Elle se cumule avec les filtres et n'est
   enregistrée nulle part.
 
-## Limites connues (étape 2)
+## La fiche
 
-- Rien ne se modifie depuis la liste : ajouter ou modifier un document se
-  fait dans la table Grist (fiche et création : étape 3).
+Sur le côté ou au centre (⤢), comme dans les autres widgets. Elle montre le
+titre, puis une ligne « libellé : valeur » par colonne associée, et la
+description, en Markdown.
+
+- **Lien** : l'adresse se colle dans son champ ; « 🔗 Ouvrir » la vérifie. Une
+  adresse sans `https://` est signalée.
+- **Pastilles** : un clic ouvre le menu qui convient au type de la colonne
+  (choix, cases à cocher, référence avec recherche, date…), le même que dans
+  la Galerie. Les conditions de liste déroulante de Grist sont respectées. Une
+  colonne vide s'affiche « + Type ».
+- **Rien n'est écrit avant « ✓ Sauvegarder »** (ou Ctrl + S), et seules les
+  colonnes modifiées le sont. La fiche reste ouverte ensuite. Fermer une fiche
+  modifiée (✕, Annuler, Échap) demande confirmation.
+
+**＋ Nouveau** ouvre une fiche vide. Un filtre « est » à une seule valeur
+préremplit sa colonne : dans la vue d'un projet, le nouveau document reçoit ce
+projet (#186). Une valeur reprise d'un filtre sur une colonne absente de la
+fiche est annoncée (« ℹ️ D'après la vue : … »), et un avertissement prévient si
+la ligne sera masquée par la vue. Le titre est obligatoire ; rien n'est créé
+avant « ✓ Sauvegarder ».
+
+## Limites connues (étape 3)
+
+- Les colonnes Texte, Nombre, Date et heure associées comme pastilles se
+  lisent dans la fiche, mais ne s'y modifient pas.
+- Pas d'images collées dans la description : choix de simplicité.
+- Pas de suppression de ligne : elle se fait dans Grist.
 - Pas de « 👤 Moi » dans les filtres (la Galerie et le Kanban l'ont) : à
   ajouter si l'usage le demande.

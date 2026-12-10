@@ -8,9 +8,10 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-10 21:03_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-10 22:54_
 
 ### 🖐️ À faire
+- [ ] #334 Galerie : recliquer sur la carte dont la fiche est ouverte efface la saisie non sauvegardée (Moyenne, EPIC « Corriger les Bugs »)
 - [ ] #200 Kanban : filtrer sur n'importe quelle colonne (texte, nombre, date…) (Basse, EPIC « Améliorer l'interface du kanban »)
 - [ ] #227 Rechercher dans les menus de choix d'une référence quand la liste est longue (Basse, EPIC « Améliorer l'interface du kanban »)
 - [ ] #228 Proposer les colonnes natives de la table visée comme attributs d'une référence (façon Notion) (Basse, EPIC « Améliorer l'interface du kanban »)
@@ -187,3 +188,4 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - 2026-12-08 — redimensionnement automatique dans le navigateur, puis limite à 1 Mo par image — une limite seule refuserait les photos de téléphone et les grandes captures d'écran
 - 2026-12-09 — images collées rangées dans une table Images (contenu en data:image/…, source), le texte garde `image:Table/Colonne/N` — l'API d'envoi de pièces jointes renvoie 500 sur l'instance DINUM
 - 2026-12-09 — réglage des images commun aux quatre widgets (_commun/images.js) : table Images d'office si elle existe, autre table ou « Aucune » dans un onglet ⚙ — un seul code, même parcours partout (#330)
+- 2026-12-10 — widget Liste : proche de la Galerie pour l'affichage (vues, filtres, tri, pastilles), fiche simple « libellé : valeur » proche d'Interactions, limitée aux colonnes associées — simplicité dans une liste, détail dans une galerie. À l'essai : le clic ouvre le lien (la fiche s'il n'y en a pas), ✏️ ouvre la fiche. Interactions inchangé, fusion dans Liste envisagée plus tard (#319)

@@ -7,3 +7,10 @@
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .pastille-erreur { background: #fff5f5; color: #c53030; }
+/* Pastille modifiable d'un clic (edition.js, #205, #206) : un liseré au survol */
+.pastille-modifiable { cursor: pointer; }
+.pastille-modifiable:hover, .pastille-modifiable:focus-visible {
+  outline: none; box-shadow: 0 0 0 2px var(--accent, #667eea);
+}
+/* Colonne vide, dans une fiche : « + Priorité » en pointillés */
+.pastille-vide { background: transparent; border: 1px dashed #a0aec0; color: var(--text-muted, #718096); }

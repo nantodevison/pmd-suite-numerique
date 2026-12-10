@@ -15,7 +15,10 @@
      - fetchTable donne les valeurs BRUTES : références sous leur numéro,
        listes encodées ['L', …], nom affiché dans la colonne cachée
        gristHelper_Display (#239).
+     - après une écriture (applyUserActions), les lignes sont renvoyées au
+       widget ; une ligne créée reçoit un numéro à partir de 100.
    FAUX_GRIST.curseur note les lignes où le widget place le curseur de Grist ;
+   FAUX_GRIST.actions, tout ce que le widget écrit dans la table ;
    FAUX_GRIST.options, les options écrites par le widget (grist.setOption).
    ══════════════════════════════════════════════════════════════ */
 (function () {
@@ -94,6 +97,29 @@
     };
   }
 
+  /**
+   * Applique une action du widget, au format d'ÉCRITURE de Grist (listes
+   * ['L', …], projets en numéros), et renvoie ce que rendrait Grist : le
+   * numéro de la ligne créée, ou null. Toute autre action est une erreur.
+   */
+  function appliquer([action, table, id, champs]) {
+    if (table !== 'Documents') throw new Error('écriture inattendue dans ' + table);
+    const lus = {};
+    Object.entries(champs).forEach(([c, v]) => {
+      if (c === 'Projets') lus[c] = (v || []).slice(1).map(n => PROJETS.Titre[PROJETS.id.indexOf(n)]);
+      else if (c === 'Type') lus[c] = (v || []).slice(1);
+      else lus[c] = v;
+    });
+    if (action === 'UpdateRecord') {
+      records = records.map(r => (r.id === id ? { ...r, ...lus } : r));
+      return null;
+    }
+    if (action !== 'AddRecord') throw new Error('action inattendue : ' + action);
+    const nouveau = Math.max(99, ...records.map(r => r.id)) + 1;
+    records = [...records, { id: nouveau, Statut: '', Titre: '', Type: [], Projets: [], url: '', Resume: '', ...lus }];
+    return nouveau;
+  }
+
   /** Envoie les lignes au widget : id et colonnes associées seulement. */
   function envoyer() {
     const associees = new Set(['id', ...Object.values(association).flat().filter(Boolean)]);
@@ -105,6 +131,8 @@
 
   window.FAUX_GRIST = {
     curseur: [],    // lignes où le widget a placé le curseur de Grist
+    actions: [],    // actions écrites par le widget (un tableau par appel)
+    refuser: false, // true : la prochaine écriture échoue (droits insuffisants…)
     options: {},    // options écrites par le widget (grist.setOption)
     meta,
     get records() { return records; },
@@ -125,7 +153,13 @@
         if (t === 'Projets') return PROJETS;
         throw new Error('table inattendue : ' + t);
       },
-      applyUserActions: async () => { throw new Error('la Liste n\'écrit rien à cette étape'); },
+      applyUserActions: async (actions) => {
+        if (window.FAUX_GRIST.refuser) { window.FAUX_GRIST.refuser = false; throw new Error('écriture refusée (test)'); }
+        window.FAUX_GRIST.actions.push(actions);
+        const retValues = actions.map(appliquer);
+        setTimeout(envoyer, 50);   // comme Grist : les lignes reviennent juste après
+        return { retValues };
+      },
     },
   };
 

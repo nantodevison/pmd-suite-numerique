@@ -1,0 +1,31 @@
+/* ══════════════════════════════════════════════════════════════
+   CHAMPS — styles d'une fiche simple « libellé : valeur » (voir champs.js)
+   Les couleurs reprennent les variables du widget quand elles existent.
+   ══════════════════════════════════════════════════════════════ */
+
+/* Une ligne par champ : libellé à gauche, valeur à droite */
+.champs { display: grid; grid-template-columns: max-content 1fr; gap: 12px 14px; align-items: center; }
+.champ-libelle {
+  font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase;
+  color: var(--text-muted, #718096);
+}
+.champ-valeur { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.champ-vide { color: var(--text-muted, #718096); }
+.champ-saisie {
+  width: 100%; padding: 6px 10px; border: 1.5px solid var(--border, #e2e8f0); border-radius: 8px;
+  font-family: inherit; font-size: 13px; color: var(--text, #2d3748); background: var(--surface, #fff);
+}
+.champ-saisie:focus { outline: none; border-color: var(--accent, #667eea); }
+.champ-saisie:disabled { background: var(--col-bg, #eef0f5); color: var(--text-muted, #718096); }
+/* Petit texte d'aide, sous le champ (toute la largeur) */
+.champ-aide { flex-basis: 100%; font-size: 11.5px; color: var(--text-muted, #718096); }
+.champ-aide:empty { display: none; }
+.champ-aide a { color: var(--accent, #667eea); }
+/* Les pastilles d'une fiche se cliquent : un peu plus grandes que dans une liste */
+.champ-valeur .pastille { font-size: 12px; padding: 3px 10px; }
+
+/* Écran étroit : le libellé passe au-dessus de sa valeur */
+@media (max-width: 520px) {
+  .champs { grid-template-columns: 1fr; gap: 4px; }
+  .champ-libelle { margin-top: 8px; }
+}
