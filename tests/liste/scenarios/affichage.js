@@ -1,9 +1,10 @@
 // Étape 1 de la Liste (#316) : une ligne par élément, rangées par titre
 // (règle commune tri.js), titre, description courte sans Markdown,
-// pastilles (couleur de Grist, pastel, liste de références), 🔗 sûr
-// seulement, titre piégé, recherche (règle commune recherche.js), clic qui
-// place le curseur de Grist, sélection venue de Grist, associations
-// manquantes, changement fait dans Grist, visibilité des éléments.
+// pastilles (couleur de Grist, pastel, liste de références), titre piégé,
+// recherche (règle commune recherche.js), sélection venue de Grist,
+// associations manquantes, changement fait dans Grist, visibilité des
+// éléments. Étape 3 (#319) : la ligne est un vrai lien (adresse sûre
+// seulement) signalé par « ↗ », sinon elle ouvre la fiche.
 Banc.lancer(async () => {
   const { ok, $, $$ } = Banc;
   const ids = () => $$('.element').map(l => Number(l.dataset.id));
@@ -29,10 +30,11 @@ Banc.lancer(async () => {
   ok('titre vide : « Sans titre » en italique', ligne(5).querySelector('.element-sans-titre')?.textContent === 'Sans titre');
 
   // 2. Description courte : texte sans Markdown, sur la ligne du titre, une
-  //    seule ligne, texte complet au survol ; rien si vide
+  //    seule ligne, texte complet au survol de la ligne ; rien si vide
   const desc = ligne(1).querySelector('.element-description');
   ok('description : texte sans Markdown', desc?.textContent === 'Version signée par les deux parties', desc?.textContent);
-  ok('description : texte complet au survol', desc?.title === 'Version signée par les deux parties');
+  ok('description : texte complet au survol de la ligne',
+    ligne(1).querySelector('.element-titre').title.includes('Version signée par les deux parties'));
   ok('description : visible', visible(desc));
   ok('description : une seule ligne', desc && desc.getBoundingClientRect().height < 24);
   ok('description : sur la ligne du titre (sauf widget étroit)', innerWidth <= 520 || (desc && Math.abs(desc.getBoundingClientRect().top
@@ -55,24 +57,33 @@ Banc.lancer(async () => {
   ok('pastilles : visibles', visible(ligne(7).querySelector('.pastille')));
   ok('sans valeur : aucune pastille', ligne(5).querySelector('.pastille') === null);
 
-  // 4. Lien : https ou http seulement, nouvel onglet, sans sélectionner la ligne
-  const lien = ligne(1).querySelector('a.element-lien');
-  ok('lien https : 🔗 nouvel onglet', lien?.getAttribute('href') === 'https://docs.exemple.org/convention'
-    && lien.target === '_blank' && lien.rel.includes('noopener') && lien.textContent === '🔗');
-  ok('lien : visible', visible(lien));
-  ok('lien http : 🔗', ligne(7).querySelector('a.element-lien')?.getAttribute('href') === 'http://exemple.org/annexe');
-  ok('adresse sans https:// : pas de 🔗', ligne(2).querySelector('a') === null);
-  ok('lien vide : pas de 🔗', ligne(3).querySelector('a') === null);
-  ok('lien javascript: : pas de 🔗', ligne(6).querySelector('a') === null && !$('#contenu').innerHTML.includes('javascript:'));
-  const avant = FAUX_GRIST.curseur.length;
-  lien.addEventListener('click', (e) => e.preventDefault(), { once: true });   // le banc n'ouvre rien
-  lien.click();
-  await Banc.attendre(50);
-  ok('clic sur 🔗 : la ligne n\'est pas sélectionnée', FAUX_GRIST.curseur.length === avant
-    && !ligne(1).classList.contains('selectionnee'));
-  // Lien et pastilles alignés en colonnes : les 🔗 de deux lignes ont le même bord gauche
-  ok('🔗 alignés d\'une ligne à l\'autre', Math.abs(lien.getBoundingClientRect().left
-    - ligne(7).querySelector('a.element-lien').getBoundingClientRect().left) < 2);
+  // 4. La ligne est un vrai lien : https ou http seulement, nouvel onglet,
+  //    « ↗ » visible ; sans adresse sûre, un bouton qui ouvrira la fiche
+  const titre = (id) => ligne(id).querySelector('.element-titre');
+  const lien = titre(1);
+  ok('lien https : la ligne est un lien, nouvel onglet', lien.tagName === 'A' && lien.target === '_blank'
+    && lien.getAttribute('href') === 'https://docs.exemple.org/convention' && lien.rel.includes('noopener'));
+  ok('lien : « ↗ » visible après le titre', visible(ligne(1).querySelector('.element-fleche')));
+  ok('lien : adresse au survol', lien.title.includes('↗ Ouvrir : https://docs.exemple.org/convention'));
+  ok('lien http : lien aussi', titre(7).getAttribute('href') === 'http://exemple.org/annexe');
+  for (const [id, cas] of [[2, 'adresse sans https://'], [3, 'lien vide'], [6, 'lien javascript:']]) {
+    ok(`${cas} : pas de lien, pas de « ↗ »`, titre(id).tagName === 'BUTTON' && ligne(id).querySelector('a') === null
+      && ligne(id).querySelector('.element-fleche') === null);
+  }
+  ok('aucune adresse javascript: dans la page', !$('#contenu').innerHTML.includes('javascript:'));
+  // Le titre couvre toute la ligne, sauf ✏️ : on regarde ce qu'il y a SOUS la souris
+  const sous = (e, x, y) => document.elementFromPoint(e.left + e.width * x, e.top + e.height * y);
+  for (const id of [1, 3]) {
+    const cadre = ligne(id).getBoundingClientRect();
+    ok(`ligne ${id} : cliquable à gauche, au milieu et sur les pastilles`,
+      [0.01, 0.5, 0.8].every(x => sous(cadre, x, 0.5) === titre(id)),
+      [0.01, 0.5, 0.8].map(x => sous(cadre, x, 0.5)?.className).join(' | '));
+  }
+  const crayon = ligne(1).querySelector('.element-details');
+  ok('✏️ : visible, et au-dessus du lien', visible(crayon) && sous(crayon.getBoundingClientRect(), 0.5, 0.5) === crayon);
+  ok('✏️ : nommé pour les lecteurs d\'écran', crayon.getAttribute('aria-label') === 'Détails et modification : Convention de partenariat');
+  ok('✏️ alignés d\'une ligne à l\'autre', Math.abs(crayon.getBoundingClientRect().left
+    - ligne(5).querySelector('.element-details').getBoundingClientRect().left) < 2);
 
   // 5. Titre piégé : affiché comme du texte
   ok('titre piégé : texte, pas de HTML', ligne(6).querySelector('.element-titre').textContent.includes('<img')
@@ -80,16 +91,18 @@ Banc.lancer(async () => {
   await Banc.attendre(100);
   ok('titre piégé : rien exécuté', window.PIEGE === undefined);
 
-  // 6. Clic sur une ligne : curseur de Grist placé, ligne surlignée ;
-  //    Entrée au clavier aussi ; sélection venue de Grist
-  ligne(3).click();
+  // 6. Clic sur un lien : la ligne devient la ligne courante de Grist, sans
+  //    ouvrir la fiche ; sélection venue de Grist
+  let ouverts = 0;
+  document.addEventListener('click', (e) => {   // le banc n'ouvre aucun onglet
+    if (e.target.closest('a[target="_blank"]')) { ouverts++; e.preventDefault(); }
+  });
+  lien.click();
   await Banc.attendre(50);
-  ok('clic : curseur de Grist sur la ligne', FAUX_GRIST.curseur.at(-1) === 3);
-  ok('clic : ligne surlignée, une seule', ligne(3).classList.contains('selectionnee') && $$('.selectionnee').length === 1);
-  ligne(4).focus();
-  ligne(4).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-  await Banc.attendre(50);
-  ok('Entrée : curseur sur la ligne', FAUX_GRIST.curseur.at(-1) === 4 && ligne(4).classList.contains('selectionnee'));
+  ok('clic sur un lien : lien suivi', ouverts === 1);
+  ok('clic sur un lien : curseur de Grist sur la ligne', FAUX_GRIST.curseur.at(-1) === 1);
+  ok('clic sur un lien : ligne surlignée, une seule', ligne(1).classList.contains('selectionnee') && $$('.selectionnee').length === 1);
+  ok('clic sur un lien : la fiche reste fermée', !$('#fiche').classList.contains('open'));
   FAUX_GRIST.selectionner(2);
   await Banc.attendre(50);
   ok('sélection venue de Grist : surlignée', ligne(2).classList.contains('selectionnee') && $$('.selectionnee').length === 1);
