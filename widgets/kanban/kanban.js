@@ -2333,7 +2333,10 @@ async function openEditPanel(recordId) {
   if (!record) return;
   // Un clic sur une autre carte remplace le contenu de la fiche : on prévient
   // si des modifications de la carte affichée n'ont pas été sauvegardées.
-  if (STATE.editPanel.dirty && STATE.editPanel.recordId !== recordId) {
+  if (STATE.editPanel.dirty) {
+    // Même carte, recliquée à côté de sa fiche (ou par son ✏️) : la saisie en
+    // cours est gardée. Redessiner la fiche l'effacerait sans prévenir (#335).
+    if (STATE.editPanel.recordId === recordId) return;
     if (!Messages.abandonner('fiche')) return;
   }
   STATE.editPanel.recordId = recordId;
