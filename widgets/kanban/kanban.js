@@ -2497,6 +2497,8 @@ function optionsMenu(key, idsActuels) {
  *   reglages : selection, multiple, vide, valeurVide, surChoix (voir Fiche.menuChoix)
  *   selonVue : true dans « Nouvelle carte » (#186) : valeurs de la vue
  *              d'abord, puis un séparateur « Hors de la vue »
+ * Au-delà de Fiche.SEUIL_RECHERCHE valeurs (seuil commun avec la Galerie et
+ * la Liste), un champ de recherche s'ajoute en tête du menu (#227).
  */
 function menuChamp(ancre, key, idsActuels, { selonVue = false, ...reglages }) {
   let options = optionsMenu(key, idsActuels);
@@ -2504,6 +2506,7 @@ function menuChamp(ancre, key, idsActuels, { selonVue = false, ...reglages }) {
   if (selonVue) options = Filtres.rangerSelonVue(options, o => dansLaVue(STATE.mapping[key], o.libelle));
   return Fiche.menuChoix(ancre, {
     ...reglages,
+    recherche: true,
     options,
     attributs: REFS[key] ? attributsPourMenu(STATE.mapping[key], (v) => libelles.get(v)) : null,
   });

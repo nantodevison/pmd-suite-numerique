@@ -52,6 +52,11 @@
   const CLE_DISPOSITION = 'fiche-disposition';   // clé du choix mémorisé
   const DISPOSITIONS = ['cote', 'centre'];
 
+  // Seuil COMMUN à tous les widgets (Kanban, Galerie, Liste…) : au-delà de ce
+  // nombre de valeurs, un menu de choix propose un champ de recherche (#227).
+  // Une longue liste se parcourt mal. Repris par edition.js.
+  const SEUIL_RECHERCHE = 12;
+
   // Un seul « voile » (fond assombri derrière la fiche centrée) par page.
   let voile = null;
 
@@ -812,8 +817,12 @@
    *       detail:    (valeurOption) => morceaux }  voir dessinerAttributs
    *     Le menu porte alors en tête un bouton « Afficher (n) ▾ » qui déplie
    *     la liste des attributs à cocher, sans fermer le menu.
+   *   recherche : facultatif (#227). true → au-delà de SEUIL_RECHERCHE
+   *               options, un champ de saisie en tête du menu filtre les
+   *               lignes (voir ajouterRecherche). En deçà, rien ne change.
    */
-  function menuChoix(ancre, { options, selection = [], multiple = false, vide, valeurVide = '', surChoix, attributs = null }) {
+  function menuChoix(ancre, { options, selection = [], multiple = false, vide, valeurVide = '', surChoix,
+    attributs = null, recherche = false }) {
     const menu = ouvrirMenu(ancre);
     const choisis = new Set(selection);
     const lignes = (vide && !multiple) ? [{ valeur: valeurVide, libelle: vide, estVide: true }, ...options] : options;
@@ -838,8 +847,16 @@
     if (!lignes.length) {
       menu.appendChild(Object.assign(document.createElement('div'), { className: 'fiche-menu-vide', textContent: 'Aucun choix possible' }));
     }
+    // Lignes du menu, dans l'ordre, pour la recherche : { el, o } (o absent
+    // pour un séparateur)
+    const entrees = [];
     lignes.forEach(o => {
-      if (o.separateur) { menu.appendChild(separateurMenu(o.separateur)); return; }
+      if (o.separateur) {
+        const sep = separateurMenu(o.separateur);
+        menu.appendChild(sep);
+        entrees.push({ el: sep });
+        return;
+      }
       const item = document.createElement(multiple ? 'label' : 'button');
       item.className = 'fiche-menu-item' + (o.estVide ? ' fiche-menu-item-vide' : '');
       // Libellé (coupé par « … » s'il est trop long), puis attributs en gris
@@ -870,9 +887,73 @@
         details.push({ zone, valeur: o.valeur });
       }
       menu.appendChild(item);
+      entrees.push({ el: item, o });
     });
     if (attributs) redessinerDetails();
+    if (recherche && options.filter(o => !o.separateur).length > SEUIL_RECHERCHE) {
+      ajouterRecherche(menu, entrees, multiple);
+    }
     return menu;
+  }
+
+  /**
+   * Champ de recherche d'un menuChoix (#227), placé sous l'en-tête
+   * « Afficher ▾ » s'il y en a un. Il MASQUE les lignes qui ne
+   * correspondent pas, sans redessiner le menu : cases cochées, attributs
+   * et valeur actuelle restent tels quels.
+   *   - on cherche dans le libellé ET dans les attributs affichés à côté
+   *     (texte relu à chaque frappe : ils changent avec « Afficher ▾ ») ;
+   *   - même règle que les autres recherches (../_commun/recherche.js) :
+   *     sans majuscules ni accents, chaque mot saisi doit figurer ;
+   *   - l'option « — aucune — » reste toujours visible ;
+   *   - un séparateur (« Hors de la vue ») n'est gardé que s'il sépare
+   *     encore des lignes visibles (voir separateursUtiles) ;
+   *   - Entrée choisit la première ligne visible (en choix multiple : la
+   *     coche ou la décoche, puis vide le champ, comme menuRecherche).
+   */
+  function ajouterRecherche(menu, entrees, multiple) {
+    const saisie = document.createElement('input');
+    saisie.type = 'search';
+    saisie.className = 'fiche-menu-saisie';
+    saisie.placeholder = 'Rechercher…';
+    const aucun = Object.assign(document.createElement('div'),
+      { className: 'fiche-menu-vide', textContent: 'Aucun résultat', hidden: true });
+    // Après l'en-tête des attributs, avant la première ligne
+    const entete = menu.querySelector(':scope > .fiche-menu-entete');
+    menu.insertBefore(saisie, entete ? entete.nextSibling : menu.firstChild);
+    menu.appendChild(aucun);
+    menu.classList.add('fiche-menu-avec-saisie');
+
+    const options = entrees.filter(e => e.o);
+    function filtrer() {
+      options.forEach(e => {
+        e.el.hidden = !(e.o.estVide
+          || Recherche.correspond(saisie.value, Recherche.simplifier(e.el.textContent)));
+      });
+      // Séparateur utile : une ligne visible avant ET après lui (« — aucune — »,
+      // toujours visible, ne compte pas : elle n'appartient à aucun groupe)
+      entrees.forEach((e, i) => {
+        if (e.o) return;
+        const visible = (x) => x.o && !x.o.estVide && !x.el.hidden;
+        e.el.hidden = !(entrees.slice(0, i).some(visible) && entrees.slice(i + 1).some(visible));
+      });
+      aucun.hidden = options.some(e => !e.el.hidden && !e.o.estVide);
+    }
+
+    saisie.addEventListener('input', filtrer);
+    saisie.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      const premiere = options.find(e => !e.el.hidden && !e.o.estVide);
+      if (!premiere) return;
+      ev.preventDefault();
+      if (!multiple) { premiere.el.click(); return; }
+      const caseACocher = premiere.el.querySelector('input[type="checkbox"]');
+      caseACocher.checked = !caseACocher.checked;
+      caseACocher.dispatchEvent(new Event('change'));
+      saisie.value = '';
+      filtrer();
+    });
+    setTimeout(() => saisie.focus(), 0);
   }
 
   /** Ligne de séparation titrée d'un menu (#186), ex. « Hors de la vue ». */
@@ -1188,6 +1269,6 @@
     markdownVersHtml, markdownVersTexte, lienSur, champMarkdown, changerTailleImage,
     estNotepad, notepadVersMarkdown,
     menuChoix, menuDate, menuRecherche, fermerMenu, champTitre, dessinerAttributs,
-    installer, ouvrir, fermer, disposition,
+    installer, ouvrir, fermer, disposition, SEUIL_RECHERCHE,
   };
 })();
