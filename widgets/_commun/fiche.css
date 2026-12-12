@@ -130,6 +130,15 @@ button.fiche-pastille:hover { border-color: var(--accent, #667eea); }
   margin: 4px; padding: 6px 8px; font-family: inherit; font-size: 13px;
   border: 1.5px solid var(--border, #e2e8f0); border-radius: 6px;
 }
+/* Menu de choix avec recherche (#227, voir ajouterRecherche) : les lignes
+   masquées le restent malgré leur display: flex ; le champ reste en haut
+   quand on fait défiler la liste. */
+.fiche-menu [hidden] { display: none !important; }
+.fiche-menu-avec-saisie { min-width: 260px; }
+.fiche-menu-avec-saisie > .fiche-menu-saisie {
+  position: sticky; top: 0; z-index: 1; flex-shrink: 0;
+  background: var(--surface, #fff);
+}
 /* Menu de recherche (voir menuRecherche) : plus large, détail en gris à droite */
 .fiche-menu-recherche { width: 340px; max-width: calc(100vw - 16px); max-height: 320px; }
 .fiche-menu-libelle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

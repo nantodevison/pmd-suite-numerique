@@ -21,7 +21,7 @@ py tests/kanban/jouer.py --largeurs 1200 -v   # une largeur, toutes les lignes
 Le bilan s'affiche par scénario et par largeur (`BILAN 42 OK, 0 KO`), suivi des
 lignes en échec. Le code de sortie vaut 0 si tout est OK.
 
-## Ce qui est vérifié (411 vérifications par largeur)
+## Ce qui est vérifié (437 vérifications par largeur)
 
 | Scénario | Fonctions |
 |---|---|
@@ -33,6 +33,7 @@ lignes en échec. Le code de sortie vaut 0 si tout est OK.
 | `fiche-epic` | EPIC modifiable depuis la fiche : changer, retirer (« — aucun — »), choisir s'il manque, EPIC d'un autre projet affiché et toujours proposé ; avis « la carte sera masquée par la vue » (EPIC, statut), menu rangé « Hors de la vue », rappel dans le message de confirmation, pas d'alerte pour une carte déjà hors de la vue ni pour une colonne calculée |
 | `attributs-filtre` | Panneau des filtres compacté et bouton « Afficher ▾ » (#226, étape 1) |
 | `attributs-menus` | Attributs dans les menus de la fiche et de « Nouvelle carte », colonnes masquées reçues (#226, étape 2) |
+| `recherche-menus` | Recherche dans les menus de références (#227) : seuil commun `Fiche.SEUIL_RECHERCHE`, pas de champ sous le seuil (EPIC), champ sous « Afficher ▾ » et actif à l'ouverture (Assigné à, 14 personnes inventées), majuscules et accents ignorés, « Aucun résultat », recherche dans l'attribut affiché, Entrée qui coche et vide le champ, Échap, « Nouvelle carte » ; dans le module : « — aucune — » toujours proposé, séparateur « Hors de la vue » masqué s'il ne sépare plus rien, valeur actuelle mise en évidence, Entrée en choix simple, rien de changé sans l'option `recherche` |
 | `nouvelle-carte-vue` | « Nouvelle carte » d'après la vue (#186) : règles de `_commun/filtres.js` vérifiées sur le module (préremplissage, dans la vue, filtres non respectés, rangement, `Colonnes.valeurAEcrire`) ; dans le Kanban : sans filtre rien ne change, EPIC prérempli, colonne hors formulaire préremplie et annoncée, menu EPIC rangé avec « Hors de la vue », alerte qui suit les choix, valeurs écrites, filtre à plusieurs valeurs, listes Priorité en deux groupes, « n'est pas » |
 | `filtres` | Règle des filtres de `_commun/filtres.js` (#191), vérifiée directement sur le module : est / n'est pas, `(vide)`, listes, valeurs proposées et leur ordre, copie et signature des vues, attributs (listes de références, désaccords, couleurs), mémoire des attributs ; dans le Kanban, « 👤 Moi » (#202) ; panneau commun dans « Gérer la vue » : choix dans l'ordre de Grist et à leur couleur (#236), cocher, est / n'est pas, étiquette, supprimer |
 | `filtres-ou` | Filtre sur plusieurs colonnes réunies par « ou » (#281) : règles du module (est, n'est pas, `(vide)`, valeurs réunies comptées une fois par ligne, copie, signature inchangée pour les anciens filtres, pas de préremplissage, avis jugé seulement si la carte donne toutes les colonnes) ; dans le Kanban, « ＋ ou » visible, grisé sans colonne de même nature, liste « ou » limitée à la même nature, cartes filtrées, étiquette, ✕ qui garde les valeurs, première colonne changée qui repart de zéro, choix réunis dans l'ordre de Grist, « 👤 Moi », avis de « Nouvelle carte » |

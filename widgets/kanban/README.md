@@ -304,6 +304,12 @@ grandit. C'est possible à trois endroits, avec le même réglage :
 - la fenêtre **Nouvelle carte**, où EPIC et Assigné à sont des pastilles qui
   ouvrent ce même menu (une liste déroulante ne peut montrer que du texte).
 
+Au-delà de **12 valeurs** (seuil commun avec la Galerie et la Liste), ces menus
+ont un champ **Rechercher…** en tête, actif dès l'ouverture : il garde les
+valeurs dont le nom ou les attributs affichés contiennent tous les mots tapés,
+sans tenir compte des majuscules ni des accents. **Entrée** choisit la première
+valeur trouvée ; pour Assigné à, elle la coche (ou la décoche) et vide le champ,
+pour enchaîner. « — aucun — » reste toujours proposé.
 
 - **Proposer un attribut** : dans la table du Kanban, ajoutez la colonne avec le
   menu de Grist « ajouter une colonne depuis la référence » (sa formule est

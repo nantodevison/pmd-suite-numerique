@@ -53,8 +53,9 @@
   // dont la pastille se modifie d'un clic.
   const TYPES_MODIFIABLES = ['Choice', 'ChoiceList', 'Ref', 'RefList', 'Bool', 'Date'];
   // Au-delà de ce nombre de lignes visées, le menu d'une référence devient un
-  // champ de recherche : une longue liste se parcourt mal.
-  const SEUIL_RECHERCHE = 12;
+  // champ de recherche : une longue liste se parcourt mal. Seuil commun à
+  // tous les widgets, défini dans fiche.js (#227).
+  const SEUIL_RECHERCHE = Fiche.SEUIL_RECHERCHE;
 
   /** Date reçue de Grist (Date, secondes ou texte) → « AAAA-MM-JJ » ('' si aucune). Même règle que le Kanban. */
   function dateVersIso(v) {
