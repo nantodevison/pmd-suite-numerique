@@ -60,19 +60,38 @@
   /** Valeur qui représente une cellule vide (jamais produite par une vraie valeur). */
   const VIDE = '';
   const LIBELLE_VIDE = '(vide)';
+  // Valeur d'une cellule en erreur (#303), même libellé que sa pastille
+  // (../_commun/pastilles.js). Comme « (vide) », elle se filtre mais ne
+  // préremplit jamais une nouvelle carte.
+  const INVALIDE = '⚠️ invalide';
+
+  /**
+   * Une cellule en erreur (ex. référence vers une ligne qui n'existe plus)
+   * arrive soit « encodée » : ['E', 'InvalidTypedValue', 'Ref:Projets', 99],
+   * soit comme un objet { name, message }. Même règle que Pastilles.estErreur,
+   * recopiée ici : filtres.js ne dépend pas de pastilles.js.
+   */
+  function estErreur(v) {
+    if (Array.isArray(v)) return v[0] === 'E';
+    return Boolean(v) && typeof v === 'object' && !(v instanceof Date)
+      && typeof v.name === 'string' && 'message' in v;
+  }
 
   /**
    * Valeurs d'une cellule, nettoyées, sous forme de liste ([] = cellule vide).
    * Rend équivalentes les valeurs dont le sens est le même :
    *   null, '', '   ', [] et 0 (référence vide) → [] ;
-   *   ' Alice  Durand ' → 'Alice Durand' (espaces en trop retirés).
+   *   ' Alice  Durand ' → 'Alice Durand' (espaces en trop retirés) ;
+   *   cellule en erreur, ou élément en erreur d'une liste → '⚠️ invalide'
+   *   (sans ce test, la liste ['E', 'InvalidTypedValue', …] serait lue
+   *   comme quatre fausses valeurs, #303).
    * Les majuscules sont conservées : deux choix « Fait » et « fait » restent distincts.
    */
   function valeursCellule(valeur) {
-    const brutes = Array.isArray(valeur) ? valeur : [valeur];
+    const brutes = Array.isArray(valeur) && !estErreur(valeur) ? valeur : [valeur];
     const propres = brutes
       .filter(v => v !== null && v !== undefined && v !== 0)
-      .map(v => String(v).replace(/\s+/g, ' ').trim())
+      .map(v => estErreur(v) ? INVALIDE : String(v).replace(/\s+/g, ' ').trim())
       .filter(v => v !== '');
     return [...new Set(propres)];
   }
@@ -337,7 +356,7 @@
     (filtres || []).forEach(f => {
       if (f.op !== 'est' || f.col in resultat || colonnesDe(f).length > 1) return;
       const valeurs = remplacer(f.valeurs);
-      if (valeurs.length === 1 && valeurs[0] !== VIDE) resultat[f.col] = valeurs[0];
+      if (valeurs.length === 1 && valeurs[0] !== VIDE && valeurs[0] !== INVALIDE) resultat[f.col] = valeurs[0];
     });
     return resultat;
   }
@@ -831,7 +850,7 @@
 
   // Seul objet rendu visible au reste de la page.
   window.Filtres = {
-    VIDE, LIBELLE_VIDE,
+    VIDE, LIBELLE_VIDE, INVALIDE,
     valeursCellule, colonnesDe, natureColonne, ligneRespecte, valeursProposees, valeursAbsentes, copier, signature,
     texteAttribut, morceauxParValeur, texteMorceaux, memoireAttributs,
     valeursAPreremplir, valeurDansLaVue, filtresNonRespectes, rangerSelonVue, dessinerAvisVue, HORS_VUE,

@@ -11,6 +11,17 @@ Banc.lancer(async () => {
     F.valeursCellule([' Alice  Durand ', 'Alice Durand', 'Bruno']).join('|') === 'Alice Durand|Bruno',
     F.valeursCellule([' Alice  Durand ', 'Alice Durand', 'Bruno']).join('|'));
   ok('majuscules conservées', F.valeursCellule(['Fait', 'fait']).length === 2);
+  // Cellule en erreur (#303) : encodée ['E', …] ou objet { name, message } →
+  // une seule valeur « ⚠️ invalide », jamais découpée en morceaux
+  const erreur = ['E', 'InvalidTypedValue', 'Ref:Projets', 99];
+  ok('#303 : référence en erreur → « ⚠️ invalide »',
+    F.valeursCellule(erreur).join('|') === F.INVALIDE && F.INVALIDE === '⚠️ invalide', F.valeursCellule(erreur).join('|'));
+  ok('#303 : erreur sous forme d\'objet → « ⚠️ invalide »',
+    F.valeursCellule({ name: 'InvalidTypedValue', message: 'x' }).join('|') === F.INVALIDE);
+  ok('#303 : liste avec un élément en erreur → nom + « ⚠️ invalide »',
+    F.valeursCellule(['Alice', erreur]).join('|') === 'Alice|⚠️ invalide', F.valeursCellule(['Alice', erreur]).join('|'));
+  ok('#303 : « ⚠️ invalide » ne préremplit pas une nouvelle carte',
+    Object.keys(F.valeursAPreremplir([{ col: 'Projet', op: 'est', valeurs: [F.INVALIDE] }])).length === 0);
 
   // ── Règle ──
   const ligne = { Priorite: 'Haute', qui_: ['Alice Durand', 'Bruno'], EPIC: null };
