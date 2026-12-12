@@ -26,6 +26,7 @@ La sécurité passe **avant tout le reste** (fonctionnalité, délai, confort), 
 | `espaces/<document>/` | Schéma de chaque document Grist (`grist_schema.py`, export du code Grist, sans données) : référence pour les noms de tables et de colonnes |
 | `projets/<projet>/` | Ce qui est propre à un projet, hors widgets : README (besoin, widgets utilisés), modèles Docs, archives |
 | `images/` | Images publiées par la synchronisation (URL déjà utilisées dans Grist : ne pas déplacer) |
+| `FEUILLE_DE_ROUTE.md`, `DECISIONS.md` | Feuille de route (lue en début de séance, avec les décisions récentes) et historique des décisions plus anciennes (non lu en début de séance : le consulter par recherche de mot-clé avant de revenir sur un choix) |
 | `tests/<widget>/` | Banc d'essai d'un widget : faux Grist, scénarios, lanceur (`py tests/kanban/jouer.py`, `py tests/galerie/jouer.py`, `py tests/page/jouer.py`, `py tests/interactions/jouer.py`) ; moteur commun dans `tests/_commun/` ; données inventées uniquement. Un changement de `widgets/_commun/` se vérifie avec le banc de **chaque** widget |
 
 Le document Grist principal est `espaces/gestion-projets/` : un espace unique (gestion de projet, CRM, retours utilisateurs, valorisation, écoute client) organisé autour de la table `Projets2`. Les projets (Valorisation, Écoute client, Observatoire des trafics…) sont des **lignes** de `Projets2`, pas des documents séparés.
@@ -84,6 +85,6 @@ serveur: https://grist.numerique.gouv.fr
 document: env:GRIST_KANBAN_DOC_ID  # identifiant gardé dans le .env (dépôt public)
 table: Taches
 projet: 15                         # Kanban
-qui_par_defaut: 20                 # Martin Schoreisz
+qui_par_defaut: 20                 # responsable du dépôt
 statuts_ouverts: 🖐️ À faire, ♻️ En cours
 statuts_termines: ✅ Fait, ❌ Annulé, 🗃️ Archivé

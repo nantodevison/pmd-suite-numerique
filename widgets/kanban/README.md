@@ -109,7 +109,7 @@ Tant qu'aucun projet n'est choisi, le Kanban affiche toutes les tâches, signale
 On peut relier le Kanban à un autre widget de la **même page Grist**, par
 exemple une Page qui montre un projet, avec « Sélectionner par ». La liaison
 de Grist ne relie que des widgets d'une même page : un Kanban placé sur une
-sous-page, comme dans le MVP d'Andrea, n'est pas concerné.
+sous-page, comme dans le MVP de la Page et des Interactions, n'est pas concerné.
 
 **C'est toujours le projet choisi dans ⚙ qui commande.** La liaison ne fait
 que réduire les cartes que Grist envoie au Kanban. Le projet de ⚙ sert à bien
