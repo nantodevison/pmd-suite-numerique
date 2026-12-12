@@ -46,8 +46,24 @@ Banc.lancer(async () => {
     `${toast.getBoundingClientRect().bottom} / ${piedFiche.getBoundingClientRect().top}`);
   document.getElementById('edit-panel').classList.remove('fiche-centre');
 
-  // ── Fermer sans sauvegarder demande confirmation ──
+  // ── Recliquer sur la MÊME carte, fiche sur le côté : saisie gardée (#335) ──
+  // Par la carte elle-même, puis par son bouton ✏️ : aucune question, la
+  // modification en attente reste à sauvegarder.
   changerDepuisMenu('priorite', 'Basse');
+  const questionsAvant = Banc.confirmations.length;
+  document.querySelector('.card[data-id="1"]').click();
+  await attendre(100);
+  ok('même carte recliquée : saisie gardée', STATE.editPanel.fields.priorite === 'Basse',
+    JSON.stringify(STATE.editPanel.fields));
+  document.querySelector('.card[data-id="1"] .card-edit-btn').click();
+  await attendre(100);
+  ok('✏️ de la même carte : saisie gardée', STATE.editPanel.fields.priorite === 'Basse',
+    JSON.stringify(STATE.editPanel.fields));
+  ok('même carte : toujours à sauvegarder, sans question', STATE.editPanel.dirty
+    && !document.getElementById('edit-save-btn').disabled
+    && Banc.confirmations.length === questionsAvant);
+
+  // ── Fermer sans sauvegarder demande confirmation ──
   Banc.repondre(false);
   closeEditPanel();
   ok('fermer une fiche modifiée demande confirmation', (Banc.confirmations.at(-1) || '') === Messages.QUESTIONS.fiche);
