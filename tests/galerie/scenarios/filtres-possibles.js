@@ -23,8 +23,19 @@ Banc.lancer(async () => {
   colonne.dispatchEvent(new Event('change'));
   await attendre(100);   // la table des projets est relue (promesse)
 
-  // NB : la carte 4 a une référence en erreur, dont les morceaux (« E »…)
-  // sont aussi proposés (défaut antérieur, hors #302) : on ne regarde que les projets.
+  // La carte 4 a une référence en erreur (['E', 'InvalidTypedValue', …]) :
+  // elle est rangée sous « ⚠️ invalide », pas découpée en morceaux (#303)
+  const noms = lignes().map(nom);
+  ok('#303 : aucun morceau d\'erreur proposé (« E », « InvalidTypedValue », « Ref:Projets », « 99 »)',
+    !noms.some(n => ['E', 'InvalidTypedValue', 'Ref:Projets', '99'].includes(n)), noms.join('|'));
+  ok('#303 : « ⚠️ invalide » proposé, 1 carte',
+    ligne('⚠️ invalide')?.querySelector('.filtre-valeur-nb').textContent === '1', noms.join('|'));
+  ligne('⚠️ invalide')?.querySelector('input').click();
+  await attendre(50);
+  ok('#303 : « Projet est ⚠️ invalide » : la carte 4 seule', cartes() === '4', cartes());
+  ligne('⚠️ invalide')?.querySelector('input').click();
+  await attendre(50);
+
   const vrais = ['Atelier', 'Vitrine', 'Chantier'];
   const projetsProposes = () => lignes().map(nom).filter(n => vrais.includes(n)).join('|');
   ok('projets : ceux des cartes, puis « Chantier »', projetsProposes() === 'Atelier|Vitrine|Chantier', projetsProposes());
