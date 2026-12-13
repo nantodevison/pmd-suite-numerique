@@ -182,7 +182,21 @@ let _dernierEnvoi = 0;
 // associations (constaté en production, #239). completerLignes ajoute les
 // autres, dont les filtres, le tri, le regroupement et les attributs ont
 // besoin. L'option reste demandée : elle ne coûte rien.
-grist.onRecords(async (lignes, colonnes) => {
+// Dernier envoi de Grist (lignes, colonnes), rejoué au retour dans la
+// Galerie si la structure du document a changé entre-temps (#234).
+let _dernierRecu = null;
+
+grist.onRecords(recevoirLignes, { includeColumns: 'normal' });
+
+// Retour dans la Galerie (clic dans son cadre, onglet réaffiché) : une
+// colonne a pu changer dans Grist (choix, couleur, libellé). Si la structure
+// relue diffère, on refait l'affichage avec le dernier envoi (#234).
+Colonnes.surRetour(async () => {
+  if (_dernierRecu && await chargerInfosColonnes()) await recevoirLignes(..._dernierRecu);
+});
+
+async function recevoirLignes(lignes, colonnes) {
+  _dernierRecu = [lignes, colonnes];
   const envoi = ++_dernierEnvoi;
   ETAT.colonnes = colonnes;
   try {
@@ -204,7 +218,7 @@ grist.onRecords(async (lignes, colonnes) => {
   // nouvelles valeurs (par exemple juste après une sauvegarde). Pas pendant
   // la consultation d'un objet lié (#240) : elle remplacerait l'objet par la carte.
   if (ETAT.fiche.id !== null && !ficheModifiee() && !ETAT.fiche.consultation) remplirFiche(ETAT.fiche.id);
-}, { includeColumns: 'normal' });
+}
 
 // Réglages du widget, enregistrés dans le document Grist (grist.setOption) :
 // chaque Galerie (EPICs, OKR…) garde les siens.
@@ -238,16 +252,22 @@ grist.onRecord((ligne) => {
 
 /**
  * Lit la structure du document (libellés, types, formules, couleurs des
- * choix : ../_commun/colonnes.js), une fois par table affichée.
+ * choix : ../_commun/colonnes.js) selon la règle commune de relecture
+ * (#234) : relue si elle date de plus de 10 s, et alors seulement si elle a
+ * changé, les colonnes du tri et des filtres sont recalculées et l'identité
+ * « 👤 Moi » relue. Renvoie true si la structure a changé.
  * Les noms des références n'ont pas à être lus : Grist les envoie déjà.
  */
 async function chargerInfosColonnes() {
   const table = await grist.getTable().getTableId();
   if (table !== ETAT.table) { ETAT.table = table; ETAT.doc = null; ETAT.refMoi = null; }
-  if (!ETAT.doc) {
-    ETAT.doc = await Colonnes.lireDocument();
+  const { doc, change } = await Colonnes.documentAJour(ETAT.doc);
+  ETAT.doc = doc;
+  if (change) {
     preparerColonnesFiltrables();
+    ETAT.refMoi = null;   // relue juste après dans recevoirLignes (#297)
   }
+  return change;
 }
 
 /**

@@ -34,6 +34,70 @@ Banc.lancer(async () => {
   ok('couleur du choix réglée dans Grist', haute && haute.fond === '#FECACA' && haute.texte === '#7F1D1D', JSON.stringify(haute));
   ok('choix sans couleur : aucun style', styleChoix('Priorite', 'Basse') === null);
 
+  // ── Relecture commune (#234) : au plus toutes les 10 s, à chaque envoi de
+  // Grist et au retour dans le widget ; redessin seulement si elle a changé ──
+  const cols = FAUX_GRIST.meta._grist_Tables_column;
+  const iPrio = cols.colId.findIndex((c, i) => c === 'Priorite' && cols.parentId[i] === 1);
+  const vieillir = () => { DOC.luLe -= Colonnes.AGE_MAX + 1000; };   // comme si 10 s étaient passées
+  const revenir = async () => { window.dispatchEvent(new Event('focus')); await attendre(200); };
+
+  FAUX_GRIST.lectures.length = 0;
+  FAUX_GRIST.renvoyer();
+  await attendre(200);
+  ok('#234 : nouvel envoi avant 10 s : structure non relue', nb('_grist_Tables_column') === 0, FAUX_GRIST.lectures.join());
+
+  // Dans Grist : choix « Urgente » ajouté, « Haute » passe en bleu
+  cols.widgetOptions[iPrio] = JSON.stringify({ choices: ['Urgente', 'Haute', 'Moyenne', 'Basse'],
+    choiceOptions: { Haute: { fillColor: '#BFDBFE', textColor: '#1E3A8A' } } });
+  await revenir();
+  ok('#234 : retour avant 10 s : structure non relue', nb('_grist_Tables_column') === 0 && styleChoix('Priorite', 'Haute')?.fond === '#FECACA');
+
+  vieillir();
+  await revenir();
+  ok('#234 : retour après 10 s : structure relue une fois', nb('_grist_Tables_column') === 1, FAUX_GRIST.lectures.join());
+  ok('#234 : nouvelle couleur de « Haute »', styleChoix('Priorite', 'Haute')?.fond === '#BFDBFE', JSON.stringify(styleChoix('Priorite', 'Haute')));
+  ok('#234 : choix « Urgente » connu, dans l\'ordre de Grist', (STATE.choix.Priorite || []).join() === 'Urgente,Haute,Moyenne,Basse', String(STATE.choix.Priorite));
+  ok('#234 : références recalculées', nomAffiche('epic', 2) === 'Préparer la démonstration');
+
+  // Envoi de Grist après 10 s : structure relue
+  vieillir();
+  FAUX_GRIST.lectures.length = 0;
+  FAUX_GRIST.renvoyer();
+  await attendre(200);
+  ok('#234 : envoi après 10 s : structure relue', nb('_grist_Tables_column') === 1, FAUX_GRIST.lectures.join());
+
+  // Retour après 10 s, structure inchangée : relue, mais tableau non redessiné
+  let dessins = 0;
+  const dessinerVraiment = window.renderBoard;
+  window.renderBoard = (...args) => { dessins++; return dessinerVraiment(...args); };
+  vieillir();
+  await revenir();
+  ok('#234 : structure inchangée : tableau non redessiné', dessins === 0, `${dessins} dessin(s)`);
+  cols.label[iPrio] = 'Importance';   // libellé changé dans Grist
+  vieillir();
+  await revenir();
+  ok('#234 : libellé changé : tableau redessiné une fois', dessins === 1, `${dessins} dessin(s)`);
+  // (le Kanban ajoute le nom de son champ quand le libellé Grist diffère)
+  ok('#234 : nouveau libellé dans le tri', STATE.colonnesTriables.find(c => c.colId === 'Priorite')?.label === 'Importance (Priorité)',
+    JSON.stringify(STATE.colonnesTriables.find(c => c.colId === 'Priorite')));
+  window.renderBoard = dessinerVraiment;
+
+  // Deux retours simultanés (clic et onglet réaffiché) : une seule lecture
+  vieillir();
+  FAUX_GRIST.lectures.length = 0;
+  window.dispatchEvent(new Event('focus'));
+  window.dispatchEvent(new Event('focus'));
+  await attendre(200);
+  ok('#234 : deux retours simultanés : une seule lecture', nb('_grist_Tables_column') === 1, FAUX_GRIST.lectures.join());
+
+  // Relecture impossible : l'ancienne structure est gardée, sans erreur
+  vieillir();
+  FAUX_GRIST.structureIllisible = true;
+  await revenir();
+  ok('#234 : relecture impossible : ancienne structure gardée', DOC && styleChoix('Priorite', 'Haute')?.fond === '#BFDBFE'
+    && STATE.colonnesFiltrables.length > 0);
+  FAUX_GRIST.structureIllisible = false;
+
   // ── Fraîcheur : un EPIC créé dans Grist apparaît à l'ouverture d'une fiche ──
   const e = FAUX_GRIST.donnees.EPICs;
   e.id.push(4); e.Nom.push('Tester le banc'); e.Priorite.push('Then'); e.Phase.push('Cadrage'); e.Projet.push(15);

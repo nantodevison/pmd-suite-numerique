@@ -144,4 +144,6 @@
     rappels.options({ projetKanban: 15, ...options });
     rappels.records(records, null, 'Taches');
   };
+  // Renvoie les cartes seules, comme Grist après un changement de données (#234)
+  window.FAUX_GRIST.renvoyer = () => rappels.records(records, null, 'Taches');
 })();
