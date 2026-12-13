@@ -27,7 +27,7 @@ La sécurité passe **avant tout le reste** (fonctionnalité, délai, confort), 
 | `projets/<projet>/` | Ce qui est propre à un projet, hors widgets : README (besoin, widgets utilisés), modèles Docs, archives |
 | `images/` | Images publiées par la synchronisation (URL déjà utilisées dans Grist : ne pas déplacer) |
 | `FEUILLE_DE_ROUTE.md`, `DECISIONS.md` | Feuille de route (lue en début de séance, avec les décisions récentes) et historique des décisions plus anciennes (non lu en début de séance : le consulter par recherche de mot-clé avant de revenir sur un choix) |
-| `tests/<widget>/` | Banc d'essai d'un widget : faux Grist, scénarios, lanceur (`py tests/kanban/jouer.py`, `py tests/galerie/jouer.py`, `py tests/page/jouer.py`, `py tests/interactions/jouer.py`) ; moteur commun dans `tests/_commun/` ; données inventées uniquement. Un changement de `widgets/_commun/` se vérifie avec le banc de **chaque** widget |
+| `tests/<widget>/` | Banc d'essai d'un widget : faux Grist, scénarios, lanceur (`py tests/kanban/jouer.py`, `py tests/galerie/jouer.py`, `py tests/page/jouer.py`, `py tests/interactions/jouer.py`, `py tests/liste/jouer.py`) ; moteur commun dans `tests/_commun/` ; données inventées uniquement. Un changement de `widgets/_commun/` se vérifie avec le banc de **chaque** widget |
 
 Le document Grist principal est `espaces/gestion-projets/` : un espace unique (gestion de projet, CRM, retours utilisateurs, valorisation, écoute client) organisé autour de la table `Projets2`. Les projets (Valorisation, Écoute client, Observatoire des trafics…) sont des **lignes** de `Projets2`, pas des documents séparés.
 
