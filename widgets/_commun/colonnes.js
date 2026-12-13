@@ -33,6 +33,16 @@
    (structure, et tables lues ensuite par lireLignes / lireReference). Pour
    voir les changements faits depuis dans Grist, relire avec lireDocument.
 
+   RÈGLE COMMUNE DE RELECTURE (#234) : Grist ne prévient pas un widget quand
+   une colonne change (choix ajouté, couleur, libellé). Chaque widget appelle
+   donc documentAJour à chaque envoi de Grist (onRecords) et quand on revient
+   dans le widget (surRetour) ; la structure n'est relue que si sa dernière
+   lecture date de plus de AGE_MAX (10 s), et le widget ne redessine que si
+   elle a changé :
+     const { doc, change } = await Colonnes.documentAJour(ETAT.doc);
+     ETAT.doc = doc;  if (change) …redessiner…
+     Colonnes.surRetour(() => …même chose…);
+
    BON À SAVOIR : Grist envoie aux widgets (onRecords) les références sous
    leur NOM affiché, mais attend leur NUMÉRO de ligne pour les écrire ;
    lireReference donne la correspondance entre les deux. fetchTable, lui,
@@ -147,7 +157,60 @@
       // colSource : la colonne d'origine (ses choix et leurs couleurs, #184)
       if (source) c.rapportee = { colRef, via: reference.libelle, attribut: source.libelle, colSource };
     });
+    // Pour documentAJour (#234) : heure de la lecture, et « empreinte » de la
+    // structure (tout ce qui a été lu, en texte) pour savoir si elle a changé.
+    doc.luLe = Date.now();
+    doc.empreinte = JSON.stringify(parTable);
     return doc;
+  }
+
+  /* ── Relecture de la structure (#234) ─────────────────────────── */
+
+  // Âge au-delà duquel documentAJour relit la structure (en millisecondes) :
+  // assez court pour voir vite un changement, assez long pour ne pas relire
+  // à chaque envoi quand Grist en enchaîne plusieurs.
+  const AGE_MAX = 10000;
+
+  // Lecture en cours : deux demandes simultanées (retour dans le widget et
+  // envoi de Grist) n'en font qu'une.
+  let _lectureEnCours = null;
+
+  /**
+   * Structure à jour : `ancien` s'il a moins de AGE_MAX, sinon une nouvelle
+   * lecture. `change` dit si le widget doit redessiner (première lecture, ou
+   * structure différente de l'ancienne).
+   * Si la relecture échoue alors qu'on avait déjà une structure, on garde
+   * l'ancienne (change: false) : mieux vaut des couleurs un peu anciennes
+   * qu'un widget sans couleurs. Sans ancienne structure, l'erreur remonte.
+   * @param {Document|null} ancien - structure actuelle du widget
+   * @returns {Promise<{doc: Document, change: boolean}>}
+   */
+  async function documentAJour(ancien) {
+    if (ancien && Date.now() - ancien.luLe < AGE_MAX) return { doc: ancien, change: false };
+    if (!_lectureEnCours) _lectureEnCours = lireDocument().finally(() => { _lectureEnCours = null; });
+    try {
+      const doc = await _lectureEnCours;
+      return { doc, change: !ancien || doc.empreinte !== ancien.empreinte };
+    } catch (err) {
+      if (!ancien) throw err;
+      console.warn('Colonnes – relecture de la structure impossible, ancienne gardée :', err);
+      return { doc: ancien, change: false };
+    }
+  }
+
+  /**
+   * Appelle `rappel` quand on revient dans le widget : clic dans son cadre
+   * (focus), ou onglet du navigateur de nouveau affiché. C'est le moment
+   * typique d'un changement de structure : on modifie une colonne dans Grist,
+   * puis on reclique dans le widget. Une erreur du rappel est seulement notée.
+   */
+  function surRetour(rappel) {
+    const lancer = () => Promise.resolve().then(rappel)
+      .catch(err => console.warn('Colonnes – relecture au retour impossible :', err));
+    window.addEventListener('focus', lancer);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') lancer();
+    });
   }
 
   /** Structure du document lue par lireDocument : on l'interroge sans appel à Grist. */
@@ -384,5 +447,6 @@
   window.Colonnes = {
     lireDocument, lireLignes, lireReference, valeurAEcrire, decoderListe, convertisseur,
     completerLignes, decrireTable, valeursPossibles,
+    documentAJour, surRetour, AGE_MAX,
   };
 })();

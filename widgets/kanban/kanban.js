@@ -255,7 +255,14 @@ grist.onRecords((records, _mappings, tableId) => {
     const rec = STATE.records.find(r => r.id === STATE.editPanel.recordId);
     if (rec) populateEditPanel(rec);
   });
+
+  // Structure du document relue si elle date de plus de 10 s (#234)
+  structureAJour().catch(err => console.warn('Kanban – relecture de la structure impossible :', err));
 }, { includeColumns: 'normal' });
+
+// Retour dans le Kanban (clic dans son cadre, onglet réaffiché) : une colonne
+// a pu changer dans Grist entre-temps (#234).
+Colonnes.surRetour(structureAJour);
 
 grist.onRecord((record) => {
   STATE.selectedId = record ? record.id : null;
@@ -2915,12 +2922,15 @@ function onColumnDrop(e) {
    document (table visée, colonne affichée) puis la liste {id, nom} de
    toutes les lignes visées (Colonnes.lireReference). */
 
-/** (Re)lit la structure du document, puis REFS pour les champs EPIC, Assigné à et Projet. */
-async function assurerReferences() {
+/**
+ * (Re)lit la structure du document, puis REFS pour les champs EPIC, Assigné à et Projet.
+ * @param {Object} [doc] - structure déjà lue (structureAJour, #234) : pas de nouvelle lecture
+ */
+async function assurerReferences(doc = null) {
   await _tableNamePret; // le nom réel de la table doit être connu
   REFS.epic = REFS.assigne = REFS.projet = null;
   try {
-    DOC = await Colonnes.lireDocument();
+    DOC = doc || await Colonnes.lireDocument();
   } catch (err) {
     // En cas d'échec, le widget garde le comportement de la version d'origine
     DOC = null;
@@ -2954,6 +2964,24 @@ async function assurerReferences() {
       console.error('Kanban – lien EPIC → projet introuvable:', err);
     }
   }
+}
+
+/**
+ * Règle commune de relecture de la structure (#234, ../_commun/colonnes.js) :
+ * appelée à chaque envoi de Grist et au retour dans le Kanban. La structure
+ * n'est relue que si elle date de plus de 10 s ; si elle a changé (choix
+ * ajouté, couleur, libellé…), les références, les colonnes du tri et des
+ * filtres sont recalculées et le tableau redessiné.
+ * Sans structure (pas encore lue, ou illisible), rien à faire : le
+ * chargement (onOptions) et l'ouverture d'une fiche la lisent.
+ */
+async function structureAJour() {
+  if (!DOC) return;
+  const { doc, change } = await Colonnes.documentAJour(DOC);
+  if (!change) return;
+  await assurerReferences(doc);
+  await chargerColonnesFiltrables();
+  renderBoard();
 }
 
 /**

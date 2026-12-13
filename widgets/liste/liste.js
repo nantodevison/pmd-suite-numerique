@@ -134,7 +134,21 @@ const _identitePrete = (async () => {
 // la structure pour le précédent, seul le plus récent est affiché.
 let _dernierEnvoi = 0;
 
-grist.onRecords(async (lignes, colonnes) => {
+// Dernier envoi de Grist (lignes, colonnes), rejoué au retour dans la Liste
+// si la structure du document a changé entre-temps (#234).
+let _dernierRecu = null;
+
+grist.onRecords(recevoirLignes);
+
+// Retour dans la Liste (clic dans son cadre, onglet réaffiché) : une colonne
+// a pu changer dans Grist (choix, couleur, libellé). Si la structure relue
+// diffère, on refait l'affichage avec le dernier envoi (#234).
+Colonnes.surRetour(async () => {
+  if (_dernierRecu && await chargerStructure()) await recevoirLignes(..._dernierRecu);
+});
+
+async function recevoirLignes(lignes, colonnes) {
+  _dernierRecu = [lignes, colonnes];
   const envoi = ++_dernierEnvoi;
   try {
     await chargerStructure();
@@ -151,7 +165,7 @@ grist.onRecords(async (lignes, colonnes) => {
   ETAT.lignes = completes;
   afficher();
   rafraichirFiche();
-});
+}
 
 // Réglages du widget, enregistrés dans le document Grist (grist.setOption) :
 // chaque Liste garde les siens.
@@ -177,17 +191,22 @@ grist.onRecord((ligne) => {
 });
 
 /**
- * Lit la structure du document (../_commun/colonnes.js), une fois par
- * table, et en tire les colonnes du tri et des filtres.
+ * Lit la structure du document (../_commun/colonnes.js) selon la règle
+ * commune de relecture (#234) : relue si elle date de plus de 10 s ; si
+ * elle a changé, les colonnes du tri et des filtres sont recalculées.
+ * Renvoie true si la structure a changé.
  */
 async function chargerStructure() {
   const table = await grist.getTable().getTableId();
   if (table !== ETAT.table) { ETAT.table = table; ETAT.doc = null; }
-  if (ETAT.doc) return;
-  ETAT.doc = await Colonnes.lireDocument();
-  const colonnes = Colonnes.decrireTable(ETAT.doc, ETAT.table);
-  ETAT.colonnesTable = colonnes.toutes;
-  ETAT.colonnesFiltrables = colonnes.filtrables;
+  const { doc, change } = await Colonnes.documentAJour(ETAT.doc);
+  ETAT.doc = doc;
+  if (change) {
+    const colonnes = Colonnes.decrireTable(ETAT.doc, ETAT.table);
+    ETAT.colonnesTable = colonnes.toutes;
+    ETAT.colonnesFiltrables = colonnes.filtrables;
+  }
+  return change;
 }
 
 /** Description d'une colonne de la table, ou une description minimale. */

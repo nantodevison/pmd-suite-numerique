@@ -88,7 +88,21 @@ grist.ready({
 // la table pour le précédent, seul le plus récent est affiché.
 let _dernierEnvoi = 0;
 
-grist.onRecords(async (lignes, colonnes) => {
+// Dernier envoi de Grist (lignes, colonnes), rejoué au retour dans la Page
+// si la structure du document a changé entre-temps (#234).
+let _dernierRecu = null;
+
+grist.onRecords(recevoirLignes);
+
+// Retour dans la Page (clic dans son cadre, onglet réaffiché) : une colonne
+// a pu changer dans Grist (choix, couleur, libellé). Si la structure relue
+// diffère, on refait l'affichage avec le dernier envoi (#234).
+Colonnes.surRetour(async () => {
+  if (_dernierRecu && await chargerStructure()) await recevoirLignes(..._dernierRecu);
+});
+
+async function recevoirLignes(lignes, colonnes) {
+  _dernierRecu = [lignes, colonnes];
   const envoi = ++_dernierEnvoi;
   try {
     await chargerStructure();
@@ -108,7 +122,7 @@ grist.onRecords(async (lignes, colonnes) => {
   ETAT.tableComplete = table;
   afficher();
   if (FENETRE.estOuverte()) dessinerCriteres();   // valeurs proposées à jour
-});
+}
 
 // Options du widget (gardées dans le document) : les critères et la table
 // des images. Lues à l'ouverture seulement : Grist rappelle onOptions après
@@ -127,11 +141,17 @@ function criteresValides(liste) {
   return liste.filter(c => c && typeof c.col === 'string' && 'valeur' in c);
 }
 
-/** Lit la table reliée et la structure du document (une fois par table). */
+/**
+ * Lit la table reliée et la structure du document, selon la règle commune
+ * de relecture (#234) : relue si elle date de plus de 10 s. Renvoie true si
+ * la structure a changé.
+ */
 async function chargerStructure() {
   const table = await grist.getTable().getTableId();
   if (table !== ETAT.table) { ETAT.table = table; ETAT.doc = null; }
-  if (!ETAT.doc) ETAT.doc = await Colonnes.lireDocument();
+  const { doc, change } = await Colonnes.documentAJour(ETAT.doc);
+  ETAT.doc = doc;
+  return change;
 }
 
 /** Description d'une colonne de la table, ou une description minimale. */

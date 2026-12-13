@@ -338,6 +338,8 @@
     rappels.options(options);
     envoyer();
   };
+  /** Renvoie les cartes seules, comme Grist après un changement de données (#234). */
+  window.FAUX_GRIST.envoyer = () => envoyer();
   /** Rappelle onOptions, comme Grist après chaque setOption (le widget ne doit pas relire ses vues). */
   window.FAUX_GRIST.renvoyerOptions = (options) => rappels.options(options);
   /** Renvoie les cartes avec une autre association (null retire un champ). */
