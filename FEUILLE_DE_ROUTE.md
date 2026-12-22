@@ -8,18 +8,25 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-13 01:22_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-23 00:06_
 
 ### 🖐️ À faire
+- [ ] #349 [Liste] : Ramener le widget Interaction dans Liste (Haute, EPIC « Fusionner `Interactions` dans `Listes` »)
+- [ ] #350 Rendre la vue "toute les cartes" supprimable (Haute, EPIC « Améliorer l'interface du kanban »)
+- [ ] #356 Agrandir la carte lors de sa création (Haute, EPIC « Améliorer l'interface du kanban »)
+- [ ] #357 AJouter les fonctionalité de markdown et image dans la description des cartes Kanban (Haute, EPIC « Améliorer l'interface du kanban »)
+- [ ] #348 Modifier la nature privéee/publique d'une vue (Moyenne, EPIC « Améliorer l'Ux générale »)
 - [ ] #300 Galerie : modifier un objet lié depuis sa fiche de consultation (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #311 AJouter un vue de "causalité" traduisant les bloque et bloqué par (Basse, EPIC « Améliorer l'interface du kanban »)
 
 ### ♻️ En cours
+- [ ] #360 Permettre l'utilisation d'1 seul jeu de bdd (Projet, Interaction, etc...) dans ls espcaes de chacun (Haute, EPIC « Améliorer l'Ux générale »)
 - [ ] #247 Structurer les pages Grist dédiées à Andrea (Moyenne, EPIC « Créer un MVP pour Andrea »)
 
 <!-- fin kanban -->
 
 ## ⚠️ Prochaine séance
+- [ ] Pages masquées par utilisateur (#360) : savoir si les deux autres utilisatrices sont éditrices ou propriétaires, essayer sur une copie du document avec 1 ou 2 pages (table « clé » + règle d'accès, « Voir en tant que »), puis lister les pages à masquer
 - [ ] Prévenir l'équipe de l'Observatoire des changements de la barre (#214), de la création de carte liée (#222), des attributs dans les filtres (#223, colonnes « EPIC › … ») et de #226 (panneau des filtres compacté, « Afficher ▾ » dans les menus, EPIC / Assigné en pastilles dans « Nouvelle carte »), et recueillir leur avis
 - [ ] Prévenir la personne pilote du MVP des changements de #249 : ⚙ de la Galerie en deux onglets avec « ✓ Appliquer » (puis « Enregistrer » de Grist), « ? » et ⚙ à gauche, titre « 🖼️ Galerie · … », questions « … Les abandonner ? », barre du haut d'Interactions et fiche qui y reste ouverte après « Sauvegarder »
 - [ ] Prévenir la personne pilote du MVP et l'équipe de l'Observatoire des changements du champ Markdown (#278 : onglets « Aperçu / Modifier / ⓘ Markdown », aide-mémoire, souligné `<u>`, fiche centrée du Kanban plus large ; dans la Page, titres hiérarchisés et grande zone de saisie) et de la description courte des Interactions (#280 : modifiable dans la fiche, en gris dans la liste)
@@ -43,7 +50,6 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - Nettoyer le schéma de l'espace gestion de projets (voir `espaces/gestion-projets/README.md`)
 - Vérifier que la sync fonctionne encore (cookies Docs probablement expirés depuis avril)
 - Éviter les doublons dans Chapitres quand on relance la sync
-- Dépôt .claude : ajouter à taches.py des options --bloque / --bloquee-par (colonnes Bloque / Bloquee_par de Grist), pour lier les tâches sans passer par Grist à la main — demandé le 2026-10-26
 - Sécurité : vider les sorties des notebooks avant chaque commit (contrôle automatique type nbstripout ?) — à formaliser à l'étape 6 de #201
 - Sécurité : CSP dans index.html, reportée (#201) — protège contre un texte piégé, pas contre un code modifié sur GitHub
 
@@ -61,3 +67,4 @@ sont déplacées par la clôture de séance à la fin de DECISIONS.md. -->
 - 2026-12-13 — recherche des menus de références ajoutée au menu de choix commun (option `recherche` de Fiche.menuChoix) plutôt que par Fiche.menuRecherche ; seuil commun Fiche.SEUIL_RECHERCHE = 12, repris par edition.js — garder « Afficher ▾ » et les séparateurs, un seul seuil pour tous les widgets (#227)
 - 2026-12-13 — filtres : une cellule en erreur est rangée sous « ⚠️ invalide » (libellé de sa pastille), filtrable, jamais préremplie dans une nouvelle carte — plus de fausses valeurs « E », « InvalidTypedValue »… (#303)
 - 2026-12-13 — structure du document relue selon une règle commune (_commun/colonnes.js) : au plus toutes les 10 s, à chaque envoi de Grist et au retour dans le widget, redessin seulement si elle a changé — Grist ne prévient pas d'un changement de colonne (#234)
+- 2026-12-23 — barre latérale encombrée par les pages des autres : tester d'abord le masquage par utilisateur (table « clé » vide sur chaque page personnelle, lecture refusée aux autres par une règle d'accès), en gardant un seul document — clé d'API dans un widget écartée (en-tête Authorization refusé par le CORS de l'instance, clé lisible par tous), synchronisation entre documents jugée trop fragile (#360)
