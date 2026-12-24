@@ -360,6 +360,17 @@ body .fiche-centre.open { transform: translate(-50%, -50%); }
   margin: 0 0 8px; padding: 2px 12px;
   border-left: 3px solid var(--border, #e2e8f0); color: var(--text-muted, #718096);
 }
+/* Encadrés en couleur (#368) : citation commençant par 💡 ⚠️ ✅ ou ⛔ ; la
+   classe est posée par fiche.js (ENCADRES). Texte foncé, pour rester lisible. */
+.fiche-md-rendu blockquote.md-encadre {
+  margin: 10px 0; padding: 8px 12px; border-left-width: 4px; border-radius: 6px;
+  color: var(--text, #2d3748);
+}
+.fiche-md-rendu blockquote.md-encadre > :last-child { margin-bottom: 0; }
+.fiche-md-rendu blockquote.md-encadre-info      { background: #e8f1fd; border-left-color: #3b82f6; }
+.fiche-md-rendu blockquote.md-encadre-attention { background: #fff3e0; border-left-color: #f59e0b; }
+.fiche-md-rendu blockquote.md-encadre-succes    { background: #e8f7ee; border-left-color: #22a35a; }
+.fiche-md-rendu blockquote.md-encadre-interdit  { background: #fdeaea; border-left-color: #dc3545; }
 .fiche-md-rendu table { border-collapse: collapse; margin-bottom: 8px; }
 .fiche-md-rendu th, .fiche-md-rendu td { border: 1px solid var(--border, #e2e8f0); padding: 4px 8px; }
 .fiche-md-rendu img { max-width: 100%; }
