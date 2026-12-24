@@ -215,6 +215,17 @@
     }
   });
 
+  // Encadrés en couleur (#368) : une citation qui commence par l'un de ces
+  // émojis (« > 💡 … ») devient un encadré. Le code pose lui-même la classe :
+  // le texte, lui, ne peut toujours écrire ni classe ni style.
+  // « ⚠ » sans son caractère invisible de variante : les deux écritures passent.
+  const ENCADRES = [
+    ['💡', 'md-encadre md-encadre-info'],        // bleu
+    ['⚠', 'md-encadre md-encadre-attention'],    // orange
+    ['✅', 'md-encadre md-encadre-succes'],      // vert
+    ['⛔', 'md-encadre md-encadre-interdit'],    // rouge
+  ];
+
   // Appelé par DOMPurify sur chaque élément, une fois ses attributs nettoyés.
   // Le nettoyage a lieu dans un document « inerte » : l'image refusée n'est
   // jamais téléchargée.
@@ -249,6 +260,10 @@
       // Une case à cocher reste un simple affichage ; tout autre champ est retiré.
       if (noeud.getAttribute('type') === 'checkbox') noeud.setAttribute('disabled', '');
       else noeud.remove();
+    } else if (noeud.nodeName === 'BLOCKQUOTE') {
+      const texte = noeud.textContent.trimStart();
+      const encadre = ENCADRES.find(([emoji]) => texte.startsWith(emoji));
+      if (encadre) noeud.setAttribute('class', encadre[1]);
     }
   });
 
@@ -375,6 +390,7 @@
     ['Liste numérotée', '1. premier\n2. deuxième'],
     ['Cases à cocher', '- [ ] à faire\n- [x] fait'],
     ['Citation', '> citation'],
+    ['Encadré en couleur', '> 💡 bleu\n\n> ⚠️ orange\n\n> ✅ vert\n\n> ⛔ rouge'],
     ['Lien', '[texte](https://…)'],
     ['Tableau', '| A | B |\n|---|---|\n| 1 | 2 |'],
     ['Séparateur', '---'],

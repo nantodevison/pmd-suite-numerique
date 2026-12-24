@@ -119,6 +119,28 @@ Banc.lancer(async () => {
   ok('aperçu : citation', items('blockquote').trim() === 'citation', rendu.innerHTML);
   ok('aperçu : lien', rendu.querySelector('a')?.getAttribute('href') === 'https://exemple.org', rendu.innerHTML);
   ok('aperçu : bloc de code', items('pre > code').trim() === 'bloc de code', rendu.innerHTML);
+  ok('citation simple : pas d\'encadré', !rendu.querySelector('.md-encadre'), rendu.innerHTML);
+
+  // Encadrés en couleur (#368) : citation commençant par un émoji connu.
+  // « ⚠ » est essayé avec et sans son caractère invisible de variante (FE0F).
+  // Une ligne vide suffit à séparer deux encadrés qui se suivent.
+  saisir('> 💡 **info**\n> suite\n\n> ⚠\uFE0F attention\n\n> ⚠ sans variante\n\n'
+    + '> ✅ succès\n\n> ⛔ interdit\n\n> citation avec 💡 au milieu\n\n💡 hors citation');
+  $('.page .fiche-md-onglet-apercu').click();
+  const encadres = [...rendu.querySelectorAll('blockquote')];
+  ok('encadrés : une couleur par émoji, citation ordinaire intacte',
+    encadres.map(e => e.className.replace('md-encadre md-encadre-', '')).join('|') === 'info|attention|attention|succes|interdit|',
+    rendu.innerHTML);
+  const fonds = encadres.map(e => getComputedStyle(e).backgroundColor);
+  ok('encadrés : quatre fonds différents, aucun pour la citation', new Set([fonds[0], fonds[1], fonds[3], fonds[4], fonds[5]]).size === 5
+    && fonds[5] === 'rgba(0, 0, 0, 0)', fonds.join(' | '));
+  ok('encadrés : Markdown gardé à l\'intérieur', encadres[0].querySelector('strong')?.textContent === 'info');
+  ok('encadrés : dans l\'aide-mémoire', memo.textContent.includes('> 💡'));
+  // Le texte ne peut toujours pas choisir une classe ou un style lui-même
+  const force = Fiche.markdownVersHtml('<blockquote class="md-encadre fenetre" style="position:fixed">x</blockquote>'
+    + '<blockquote class="fenetre" onclick="alert(1)">⛔ y</blockquote>');
+  ok('encadrés : classe, style et onclick du texte retirés', !/fenetre|style|onclick/.test(force)
+    && (force.match(/class=/g) || []).length === 1, force);
   Banc.repondre(true);
   $('#bouton-annuler').click();
 

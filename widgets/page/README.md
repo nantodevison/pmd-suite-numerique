@@ -129,6 +129,10 @@ ligne).
   « ✏️ Modifier » (ou un double-clic) passe en saisie Markdown, « 👁 Aperçu »
   revient au texte mis en forme ; les cases à cocher (`- [ ] …`) se cochent
   d'un clic dans l'aperçu. Les liens s'ouvrent dans un nouvel onglet.
+- **Encadrés en couleur** (#368) : une citation qui commence par un de ces
+  émojis devient un encadré : `> 💡` bleu, `> ⚠️` orange, `> ✅` vert, `> ⛔`
+  rouge. Laisser une ligne vide entre deux encadrés qui se suivent. Valable
+  dans tous les widgets qui affichent du Markdown.
 - Dès que le texte change, une **barre** apparaît en bas : « Annuler »
   (avec confirmation) ou **« ✓ Sauvegarder »** (ou Ctrl + S). Seule la colonne
   du texte est écrite. Tant que le texte n'est ni sauvegardé ni annulé, un
