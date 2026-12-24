@@ -3,6 +3,56 @@ from functions import *       # global uppercase functions
 import datetime, math, re     # modules commonly needed in formulas
 
 
+# Tables de gestion des accès : noms remplacés par des noms génériques (dépôt
+# public). Le vrai document a une case d'Acces et une table Cle_… par personne
+# ou par projet dont les pages sont masquées aux autres. Voir le README.
+@grist.UserTable
+class Acces:
+  Projet_A = grist.Bool()
+  Personne_A = grist.Bool()
+  Email = grist.Text()
+  Admin = grist.Bool()
+
+
+@grist.UserTable
+class Cle_Admin:
+
+  def A(rec, table):
+    return None
+
+  def B(rec, table):
+    return None
+
+  def C(rec, table):
+    return None
+
+
+@grist.UserTable
+class Cle_Personne_A:
+
+  def A(rec, table):
+    return None
+
+  def B(rec, table):
+    return None
+
+  def C(rec, table):
+    return None
+
+
+@grist.UserTable
+class Cle_Projet_A:
+
+  def A(rec, table):
+    return None
+
+  def B(rec, table):
+    return None
+
+  def C(rec, table):
+    return None
+
+
 @grist.UserTable
 class Contacts:
   Nom = grist.Text()
@@ -20,6 +70,7 @@ class Contacts:
   EPICs = grist.ReferenceList('EPICs', reverse_of='Pilote')
   EPICs_Contributeurs = grist.ReferenceList('EPICs', reverse_of='Contributeurs')
   Projets_Chef_de_projet = grist.ReferenceList('Projets2', reverse_of='Chef_de_projet')
+  Projets_Contributeurs = grist.ReferenceList('Projets2', reverse_of='Contributeurs')
 
   @grist.formulaType(grist.Text())
   def Envoi_mail(rec, table):
@@ -76,6 +127,7 @@ class Documents:
   url = grist.Text()
   Couleur = grist.Text()
   Image = grist.Attachments()
+  Description = grist.Text()
 
 
 @grist.UserTable
@@ -102,7 +154,7 @@ class EPICs:
       '💽Data transmises', '🔎Data vérifées', '🗃️ Archivé')])
 
     for t in rec.Taches.statut :
-      if t == '✅ Fait':
+      if t in ('✅ Fait', '🗃️ Archivé'):
         cnt += 1
 
     if all([t in ('🗃️ Archivé', '❌ Annulé', '✅ Fait') for t in rec.Taches.statut ]):
@@ -182,6 +234,13 @@ class Enum_Type_retourU:
 
 
 @grist.UserTable
+class Images:
+  Contenu = grist.Text()
+  Source = grist.Text()
+  Fichier = grist.Attachments()
+
+
+@grist.UserTable
 class Info:
   Cible = grist.Text()
   Texte = grist.Text()
@@ -222,6 +281,7 @@ class Objectifs_resultats_cles:
   Description = grist.Text()
   Couleur = grist.Text()
   Image = grist.Attachments()
+  Statut = grist.Choice()
 
 
 @grist.UserTable
@@ -268,12 +328,12 @@ class Projets2:
   Client = grist.ReferenceList('Structures')
   Partenaire = grist.ReferenceList('Structures')
 
-  def _default_Description(rec, table, value, user):
+  def _default_Description_courte(rec, table, value, user):
     if len(value) > 250:
       return ValueError("La description ne doit pas dépasser 250 caractères")
     else:
       return value
-  Description = grist.Text()
+  Description_courte = grist.Text()
 
   def _default_Exemple_de_resultat(rec, table, value, user):
     if len(value) > 250:
@@ -310,6 +370,7 @@ class Projets2:
   ect_client_probleme = grist.Text()
   ect_client_1ere_reponse = grist.Choice()
   ect_client_reponse_finale = grist.Choice()
+  Description_complete = grist.Text()
   Duplicable = grist.Bool()
   Objectifs_resultats_cles = grist.ReferenceList('Objectifs_resultats_cles', reverse_of='Projet')
   Contacts_Projets = grist.ReferenceList('Contacts', reverse_of='Projets')
@@ -320,6 +381,7 @@ class Projets2:
   Type = grist.Choice()
   Couleur = grist.Text()
   Statut = grist.Choice()
+  Contributeurs = grist.ReferenceList('Contacts', reverse_of='Projets_Contributeurs')
 
   def Contacts_Email(rec, table):
     return rec.Contacts.Email

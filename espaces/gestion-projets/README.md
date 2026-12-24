@@ -6,7 +6,8 @@ plusieurs modules autour de la table **`Projets2`**. Chaque projet suivi
 `Projets2`.
 
 [`grist_schema.py`](grist_schema.py) est l'export du code Grist (*Outils → Vue du
-code*) : il décrit la structure des tables, sans aucune donnée. C'est la
+code*) : il décrit la structure des tables, sans aucune donnée. Seuls les noms des
+tables d'accès y sont remplacés par des noms génériques (dépôt public). C'est la
 référence pour les noms de tables et de colonnes utilisés par les widgets.
 
 ## Modules
@@ -19,6 +20,19 @@ référence pour les noms de tables et de colonnes utilisés par les widgets.
 | Retours utilisateurs | `Retour_U` et ses tables `Enum_…` (`Enum_Type_retourU`, `Enum_Tags_retourU`, `Enum_Opportunite_retourU`) |
 | Valorisation | colonnes de `Projets2` : `Plus_value_Cerema`, `Exemple_de_resultat`, `Duplicable`, `image`, `Latitude`/`Longitude`… ; table `Info_valorisation_projet` |
 | Écoute client | colonnes `ect_client_*` de `Projets2` ; table `Rex_ecoute_client` |
+| Images | `Images` : images collées dans les textes Markdown par les widgets |
+| Accès | `Acces` (une ligne par personne, une case à cocher par clé) et les tables vides `Cle_…` |
+
+## Pages masquées par utilisateur
+
+Un bloc d'une table `Cle_…`, toujours vide, est posé sur une page de premier
+niveau. Une règle d'accès en refuse la lecture aux personnes dont la case n'est
+pas cochée dans `Acces` : Grist leur masque alors la page et ses sous-pages.
+C'est un rangement de la barre latérale, **pas une protection des données**.
+
+Les règles d'accès ne figurent pas dans l'export du code. Lors d'une mise à jour
+de `grist_schema.py`, garder les noms génériques : les vrais noms de clés
+désignent des personnes et des projets.
 
 ## Points d'attention
 
@@ -29,7 +43,7 @@ référence pour les noms de tables et de colonnes utilisés par les widgets.
   doit pas dépendre de cette colonne.
 - **Longueurs limitées dans `Projets2`** : des formules d'initialisation
   remplacent un `Titre` de plus de 30 caractères (`Sous_Titre` : 50) par un
-  message d'erreur, et mettent probablement en erreur `Description`, `Exemple_de_resultat` (250),
+  message d'erreur, et mettent probablement en erreur `Description_courte`, `Exemple_de_resultat` (250),
   `Plus_value_Cerema` et `ect_client_probleme` (150) trop longs. Le texte long
   d'un projet va dans `Presentation`, sans limite. Un widget ne doit pas
   écrire le titre sans vérifier sa longueur.
