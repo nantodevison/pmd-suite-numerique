@@ -46,6 +46,7 @@
                      nom réglé dans ⚙ et clés de mémoire du navigateur ;
      fiche.js      : panneau de la fiche, titre, champ Markdown, « lien sûr » ;
      champs.js     : fiche « libellé : valeur », champ du lien ;
+     moteur-fiche.js : ouvrir, modifier, créer, sauvegarder une ligne ;
      edition.js    : menus des pastilles, préremplissage d'après la vue ;
      condition.js  : conditions de liste déroulante de Grist ;
      pastilles.js  : texte et couleur des pastilles ;
@@ -76,7 +77,8 @@ const ETAT = {
   optionsChargees: false,   // vues lues à l'ouverture seulement (voir onOptions)
   recherche: '',     // texte saisi dans la recherche (jamais enregistré)
   selection: null,   // numéro de la ligne sélectionnée dans Grist
-  fiche:     null,   // fiche affichée : voir ficheVide (section 4)
+  // Fiche affichée : état du moteur commun, en lecture seule (section 4)
+  get fiche() { return FICHE.etat(); },
 };
 
 /**
@@ -164,7 +166,7 @@ async function recevoirLignes(lignes, colonnes) {
   ETAT.colonnes = colonnes || {};
   ETAT.lignes = completes;
   afficher();
-  rafraichirFiche();
+  FICHE.rafraichir();
 }
 
 // Réglages du widget, enregistrés dans le document Grist (grist.setOption) :
@@ -364,7 +366,7 @@ function construireElement(ligne) {
     titre.addEventListener('click', () => selectionner(ligne.id));   // le navigateur ouvre le lien
   } else {
     titre.type = 'button';
-    titre.addEventListener('click', () => ouvrirFiche(ligne.id));
+    titre.addEventListener('click', () => FICHE.ouvrir(ligne.id));
   }
   corps.appendChild(titre);
   if (adresse) {
@@ -392,7 +394,7 @@ function construireElement(ligne) {
   details.textContent = '✏️';
   details.title = 'Détails et modification';
   details.setAttribute('aria-label', `Détails et modification : ${texteTitre || 'Sans titre'}`);
-  details.addEventListener('click', () => ouvrirFiche(ligne.id));
+  details.addEventListener('click', () => FICHE.ouvrir(ligne.id));
 
   el.append(corps, pastilles, details);
   return el;
@@ -424,7 +426,6 @@ function selectionner(id) {
    ══════════════════════════════════════════════════════════════ */
 
 const panneau = document.getElementById('fiche');
-ETAT.fiche = ficheVide();
 
 /* Menus des pastilles et préremplissage d'après la vue (#186) : module
    commun avec la Galerie (../_commun/edition.js). */
@@ -433,67 +434,28 @@ const EDITION = Edition.creer({
   prevenir: (message, duree) => Messages.toast(message, duree),
 });
 
-/** État d'une fiche fermée ; ouvrirFiche et nouvelleFiche partent de là. */
-function ficheVide() {
-  return {
-    ouverte:  false,
-    nouvelle: false,   // ligne pas encore créée dans Grist
-    id:       null,    // numéro de la ligne (null pour une nouvelle)
-    modifs:   {},      // { colId: valeur au format d'écriture de Grist }
-    apercu:   {},      // { colId: valeur affichée } des pastilles choisies
-    vue:      null,    // nouvelle ligne : ce que la vue lui impose (#186)
-  };
-}
+/* Ouvrir, modifier, créer, sauvegarder : moteur commun avec la Galerie
+   (../_commun/moteur-fiche.js). Ici, seulement le dessin de la fiche. */
+const FICHE = MoteurFiche.creer({
+  nom:      'Liste',
+  panneau,
+  edition:  EDITION,
+  table:    () => ETAT.table,
+  lignes:   () => ETAT.lignes,
+  colTitre: () => (info(col('Titre')).formule ? null : col('Titre')),
+  dessiner: dessinerFiche,
+  selectionner,
+  messageCree: (id, recue) => {
+    if (!recue) return `✓ Ligne créée (n° ${id}) ; elle est peut-être masquée par un filtre de la vue Grist`;
+    return lignesVisibles().some(l => l.id === id) ? '✓ Ligne créée'
+      : '✓ Ligne créée ; elle est masquée par les filtres de la vue ou la recherche';
+  },
+});
 
-const ficheModifiee = () => Object.keys(ETAT.fiche.modifs).length > 0;
-
-/** Ouvre la fiche d'une ligne existante. */
-function ouvrirFiche(id) {
-  // Même ligne, déjà ouverte : on ne touche pas à une saisie en cours
-  if (ETAT.fiche.ouverte && ETAT.fiche.id === id) return;
-  if (ficheModifiee() && !Messages.abandonner('fiche')) return;
-  ETAT.fiche = { ...ficheVide(), ouverte: true, id };
-  selectionner(id);
-  dessinerFiche();
-  Fiche.ouvrir(panneau);
-}
-
-/**
- * Ouvre une fiche vide, préremplie d'après les filtres de la vue : dans une
- * vue filtrée sur un projet, la nouvelle ligne reçoit ce projet (#186).
- */
+/** Fiche vide, préremplie d'après les filtres de la vue : dans une vue filtrée
+    sur un projet, la nouvelle ligne reçoit ce projet (#186). */
 async function nouvelleFiche() {
-  if (ficheModifiee() && !Messages.abandonner('fiche')) return;
-  const vue = await EDITION.preparerNouvelle();
-  ETAT.fiche = { ...ficheVide(), ouverte: true, nouvelle: true, vue };
-  dessinerFiche();
-  Fiche.ouvrir(panneau);
-  const titre = panneau.querySelector('.fiche-titre');
-  if (titre && !titre.readOnly) titre.focus();
-}
-
-/** Ferme la fiche ; demande confirmation si elle a des modifications (sauf forcer). */
-function fermerFiche(forcer = false) {
-  if (!forcer && ficheModifiee() && !Messages.abandonner('fiche')) return;
-  Fiche.fermer(panneau);
-  ETAT.fiche = ficheVide();
-}
-
-/** Retient une modification, au format d'écriture de Grist. */
-function noterModif(colId, valeur) {
-  ETAT.fiche.modifs[colId] = valeur;
-  majIndicateur();
-}
-
-/** Point « non sauvegardé » et bouton « ✓ Sauvegarder ». */
-function majIndicateur() {
-  document.getElementById('fiche-modifie').classList.toggle('visible', ficheModifiee());
-  document.getElementById('fiche-sauver').disabled = !(ficheModifiee() || ETAT.fiche.nouvelle);
-}
-
-/** Valeurs pas encore écrites dans Grist : celles de la vue, puis les choix faits. */
-function enAttente() {
-  return { ...(ETAT.fiche.vue ? ETAT.fiche.vue.ecrites : {}), ...ETAT.fiche.modifs };
+  FICHE.nouvelle(await EDITION.preparerNouvelle());
 }
 
 /** Colonnes de pastilles à montrer dans la fiche, sans celles qui y ont déjà leur champ. */
@@ -503,15 +465,13 @@ function colonnesFiche() {
 }
 
 /** Dessine toute la fiche, d'après Grist (une ligne existante) ou la vue (une nouvelle). */
-function dessinerFiche() {
-  const f = ETAT.fiche;
+function dessinerFiche(f) {
   const ligne = f.nouvelle ? { id: null, ...f.vue.affichees } : ETAT.lignes.find(l => l.id === f.id);
   if (!ligne) {   // supprimée dans Grist, ou écartée par un filtre de la vue Grist
-    fermerFiche(true);
+    FICHE.fermer(true);
     Messages.toast('⚠️ Cette ligne n\'est plus dans la liste', 3000);
     return;
   }
-  f.apercu = {};
   document.getElementById('fiche-libelle').textContent = f.nouvelle ? 'Nouvelle ligne' : `Détails · #${ligne.id}`;
   const corps = document.getElementById('fiche-corps');
   corps.replaceChildren();
@@ -519,7 +479,7 @@ function dessinerFiche() {
   const titre = col('Titre');
   corps.appendChild(Fiche.champTitre(String(ligne[titre] ?? ''), {
     placeholder: 'Titre', lectureSeule: info(titre).formule,
-    surChangement: (texte) => noterModif(titre, texte),
+    surChangement: (texte) => FICHE.noter(titre, texte),
   }));
   if (info(titre).formule) corps.appendChild(Champs.aide(Champs.NOTE_CALCULEE));
 
@@ -528,7 +488,7 @@ function dessinerFiche() {
     const champ = Champs.lien(ligne[col('Lien')], {
       lectureSeule: info(col('Lien')).formule,
       invite: 'Collez ici l\'adresse du document : un clic sur la ligne l\'ouvrira.',
-      surChangement: (adresse) => noterModif(col('Lien'), adresse),
+      surChangement: (adresse) => FICHE.noter(col('Lien'), adresse),
     });
     champ[0].id = 'fiche-lien';
     Champs.ajouter(grille, info(col('Lien')).libelle, ...champ);
@@ -548,36 +508,21 @@ function dessinerFiche() {
     majAvis();
   }
   if (col('Description')) corps.appendChild(blocDescription(ligne));
-  majIndicateur();
 }
 
 /**
- * Pastilles d'une colonne, dans sa ligne de la grille. Une pastille choisie
- * s'affiche tout de suite (f.apercu), et sera écrite par « ✓ Sauvegarder ».
- * Seule cette ligne est redessinée : une saisie en cours ailleurs est gardée.
+ * Pastilles d'une colonne, dans sa ligne de la grille. Après un choix, seule
+ * cette ligne est redessinée : une saisie en cours ailleurs est gardée.
  */
 function dessinerValeur(zone, colId, ligne) {
-  const f = ETAT.fiche;
-  const valeur = colId in f.apercu ? f.apercu[colId] : ligne[colId];
-  const pastilles = EDITION.pastilles(colId, valeur, (ecrite, affichee) => {
-    f.apercu[colId] = affichee;
-    noterModif(colId, ecrite);
-    dessinerValeur(zone, colId, ligne);
-    majAvis();
-    EDITION.alerteCoherence(ligne, colId, enAttente())
-      .then(alerte => { if (alerte) Messages.toast(alerte, 8000); });
-  }, {
-    avecVide: true,
-    contexte: () => ({ idLigne: ligne.id, enAttente: enAttente(), selonVue: f.nouvelle }),
-  });
+  const pastilles = FICHE.pastilles(colId, ligne, () => { dessinerValeur(zone, colId, ligne); majAvis(); });
   zone.replaceChildren(...(pastilles.length ? pastilles : [Champs.vide()]));
 }
 
 /** Avis d'une nouvelle ligne, à jour des choix faits dans la fiche. */
 function majAvis() {
   const zone = document.getElementById('fiche-avis-vue');
-  const { vue, apercu } = ETAT.fiche;
-  if (zone && vue) EDITION.dessinerAvis(zone, { vue, apercu, montrees: colonnesFiche(), objet: 'la ligne' });
+  if (zone) FICHE.dessinerAvis(zone, colonnesFiche(), 'la ligne');
 }
 
 /** Description : champ Markdown commun, ou simple rendu si la colonne est calculée. */
@@ -595,79 +540,11 @@ function blocDescription(ligne) {
     rendu.innerHTML = Fiche.markdownVersHtml(String(ligne[colId] ?? ''));   // HTML nettoyé par DOMPurify
     bloc.append(rendu, Champs.aide(Champs.NOTE_CALCULEE));
   } else {
-    bloc.appendChild(Fiche.champMarkdown(String(ligne[colId] ?? ''), (texte) => noterModif(colId, texte)));
+    bloc.appendChild(Fiche.champMarkdown(String(ligne[colId] ?? ''), (texte) => FICHE.noter(colId, texte)));
   }
   return bloc;
 }
 
-/** « ✓ Sauvegarder » : écrit les modifications, ou crée la ligne. La fiche reste ouverte (#249). */
-async function sauverFiche() {
-  const f = ETAT.fiche;
-  if (!f.ouverte || !(f.nouvelle || ficheModifiee())) return;
-  const titre = col('Titre');
-  if (f.nouvelle && !info(titre).formule && !String(f.modifs[titre] ?? '').trim()) {
-    Messages.toast('⚠️ Donnez un titre avant de sauvegarder', 3000);
-    const champ = panneau.querySelector('.fiche-titre');
-    if (champ) champ.focus();
-    return;
-  }
-  const bouton = document.getElementById('fiche-sauver');
-  bouton.disabled = true;
-  bouton.textContent = '…';
-  try {
-    if (f.nouvelle) await creerLigne();
-    else await modifierLigne(f);
-  } catch (err) {
-    Messages.toast(`⚠️ Erreur : ${err.message || err}`, 4000);
-    console.error('Liste – erreur de sauvegarde :', err);
-  } finally {
-    bouton.textContent = '✓ Sauvegarder';
-    majIndicateur();
-  }
-}
-
-/** Écrit les colonnes modifiées de la ligne. */
-async function modifierLigne(f) {
-  const envoyees = { ...f.modifs };
-  await grist.docApi.applyUserActions([['UpdateRecord', ETAT.table, f.id, envoyees]]);
-  // Ce qui a été retouché pendant l'envoi reste à sauvegarder
-  Object.keys(envoyees).forEach(colId => { if (f.modifs[colId] === envoyees[colId]) delete f.modifs[colId]; });
-  Messages.toast('✓ Modifications sauvegardées');
-}
-
-/**
- * Crée la ligne : valeurs imposées par la vue, puis ce qui a été saisi ou
- * choisi (qui l'emporte). La fiche passe ensuite sur la ligne créée.
- */
-async function creerLigne() {
-  const resultat = await grist.docApi.applyUserActions([['AddRecord', ETAT.table, null, enAttente()]]);
-  const id = resultat.retValues[0];   // numéro de la ligne créée
-  const creee = { ...ficheVide(), ouverte: true, id, attendue: true };   // attendue : pas encore reçue de Grist
-  ETAT.fiche = creee;
-  selectionner(id);
-  const recue = await EDITION.attendreLigne(id);
-  delete creee.attendue;
-  const suivie = ETAT.fiche === creee;   // la fiche a pu être fermée, ou une autre ouverte, entre-temps
-  if (!recue) {
-    if (suivie) fermerFiche(true);
-    Messages.toast(`✓ Ligne créée (n° ${id}) ; elle est peut-être masquée par un filtre de la vue Grist`, 6000);
-    return;
-  }
-  if (suivie && !ficheModifiee()) dessinerFiche();
-  Messages.toast(lignesVisibles().some(l => l.id === id) ? '✓ Ligne créée'
-    : '✓ Ligne créée ; elle est masquée par les filtres de la vue ou la recherche', 4000);
-}
-
-/** Grist a renvoyé les lignes : fiche à jour, sauf pendant une saisie ou une création. */
-function rafraichirFiche() {
-  const f = ETAT.fiche;
-  if (f.ouverte && !f.nouvelle && !f.attendue && !ficheModifiee()) dessinerFiche();
-}
-
-Fiche.installer(panneau, { actions: document.getElementById('fiche-actions'), fermer: () => fermerFiche() });
-document.getElementById('fiche-sauver').addEventListener('click', sauverFiche);
-document.getElementById('fiche-annuler').addEventListener('click', () => fermerFiche());
-document.getElementById('fiche-fermer').addEventListener('click', () => fermerFiche());
 document.getElementById('bouton-nouveau').addEventListener('click', nouvelleFiche);
 
 /* ══════════════════════════════════════════════════════════════
@@ -765,10 +642,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' && !sauver) return;
   if (FENETRE_REGLAGES.estOuverte() || FENETRE_AIDE.estOuverte() || AFFICHAGE.ui.fenetre.estOuverte()) return;
   if (sauver) {
-    if (ETAT.fiche.ouverte) { e.preventDefault(); sauverFiche(); }
+    if (ETAT.fiche.ouverte) { e.preventDefault(); FICHE.sauver(); }
   } else if (AFFICHAGE.panneauOuvert()) {
     AFFICHAGE.ui.fermerMenus();
   } else if (ETAT.fiche.ouverte) {
-    fermerFiche();
+    FICHE.fermer();
   }
 });

@@ -135,7 +135,7 @@ Banc.lancer(async () => {
   ok('pastilles vides : « + Type », « + Projets »', pastilles('Type') === '+ Type' && pastilles('Projets') === '+ Projets');
   const avantCreation = FAUX_GRIST.actions.length;
   await sauver();
-  ok('sans titre : refus expliqué, rien de créé', toast().includes('Donnez un titre') && FAUX_GRIST.actions.length === avantCreation);
+  ok('sans titre : refus expliqué, rien de créé', toast().includes('Saisissez un titre') && FAUX_GRIST.actions.length === avantCreation);
   $('#fiche-annuler').click();
   await attendre(50);
   ok('abandon : aucune ligne créée', !ouverte() && FAUX_GRIST.actions.length === avantCreation);
