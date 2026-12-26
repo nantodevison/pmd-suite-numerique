@@ -133,6 +133,12 @@ ligne).
   émojis devient un encadré : `> 💡` bleu, `> ⚠️` orange, `> ✅` vert, `> ⛔`
   rouge. Laisser une ligne vide entre deux encadrés qui se suivent. Valable
   dans tous les widgets qui affichent du Markdown.
+- **Sections repliables** : un titre qui commence par `>` (`## > Archives`)
+  replie tout ce qui le suit, jusqu'au prochain titre de même niveau ou de
+  niveau supérieur ; `▸` est accepté aussi. Repliées à l'ouverture de la page ;
+  une section ouverte le reste jusqu'au rechargement, tant que la longueur de
+  son texte ne change pas. Valable dans tous les widgets qui affichent du
+  Markdown.
 - Dès que le texte change, une **barre** apparaît en bas : « Annuler »
   (avec confirmation) ou **« ✓ Sauvegarder »** (ou Ctrl + S). Seule la colonne
   du texte est écrite. Tant que le texte n'est ni sauvegardé ni annulé, un

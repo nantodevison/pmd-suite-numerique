@@ -267,6 +267,58 @@
     }
   });
 
+  /*
+   * Sections repliables : un titre qui commence par « > » (« ## > Archives »)
+   * replie tout ce qui le suit, jusqu'au prochain titre de même niveau ou de
+   * niveau supérieur. « ▸ » et « ▶ » sont acceptés aussi.
+   * Comme pour les encadrés, c'est le code qui construit la section, APRÈS le
+   * nettoyage : une balise <details> tapée dans le texte est toujours retirée.
+   */
+  const MOTIF_REPLI = /^\s*[>▸▶]\uFE0F?\s*/;
+  // Sections ouvertes par le lecteur. Un widget redessine son texte dès que
+  // Grist envoie un changement : sans cette mémoire, la section en cours de
+  // lecture se refermerait. Oubliée au rechargement : tout repart replié.
+  const REPLIS_OUVERTS = new Set();
+  // « toggle » ne remonte pas dans la page : on l'écoute en phase de capture.
+  document.addEventListener('toggle', (e) => {
+    const cle = e.target.dataset && e.target.dataset.repli;
+    if (!cle) return;
+    if (e.target.open) REPLIS_OUVERTS.add(cle);
+    else REPLIS_OUVERTS.delete(cle);
+  }, true);
+
+  /** Range les sections repliables de `corps` (HTML déjà nettoyé) dans des <details>. */
+  function replierSections(corps) {
+    const niveau = (el) => (/^H[1-6]$/.test(el.nodeName) ? Number(el.nodeName[1]) : null);
+    // Titres de premier plan seulement : un titre dans une citation ou une
+    // liste ne replie rien. Dans l'ordre du texte, une sous-section repliable
+    // est d'abord rangée dans sa section, puis repliée à son tour.
+    const titres = [...corps.children].filter(el => niveau(el) && MOTIF_REPLI.test(el.textContent));
+    titres.forEach((titre) => {
+      // Retire la marque, dans le premier texte du titre (« ## > **Gras** » compris)
+      const premier = corps.ownerDocument.createTreeWalker(titre, 4 /* textes */).nextNode();
+      premier.data = premier.data.replace(MOTIF_REPLI, '');
+
+      const section = corps.ownerDocument.createElement('details');
+      section.className = 'md-repli';
+      const entete = corps.ownerDocument.createElement('summary');
+      titre.before(section);
+      let suivant = titre.nextSibling;
+      entete.appendChild(titre);
+      section.appendChild(entete);
+      while (suivant && !(niveau(suivant) && niveau(suivant) <= niveau(titre))) {
+        const element = suivant;
+        suivant = element.nextSibling;
+        section.appendChild(element);
+      }
+      // Clé de mémoire : titre et longueur du texte, pour distinguer deux
+      // sections de même titre dans deux fiches différentes.
+      const cle = `${titre.textContent.trim()}|${section.textContent.length}`;
+      section.setAttribute('data-repli', cle);
+      if (REPLIS_OUVERTS.has(cle)) section.setAttribute('open', '');
+    });
+  }
+
   /** Markdown → HTML nettoyé, prêt à être inséré avec innerHTML. */
   function markdownVersHtml(texte) {
     if (!texte) return '';
@@ -274,10 +326,15 @@
     texte = notepadVersMarkdown(String(texte));
     // breaks : un simple retour à la ligne est conservé, comme dans Grist.
     const html = marked.parse(texte, { breaks: true, gfm: true });
-    return DOMPurify.sanitize(html, {
+    // RETURN_DOM : DOMPurify rend le <body> nettoyé d'un document inerte, où
+    // l'on range les sections repliables avant de le relire en texte HTML.
+    const corps = DOMPurify.sanitize(html, {
       ALLOWED_TAGS: BALISES_MARKDOWN,
       ALLOWED_ATTR: ATTRIBUTS_MARKDOWN,
+      RETURN_DOM: true,
     });
+    replierSections(corps);
+    return corps.innerHTML;
   }
 
   /*
@@ -391,6 +448,7 @@
     ['Cases à cocher', '- [ ] à faire\n- [x] fait'],
     ['Citation', '> citation'],
     ['Encadré en couleur', '> 💡 bleu\n\n> ⚠️ orange\n\n> ✅ vert\n\n> ⛔ rouge'],
+    ['Section repliable', '## > Titre\nreplié jusqu\'au prochain\ntitre de même niveau'],
     ['Lien', '[texte](https://…)'],
     ['Tableau', '| A | B |\n|---|---|\n| 1 | 2 |'],
     ['Séparateur', '---'],
@@ -598,8 +656,9 @@
       }
     }
 
-    // Un double-clic sur une case la coche deux fois : il n'ouvre pas la saisie.
-    rendu.addEventListener('dblclick', (e) => { if (!e.target.matches('input')) afficher('saisie'); });
+    // Un double-clic sur une case la coche deux fois, et sur le titre d'une
+    // section repliable l'ouvre et la referme : il n'ouvre pas la saisie.
+    rendu.addEventListener('dblclick', (e) => { if (!e.target.closest('input, summary')) afficher('saisie'); });
     // Case cochée dans l'aperçu : on reporte « [ ] » ↔ « [x] » dans le texte.
     rendu.addEventListener('change', (e) => {
       const caseCliquee = e.target;

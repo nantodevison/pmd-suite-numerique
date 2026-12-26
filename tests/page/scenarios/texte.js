@@ -141,6 +141,36 @@ Banc.lancer(async () => {
     + '<blockquote class="fenetre" onclick="alert(1)">⛔ y</blockquote>');
   ok('encadrés : classe, style et onclick du texte retirés', !/fenetre|style|onclick/.test(force)
     && (force.match(/class=/g) || []).length === 1, force);
+
+  // Sections repliables : titre commençant par « > » (ou « ▸ »)
+  const textePlie = 'avant\n\n## > Archives\n\n- [ ] case pliée\n\n### > Détail\n\nfond\n\n### Ouvert\n\nsuite\n\n'
+    + '## Usages\n\ntexte visible\n\n## ▸ **Autre**\n\nfin\n\n# Grand titre\n\n> ## > cité';
+  saisir(textePlie);
+  $('.page .fiche-md-onglet-apercu').click();
+  const replis = () => [...rendu.querySelectorAll('details')];
+  ok('replis : trois sections, marque retirée du titre',
+    replis().map(d => d.querySelector('summary').textContent).join('|') === 'Archives|Détail|Autre', rendu.innerHTML);
+  ok('replis : fermés au départ', replis().every(d => !d.open));
+  ok('replis : la section s\'arrête au titre de même niveau ou supérieur',
+    [...rendu.children].map(e => e.nodeName).join('|') === 'P|DETAILS|H2|P|DETAILS|H1|BLOCKQUOTE', rendu.innerHTML);
+  ok('replis : sous-section rangée dans sa section', replis()[0].contains(replis()[1])
+    && replis()[1].textContent.includes('fond') && !replis()[1].textContent.includes('suite'));
+  replis()[0].querySelector('summary').click();
+  await Banc.attendre(50);
+  ok('replis : un clic ouvre la section', replis()[0].open && visible(replis()[0].querySelector('input')));
+  replis()[0].querySelector('summary').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  ok('replis : double-clic sur le titre, pas de saisie', !visible(zone));
+  replis()[0].querySelector('input').click();
+  ok('replis : case cochée à l\'intérieur, bonne ligne', zone.value === textePlie.replace('[ ]', '[x]'), zone.value);
+  $('.page .fiche-md-onglet-saisie').click();
+  $('.page .fiche-md-onglet-apercu').click();
+  ok('replis : section ouverte gardée quand le texte est redessiné', replis()[0].open && !replis()[1].open && !replis()[2].open);
+  ok('replis : dans l\'aide-mémoire', memo.textContent.includes('## > Titre'));
+  const tape = Fiche.markdownVersHtml('<details open data-repli="x" class="fenetre"><summary onclick="alert(1)">s</summary>x</details>\n\n'
+    + '## > <img src=x onerror=alert(1)>piège');
+  ok('replis : <details> tapé dans le texte retiré, titre nettoyé', (tape.match(/<details/g) || []).length === 1
+    && !/onclick|onerror|fenetre| open/.test(tape), tape);
+  ok('replis : aperçu en texte brut', Fiche.markdownVersTexte('## > Titre\n\ntexte').replace(/\s+/g, '') === 'Titretexte');
   Banc.repondre(true);
   $('#bouton-annuler').click();
 
