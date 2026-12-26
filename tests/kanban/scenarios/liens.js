@@ -19,24 +19,24 @@ Banc.lancer(async () => {
   // ── Bande de la fiche ──
   await openEditPanel(2);
   await attendre(200);
-  const fiche = document.getElementById('edit-panel');
+  const fiche = document.getElementById('fiche');
   ok('fiche #2 : la bande montre #1 « Rédiger le guide »', /#1/.test(fiche.textContent) && /Rédiger le guide/.test(fiche.textContent));
 
   // ── Avertissement : terminer une carte encore bloquée ──
   changerDepuisMenu('statut', fait);
   Banc.repondre(false);
   let avant = FAUX_GRIST.actions.length;
-  await saveEditPanel();
+  await FICHE.sauver();
   const message = Banc.confirmations.at(-1) || '';
   ok('passer #2 en Fait demande confirmation', /bloquée par/.test(message) && /#1/.test(message), message.replace(/\n/g, ' ').slice(0, 120));
   ok('« Annuler » : rien n\'est écrit', !Banc.actionsDepuis(avant).length);
-  ok('« Annuler » : la fiche garde la modification', STATE.editPanel.dirty);
+  ok('« Annuler » : la fiche garde la modification', FICHE.modifiee());
   Banc.repondre(true);
   avant = FAUX_GRIST.actions.length;
-  await saveEditPanel();
+  await FICHE.sauver();
   const maj = Banc.actionsDepuis(avant).find(a => a[0] === 'UpdateRecord');
   ok('« OK » : statut écrit', maj && maj[2] === 2 && maj[3].statut === fait, JSON.stringify(maj));
-  closeEditPanel(true);
+  FICHE.fermer(true);
 
   // ── Sans lien : aucun avertissement ──
   const nbConfirmations = Banc.confirmations.length;
@@ -53,7 +53,7 @@ Banc.lancer(async () => {
   ok('carte liée : « Bloquée par » #1', JSON.stringify(champs.Bloquee_par) === '["L",1]', JSON.stringify(champs));
   ok('carte liée : statut « À faire », projet et EPIC de #1',
     champs.statut === '🖐️ À faire' && champs.Projet === 15 && champs.EPIC === 1, JSON.stringify(champs));
-  closeEditPanel(true);
+  FICHE.fermer(true);
 
   // ── Suppression d'une carte liée : ses liens sont annoncés ──
   Banc.repondre(false);

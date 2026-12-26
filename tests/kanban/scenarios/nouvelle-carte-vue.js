@@ -46,18 +46,18 @@ Banc.lancer(async () => {
   const lignesMenu = () => [...($('.fiche-menu')?.querySelectorAll('.fiche-menu-libelle, .fiche-menu-separateur') || [])]
     .map(e => e.textContent).filter(t => !t.startsWith('—'));
   const choisirDansMenu = (texte) => [...$$('.fiche-menu button.fiche-menu-item')].find(b => b.textContent.startsWith(texte)).click();
-  const pastille = (debut) => $$('#edit-panel .fiche-pastille').find(b => b.textContent.startsWith(debut));
+  const pastille = (debut) => $$('#fiche .fiche-pastille').find(b => b.textContent.startsWith(debut));
   const epic = () => pastille('🏷️');
   const priorite = () => pastille('●') || pastille('+ Priorité');
   const avis = () => $('#fiche-avis-vue');
   const alerte = () => avis()?.querySelector('.avis-vue-alerte')?.textContent || '';
   const info = () => avis()?.querySelector('.avis-vue-info')?.textContent || '';
   const creer = async (titre) => {
-    markDirty('titre', titre);
+    FICHE.noter('titre', titre);
     const avant = FAUX_GRIST.actions.length;
-    creerCarte();   // sans attendre : le faux Grist ne renvoie pas la carte
+    FICHE.sauver();   // sans attendre : le faux Grist ne renvoie pas la carte
     await attendre(100);
-    closeEditPanel(true);
+    FICHE.fermer(true);
     return Banc.actionsDepuis(avant).find(a => a[0] === 'AddRecord')?.[3] || {};
   };
 
@@ -74,7 +74,7 @@ Banc.lancer(async () => {
   await attendre(50);
   ok('sans filtre : menu Priorité sans séparateur', !!$('.fiche-menu') && !$('.fiche-menu .fiche-menu-separateur'));
   Fiche.fermerMenu();
-  closeEditPanel(true);
+  FICHE.fermer(true);
 
   // ── C. EPIC est X, Type est Atelier : préremplis ──
   STATE.filters = [filtre('EPIC', 'est', ['Préparer la démonstration']), filtre('Type', 'est', ['Atelier'])];
@@ -112,7 +112,7 @@ Banc.lancer(async () => {
   choisirDansMenu('Écrire');
   await attendre(50);
   ok('EPIC choisi dans la vue : reste Type dans l\'alerte', /\(Type\)$/.test(alerte()), alerte());
-  closeEditPanel(true);
+  FICHE.fermer(true);
 
   // ── E. Priorité « n'est pas Basse » : menu en deux groupes ──
   STATE.filters = [filtre('Priorite', 'nestpas', ['Basse'])];
@@ -127,7 +127,7 @@ Banc.lancer(async () => {
   choisirDansMenu('Basse');
   await attendre(50);
   ok('priorité Basse : alerte', /masquée par la vue \(Priorite/.test(alerte()), alerte());
-  closeEditPanel(true);
+  FICHE.fermer(true);
 
   // ── F. Priorité est Haute : pastille préremplie et écrite ──
   STATE.filters = [filtre('Priorite', 'est', ['Haute'])];

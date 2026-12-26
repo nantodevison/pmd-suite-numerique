@@ -37,9 +37,9 @@
   const REGLAGES_APPLIQUES = '✓ Réglages appliqués — cliquez sur « Enregistrer » dans Grist pour les garder';
 
   // Barres du bas que le toast ne doit jamais cacher : pied de la fiche
-  // (Galerie, Page, Interactions ; Kanban), pied d'une fenêtre ouverte,
+  // (Kanban, Galerie, Page, Interactions), pied d'une fenêtre ouverte,
   // barre « Texte modifié » de la Page.
-  const PIEDS = '.fiche-panneau-pied, .edit-panel-footer, .fenetre[open] .fenetre-pied, .barre-sauver';
+  const PIEDS = '.fiche-panneau-pied, .fenetre[open] .fenetre-pied, .barre-sauver';
   // Hauteur par défaut (px depuis le bas) et écart au-dessus d'une barre
   const BAS_DEFAUT = 70;
   const ECART = 12;
@@ -58,7 +58,7 @@
     document.querySelectorAll(PIEDS).forEach((pied) => {
       // Pied d'une fiche : seulement si elle est ouverte (pendant son
       // animation de fermeture, elle déborde encore dans l'écran)
-      const fiche = pied.closest('.fiche-panneau, .edit-panel');
+      const fiche = pied.closest('.fiche-panneau');
       if (fiche && !fiche.classList.contains('open')) return;
       const r = pied.getBoundingClientRect();
       const visible = r.width > 0 && r.height > 0 && r.top < hauteur && r.bottom > 0

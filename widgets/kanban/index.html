@@ -215,7 +215,7 @@ html, body { height: 100%; font-family: var(--font); font-size: 13px; color: var
 .scrollbar-track::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 4px; }
 .scrollbar-track::-webkit-scrollbar-thumb { background: #a0aec0; border-radius: 4px; }
 
-.board.panel-open { margin-right: 400px; }
+.board.panel-open { margin-right: 420px; }   /* largeur de .fiche-panneau */
 
 /* ── Colonne ── */
 .column {
@@ -370,38 +370,11 @@ html, body { height: 100%; font-family: var(--font); font-size: 13px; color: var
 /* ── Mode d'emploi (#214) : son style est commun, dans ../_commun/fenetre.css ── */
 
 /* ══════════════════════════════════════════════════════════════
-   PANNEAU LATÉRAL D'ÉDITION
+   FICHE D'UNE CARTE — le panneau est commun (../_commun/fiche.css) ;
+   ici, seulement ce que le Kanban y ajoute
    ══════════════════════════════════════════════════════════════ */
-.edit-panel {
-  position: fixed; top: 0; right: 0; width: 400px; height: 100vh;
-  background: var(--surface); border-left: 1px solid var(--border);
-  box-shadow: -6px 0 30px rgba(9,30,66,.1); z-index: 500;
-  display: flex; flex-direction: column;
-  transform: translateX(100%); transition: transform .28s cubic-bezier(.4,0,.2,1); overflow: hidden;
-}
-.edit-panel.open { transform: translateX(0); }
-
-.edit-panel-header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 18px; border-bottom: 1px solid var(--border); flex-shrink: 0; gap: 10px;
-}
-.edit-panel-title { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; }
 /* Numéro de la carte (#203) à la suite du libellé de la barre */
-.edit-panel-numero { margin-left: 4px; font-weight: 600; letter-spacing: 0; }
-.edit-panel-header-actions { display: flex; gap: 6px; align-items: center; }
-.edit-panel-close { background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-muted); padding: 4px 8px; border-radius: 6px; line-height: 1; transition: background .15s; }
-.edit-panel-close:hover { background: var(--col-bg); color: var(--text); }
-
-.edit-panel-body { flex: 1; overflow-y: auto; padding: 20px 18px 30px; display: flex; flex-direction: column; gap: 18px; }
-.edit-panel-body::-webkit-scrollbar { width: 5px; }
-.edit-panel-body::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 4px; }
-
-.edit-title-field {
-  width: 100%; font-size: 17px; font-weight: 700; color: var(--text);
-  border: none; border-bottom: 2px solid transparent; padding: 4px 0 8px;
-  font-family: var(--font); background: none; transition: border-color .15s; line-height: 1.3;
-}
-.edit-title-field:focus { outline: none; border-bottom-color: var(--accent); }
+.fiche-numero { margin-left: 4px; font-weight: 600; letter-spacing: 0; }
 
 .edit-prop { display: grid; grid-template-columns: 110px 1fr; align-items: start; gap: 8px 12px; }
 .edit-prop-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; padding-top: 8px; display: flex; align-items: center; gap: 5px; }
@@ -418,21 +391,10 @@ select.edit-control {
 }
 textarea.edit-control { resize: vertical; min-height: 90px; line-height: 1.5; }
 
-.edit-panel-footer { padding: 14px 18px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
-.edit-panel-footer .btn-primary { flex: 1; padding: 9px; font-size: 13px; }
-.edit-panel-footer .btn-ghost { padding: 9px 14px; font-size: 13px; }
-.edit-panel-footer .hidden { display: none; }
-
 /* La description occupe toute la largeur, son libellé au-dessus. */
 .edit-prop-description { grid-template-columns: 1fr; }
 
-/* Fiche centrée (voir ../_commun/fiche.css) : titre et EPIC à gauche,
-   encart des pastilles à droite ; la description s'étale en grand dessous. */
-body .edit-panel.fiche-centre .edit-panel-body { padding: 24px 30px 32px; }
-body .edit-panel.fiche-centre .edit-title-field { font-size: 21px; }
 
-.edit-dirty-dot { width: 7px; height: 7px; background: var(--warning); border-radius: 50%; display: none; }
-.edit-dirty-dot.visible { display: block; }
 
 /* ── Configuration ⚙ (#210) : la fenêtre elle-même est dans ../_commun/fenetre.css ── */
 .config-etape { font-size: 15px; font-weight: 700; margin: 0 0 6px; }
@@ -477,7 +439,7 @@ body .edit-panel.fiche-centre .edit-title-field { font-size: 21px; }
 @media (max-width: 600px) {
   .config-grid, .classes-liste { grid-template-columns: 1fr; }
   .column { min-width: 240px; width: 240px; }
-  .edit-panel { width: 100vw; }
+  .fiche-panneau { width: 100vw; }
   .board.panel-open { margin-right: 0; }
 }
   </style>
@@ -561,21 +523,21 @@ body .edit-panel.fiche-centre .edit-title-field { font-size: 21px; }
   </div>
 
   <!-- Fiche : lire et modifier une carte, ou en créer une -->
-  <div id="edit-panel" class="edit-panel" role="dialog">
-    <div class="edit-panel-header">
-      <span class="edit-panel-title"><span id="edit-panel-libelle">✏️ Détails de la carte</span> <span id="edit-panel-numero" class="edit-panel-numero"></span></span>
-      <div class="edit-panel-header-actions">
-        <span id="edit-dirty-dot" class="edit-dirty-dot"></span>
-        <button id="edit-panel-close" class="edit-panel-close">✕</button>
+  <aside id="fiche" class="fiche-panneau" role="dialog" aria-label="Fiche de la carte">
+    <div class="fiche-panneau-entete">
+      <span class="fiche-panneau-libelle"><span id="fiche-libelle">✏️ Détails de la carte</span> <span id="fiche-numero" class="fiche-numero"></span></span>
+      <div class="fiche-panneau-actions" id="fiche-actions">
+        <span class="fiche-modifie" id="fiche-modifie" title="Modifications non sauvegardées"></span>
+        <button type="button" class="fiche-fermer" id="fiche-fermer" title="Fermer">✕</button>
       </div>
     </div>
-    <div class="edit-panel-body" id="edit-panel-body"></div>
-    <div class="edit-panel-footer">
-      <button id="edit-save-btn" class="btn-primary">✓ Sauvegarder</button>
-      <button id="edit-create-next-btn" class="btn-ghost hidden" title="Garde le statut, l'EPIC et les personnes assignées">Créer et en ajouter une autre</button>
-      <button id="edit-cancel-btn" class="btn-ghost">Annuler</button>
+    <div class="fiche-panneau-corps" id="fiche-corps"></div>
+    <div class="fiche-panneau-pied">
+      <button type="button" class="fiche-btn-principal" id="fiche-sauver" disabled>✓ Sauvegarder</button>
+      <button type="button" class="fiche-btn-secondaire" id="fiche-suivante" title="Garde le statut, l'EPIC et les personnes assignées" hidden>Créer et en ajouter une autre</button>
+      <button type="button" class="fiche-btn-secondaire" id="fiche-annuler">Annuler</button>
     </div>
-  </div>
+  </aside>
 
   <!-- Toolbar -->
   <header class="toolbar">
@@ -645,6 +607,8 @@ body .edit-panel.fiche-centre .edit-title-field { font-size: 21px; }
   <!-- Comparaison des valeurs pour le tri des cartes (#211) -->
   <script src="../_commun/tri.js"></script>
   <script src="../_commun/fiche.js"></script>
+  <!-- Ouvrir, modifier, créer, sauvegarder une carte : commun avec la Galerie et la Liste -->
+  <script src="../_commun/moteur-fiche.js"></script>
   <!-- Images collées dans la description : table des images, onglet ⚙ ⑤ (#330) -->
   <script src="../_commun/images.js"></script>
   <!-- Fenêtre à onglets de ⚙ (#210) -->

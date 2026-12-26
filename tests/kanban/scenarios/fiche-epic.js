@@ -13,7 +13,7 @@ Banc.lancer(async () => {
   await Banc.demarrer();
 
   // Outils : pastille EPIC de la fiche, menu ouvert, avis, message
-  const pastille = () => $('#edit-panel .fiche-rappel');
+  const pastille = () => $('#fiche .fiche-rappel');
   const ouvrirMenu = async () => { pastille().click(); await attendre(100); };
   const lignesMenu = () => [...($('.fiche-menu')?.querySelectorAll('.fiche-menu-libelle, .fiche-menu-separateur') || [])]
     .map(e => e.textContent).filter(t => !t.startsWith('—'));
@@ -25,7 +25,7 @@ Banc.lancer(async () => {
   const alerte = () => avis()?.querySelector('.avis-vue-alerte')?.textContent || '';
   const sauver = async () => {
     const avant = FAUX_GRIST.actions.length;
-    await saveEditPanel();
+    await FICHE.sauver();
     await attendre(50);
     return Banc.actionsDepuis(avant).find(a => a[0] === 'UpdateRecord');
   };
@@ -43,7 +43,7 @@ Banc.lancer(async () => {
     lignesMenu().join('|') === 'Écrire la documentation|Préparer la démonstration|Archiver le site', lignesMenu().join('|'));
   await choisir('Archiver');
   ok('nouvel EPIC affiché dans la pastille', pastille().textContent === '🏷️ Archiver le site', pastille().textContent);
-  ok('fiche marquée modifiée', STATE.editPanel.dirty && STATE.editPanel.fields.epic === 3, JSON.stringify(STATE.editPanel.fields));
+  ok('fiche marquée modifiée', FICHE.modifiee() && FICHE.etat().modifs.epic === 3, JSON.stringify(FICHE.etat().modifs));
   ok('sans filtre : pas d\'avis', avis()?.hidden === true);
   let maj = await sauver();
   ok('« Sauvegarder » écrit EPIC = 3', maj && maj[2] === 1 && maj[3].EPIC === 3, JSON.stringify(maj));
@@ -79,7 +79,7 @@ Banc.lancer(async () => {
   ok('après un autre choix : l\'EPIC enregistré reste proposé (retour possible)', lignesMenu().includes('EPIC d\'un autre projet'),
     lignesMenu().join('|'));
   Fiche.fermerMenu();
-  closeEditPanel(true);
+  FICHE.fermer(true);
 
   // ── E. Filtre « EPIC est … » : menu rangé, avis, message ──
   STATE.filters = [filtre('EPIC', 'est', ['Écrire la documentation'])];
@@ -107,7 +107,7 @@ Banc.lancer(async () => {
   await ouvrirMenu();
   await choisir('Archiver');
   ok('carte déjà hors de la vue : pas d\'alerte', alerte() === '', alerte());
-  closeEditPanel(true);
+  FICHE.fermer(true);
 
   // ── G. Colonne calculée (« EPIC › Priorite ») : non jugée ──
   // La carte n° 1 a EPIC_Priorite = Now ; après le changement d'EPIC, la
@@ -118,7 +118,7 @@ Banc.lancer(async () => {
   await ouvrirMenu();
   await choisir('Archiver');
   ok('filtre sur une colonne calculée : pas d\'alerte', alerte() === '', alerte());
-  closeEditPanel(true);
+  FICHE.fermer(true);
 
   // ── H. Autre pastille (Statut) : même avis ──
   STATE.filters = [filtre('statut', 'nestpas', ['✅ Fait'])];
@@ -126,6 +126,6 @@ Banc.lancer(async () => {
   await attendre(200);
   changerDepuisMenu('statut', '✅ Fait');
   ok('statut hors de la vue : alerte', /masquée par la vue/.test(alerte()), alerte());
-  closeEditPanel(true);
+  FICHE.fermer(true);
   STATE.filters = [];
 });

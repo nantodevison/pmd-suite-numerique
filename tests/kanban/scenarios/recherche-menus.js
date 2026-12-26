@@ -71,19 +71,19 @@ Banc.lancer(async () => {
   saisie.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await attendre(50);
   ok('Entrée : Hugo Faure coché, champ vidé, liste complète revenue',
-    saisie.value === '' && visibles(menu).length === 14 && JSON.stringify(STATE.editPanel.fields.assigne) === '[9]',
-    JSON.stringify(STATE.editPanel.fields.assigne));
+    saisie.value === '' && visibles(menu).length === 14 && JSON.stringify(FICHE.etat().modifs.assigne) === '[9]',
+    JSON.stringify(FICHE.etat().modifs.assigne));
   ok('Entrée : le menu reste ouvert pour enchaîner', document.body.contains(menu));
   echap();
   await attendre(50);
-  ok('Échap ferme le menu, pas la fiche', !$('.fiche-menu') && STATE.editPanel.recordId === 4);
-  closeEditPanel(true);
+  ok('Échap ferme le menu, pas la fiche', !$('.fiche-menu') && FICHE.etat().id === 4);
+  FICHE.fermer(true);
   await attendre(100);
 
   // ── C. Nouvelle carte : même menu, même recherche ──
   await ouvrirNouvelleCarte('🖐️ À faire');
   await attendre(200);
-  $$('#edit-panel .fiche-pastille').find(b => b.textContent.startsWith('👤')).click();
+  $$('#fiche .fiche-pastille').find(b => b.textContent.startsWith('👤')).click();
   await attendre(100);
   ok('« Nouvelle carte » : champ de recherche dans Assigné à', !!$('.fiche-menu .fiche-menu-saisie'));
   echap();

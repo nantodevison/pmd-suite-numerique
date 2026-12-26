@@ -70,6 +70,26 @@ Banc.lancer(async () => {
   await envoi;
   ok('carte jamais renvoyée : fiche fermée, message', !$('#fiche').classList.contains('open') && !$('#fiche-corps').inert
     && $('#toast').textContent.includes('masquée par un filtre de Grist'), $('#toast').textContent);
+
+  // ── 7. Fiche fermée, ou autre carte ouverte, pendant l'envoi d'une création ──
+  const retenir = () => { grist.docApi.applyUserActions = (x) => { FAUX_GRIST.actions.push(x); return new Promise(r => { liberer = () => r({ retValues: [a] }); }); }; };
+  retenir();
+  await ouvrirNouvelleFiche();
+  ecrire(titre(), 'Fermée trop tôt');
+  envoi = FICHE.sauver();
+  fermerFiche(true);
+  liberer();
+  await envoi;
+  ok('fermée pendant l\'envoi : elle reste fermée, message de création', !ETAT.fiche.ouverte && !$('#fiche').classList.contains('open')
+    && !$('#fiche-corps').inert && $('#toast').textContent.includes('Carte créée'), $('#toast').textContent);
+  await ouvrirNouvelleFiche();
+  ecrire(titre(), 'Remplacée');
+  envoi = FICHE.sauver();
+  ouvrirFiche(b);   // question d'abandon acceptée : la création est déjà partie
+  liberer();
+  await envoi;
+  ok('autre carte ouverte pendant l\'envoi : on y reste, modifiable', ETAT.fiche.id === b && !$('#fiche-corps').inert);
+  fermerFiche(true);
   grist.docApi.applyUserActions = envoyer;
   clearInterval(battement);
 });

@@ -108,7 +108,7 @@ Banc.lancer(async () => {
   ok('fiche : table des EPICs relue une fois', nb('EPICs') === 1, FAUX_GRIST.lectures.join());
   ok('fiche : le nouvel EPIC est connu', nomAffiche('epic', 4) === 'Tester le banc', nomAffiche('epic', 4));
   ok('fiche : le nouvel EPIC est rattaché à son projet', REFS.epic.options.find(o => o.id === 4)?.projetId === 15);
-  closeEditPanel(true);
+  FICHE.fermer(true);
 
   // ── Listes de ⚙ : référence relue à la demande ──
   const projets = await lireReferenceFraiche('Projet');

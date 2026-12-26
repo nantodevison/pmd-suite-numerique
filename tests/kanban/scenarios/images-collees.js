@@ -7,10 +7,10 @@ Banc.lancer(async () => {
   // Battement de cœur : fait avancer l'horloge « virtuelle » du banc à
   // petits pas pendant le décodage des images (voir tests/page/README.md).
   const battement = setInterval(() => {}, 4);
-  const saisie = () => $('#edit-panel .fiche-md-saisie');
-  const alerte = () => $('#edit-panel .fiche-md-alerte');
+  const saisie = () => $('#fiche .fiche-md-saisie');
+  const alerte = () => $('#fiche .fiche-md-alerte');
   const passerEnSaisie = () => {
-    if (!$('#edit-panel .fiche-md').classList.contains('en-saisie')) $('#edit-panel .fiche-md-onglet-saisie').click();
+    if (!$('#fiche .fiche-md').classList.contains('en-saisie')) $('#fiche .fiche-md-onglet-saisie').click();
   };
   const preparee = () => !saisie().value.includes('⏳');
   const ongletImages = () => $$('.fenetre-onglet').find(o => o.textContent.includes('Images'));
@@ -21,7 +21,7 @@ Banc.lancer(async () => {
   await openEditPanel(1);
   await attendre(100);
   passerEnSaisie();
-  ok('fiche : astuce « Collez une capture d\'écran » en mode Modifier', $('#edit-panel .fiche-md-astuce')?.textContent.includes('capture d\'écran'));
+  ok('fiche : astuce « Collez une capture d\'écran » en mode Modifier', $('#fiche .fiche-md-astuce')?.textContent.includes('capture d\'écran'));
   saisie().setSelectionRange(saisie().value.length, saisie().value.length);
   let avant = FAUX_GRIST.actions.length;
   Banc.coller(saisie(), [await Banc.imageInventee()]);
@@ -30,18 +30,18 @@ Banc.lancer(async () => {
   ok('collage : une ligne dans « Images » (table d\'office), source « Taches #1 »', ajout[0] === 'AddRecord' && ajout[1] === 'Images'
     && /^data:image\/png;base64,/.test(ajout[3]?.Contenu || '') && ajout[3]?.Source === 'Taches #1', JSON.stringify(ajout).slice(0, 160));
   ok('collage : renvoi court ajouté au texte', saisie().value.endsWith(`![image 1](image:Images/Contenu/${FAUX_GRIST.images.length})`), saisie().value);
-  ok('collage : fiche marquée modifiée', STATE.editPanel.dirty);
+  ok('collage : fiche marquée modifiée', FICHE.modifiee());
 
   avant = FAUX_GRIST.actions.length;
-  await saveEditPanel();
+  await FICHE.sauver();
   const maj = Banc.actionsDepuis(avant).find(a => a[0] === 'UpdateRecord');
   ok('sauvegarde : la description garde le renvoi, sans base64', (maj?.[3]?.Description || '').includes('](image:Images/Contenu/')
     && !(maj?.[3]?.Description || '').includes('data:'), JSON.stringify(maj).slice(0, 160));
   // Le Kanban reste en mode Modifier après la sauvegarde : on passe à l'aperçu
-  $('#edit-panel .fiche-md-onglet-apercu').click();
-  await attendreQue(() => $('#edit-panel .fiche-md-rendu img[src^="data:image/"]'));
-  ok('aperçu : l\'image s\'affiche', Boolean($('#edit-panel .fiche-md-rendu img[src^="data:image/"]')));
-  closeEditPanel(true);
+  $('#fiche .fiche-md-onglet-apercu').click();
+  await attendreQue(() => $('#fiche .fiche-md-rendu img[src^="data:image/"]'));
+  ok('aperçu : l\'image s\'affiche', Boolean($('#fiche .fiche-md-rendu img[src^="data:image/"]')));
+  FICHE.fermer(true);
 
   // ── 2. Onglet ⑤ Images de ⚙ ───────────────────────────────────────
   const projetAvant = STATE.projetKanban;
@@ -68,7 +68,7 @@ Banc.lancer(async () => {
   await attendreQue(preparee);
   ok('« Aucune » : collage refusé avec un message, rien d\'enregistré', (alerte()?.textContent || '').includes('désactivé')
     && FAUX_GRIST.images.length === n, alerte()?.textContent);
-  closeEditPanel(true);
+  FICHE.fermer(true);
 
   // Rouverte, ⚙ garde « Aucune » (pas la table d'office)
   openConfig();
