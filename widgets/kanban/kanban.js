@@ -957,12 +957,14 @@ function supprimerVue()   { UI_VUES.supprimer(); }
 function ouvrirNomVue(mode, ancre) { UI_VUES.ouvrirNom(mode, ancre); }
 
 /**
- * Vue personnelle « Mes tâches » déjà créée : une vue perso dont un filtre
- * dit « Assigné à est … 👤 Moi ». undefined s'il n'y en a pas.
+ * Vue « Mes tâches » déjà créée : une vue dont un filtre dit « Assigné à
+ * est … 👤 Moi ». Une vue perso d'abord, sinon une vue partagée du projet
+ * (« Mes tâches » a pu être partagée, #348). undefined s'il n'y en a pas.
  */
 function vueMesTaches() {
-  return STATE.vues.find(v => v.perso && (v.filtres || []).some(f =>
+  const surMoi = vuesRangees().filter(v => (v.filtres || []).some(f =>
     f.col === STATE.mapping.assigne && f.op === 'est' && f.valeurs.includes(MOI)));
+  return surMoi.find(v => v.perso) || surMoi[0];
 }
 
 /**
@@ -1751,7 +1753,7 @@ function remplirAide() {
       <ol class="aide-etapes">
         <li><strong>⚙ Configurer</strong> : cinq étapes, une par onglet : ① le projet du Kanban, ② les colonnes de la table, ③ la couleur et la classe des statuts, ④ l'équipe projet (personnes proposées dans « Assigné à »), ⑤ la table des images collées dans la description. Un ⚠️ signale une étape à faire. Cliquez sur <strong>Appliquer</strong>, puis sur <strong>Enregistrer</strong>, en haut à droite de Grist.</li>
         <li><strong>Lier le Kanban à une Page</strong> (« Sélectionner par » de Grist) : c'est toujours le projet choisi dans ⚙ qui commande. La liaison ne fait que réduire les cartes envoyées au Kanban ; si elle désigne un autre projet, le Kanban reste vide. Pour suivre un autre projet, ajoutez un autre Kanban.</li>
-        <li><strong>＋ Vue</strong> : crée une vue à partir de l'affichage actuel, <strong>🔒 pour vous</strong> (par défaut : gardée aussitôt dans votre navigateur) ou <strong>👥 pour tous</strong> (puis cliquez sur <strong>Enregistrer</strong> de Grist pour la garder). Le menu <strong>⋯</strong> de l'onglet actif permet de la renommer, de la supprimer, ou de copier une vue partagée en vue perso pour l'adapter sans gêner les autres.</li>
+        <li><strong>＋ Vue</strong> : crée une vue à partir de l'affichage actuel, <strong>🔒 pour vous</strong> (par défaut : gardée aussitôt dans votre navigateur) ou <strong>👥 pour tous</strong> (puis cliquez sur <strong>Enregistrer</strong> de Grist pour la garder). Le menu <strong>⋯</strong> de l'onglet actif permet de la renommer, de la supprimer, ou de copier une vue partagée en vue perso pour l'adapter sans gêner les autres. Pour changer une vue 🔒 en 👥, ou l'inverse : <strong>Gérer la vue</strong>, onglet Vue.</li>
         <li><strong>👤 Qui suis-je ?</strong> (en haut à droite) : indiquez votre nom, une fois (rien à enregistrer). Le filtre sur la colonne « Assigné à » propose alors <strong>👤 Moi</strong>, qui montre vos propres cartes ; dans une vue partagée, il montre à chacun les siennes.</li>
         <li><strong>🔽 Filtres</strong>, <strong>⇅ Trier</strong> et <strong>▦ Colonnes</strong> : ces boutons résument la vue et ouvrent <strong>Gérer la vue</strong>, qui règle son nom, ses filtres (« EPIC est … », « Assigné n'est pas … »), son tri et ses colonnes. <strong>💾 Enregistrer</strong> garde tout, <strong>Annuler</strong> ne change rien. Sans vue active, 💾 en crée une nouvelle. Dans le filtre d'une référence, et dans les menus EPIC ou Assigné à de la fiche et de la création, le bouton <strong>Afficher ▾</strong> montre des attributs de chaque valeur (la priorité d'un EPIC…), si la table a une colonne ajoutée « depuis la référence ».</li>
         <li><strong>Tri</strong> : range les cartes de chaque colonne selon n'importe quelle colonne (échéance, priorité, titre, # numéro…), puis selon une deuxième à égalité. Les cartes sans valeur restent en bas.</li>

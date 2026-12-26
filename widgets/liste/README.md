@@ -115,6 +115,7 @@ vue (vues 👥 partagées, vues 🔒 personnelles ; un
 sélecteur ▾ quand la place manque), « ＋ Vue », « 🔽 Filtres » et « ⇅ Trier ».
 Sans vue active, l'écran « Choisissez une vue » les propose (#350) ; s'il n'en
 existe aucune, toutes les lignes reçues de Grist sont affichées.
+« Gérer la vue » change aussi une vue 🔒 en 👥 ou l'inverse (#348).
 Filtres et tri se règlent dans la fenêtre « Gérer la vue » ; on peut filtrer
 et trier sur **n'importe quelle colonne** de la table, même non associée au
 widget (filtres : colonnes Choix et Référence). Une valeur qu'aucune ligne ne

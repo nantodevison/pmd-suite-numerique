@@ -201,7 +201,9 @@ la place manque), « ＋ Vue », « 🔽 Filtres », « ⇅ Trier » et « ▤ R
 - **Vues** : vues 👥 **partagées** (gardées dans
   le document, puis bouton « Enregistrer » de Grist ; chaque Galerie a les
   siennes) et 🔒 **personnelles** (gardées par le navigateur). ⋯ sur la vue
-  active : gérer, renommer, copier en vue perso, supprimer.
+  active : gérer, renommer, copier en vue perso, supprimer. « Gérer la vue »,
+  onglet Vue, change une vue 🔒 en 👥 ou l'inverse (#348, comme dans le
+  [Kanban](../kanban/README.md#partager-une-vue-ou-la-reprendre-pour-soi)).
 - **Sans vue active** (premier lancement, autre poste, vue supprimée), l'écran
   « Choisissez une vue » les propose (#350) ; s'il n'en existe aucune, toutes
   les cartes reçues de Grist sont affichées.

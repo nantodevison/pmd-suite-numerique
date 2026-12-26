@@ -255,6 +255,23 @@ sans effet sur les vues des autres. Elle se manipule comme une vue partagée
   ne les retrouve pas ; elles sont perdues si l'on efface les données du site
   dans le navigateur.
 
+### Partager une vue, ou la reprendre pour soi
+
+L'onglet **Vue** de « Gérer la vue » change la nature d'une vue existante (#348).
+Dans les deux sens, les autres ne voient la différence qu'après
+**« Enregistrer » de Grist**.
+
+- **🔒 → 👥** : la vue rejoint le document, pour le projet du Kanban. C'est aussi
+  le moyen de la retrouver sur un autre poste. Votre navigateur en garde une
+  copie cachée : si vous oubliez « Enregistrer », la vue redevient 🔒 au
+  rechargement, telle qu'elle était au moment du partage.
+- **👥 → 🔒** : la vue disparaît **définitivement pour tous les autres**. Un
+  avertissement propose plutôt de la **copier en vue perso**. Sans
+  « Enregistrer », elle est de nouveau partagée au rechargement.
+
+Si la vue partagée est ensuite supprimée par quelqu'un d'autre, la copie cachée
+réapparaît en 🔒 chez celui qui l'avait partagée.
+
 ## Filtres
 
 **＋ Filtre** ajoute une condition « colonne **est** / **n'est pas** valeurs » sur
