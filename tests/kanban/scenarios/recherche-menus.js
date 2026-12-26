@@ -81,9 +81,9 @@ Banc.lancer(async () => {
   await attendre(100);
 
   // ── C. Nouvelle carte : même menu, même recherche ──
-  await openAddCardModal('🖐️ À faire');
+  await ouvrirNouvelleCarte('🖐️ À faire');
   await attendre(200);
-  $('#modal-assigne').click();
+  $$('#edit-panel .fiche-pastille').find(b => b.textContent.startsWith('👤')).click();
   await attendre(100);
   ok('« Nouvelle carte » : champ de recherche dans Assigné à', !!$('.fiche-menu .fiche-menu-saisie'));
   echap();

@@ -132,17 +132,16 @@ Banc.lancer(async () => {
 
   // ── D. « Nouvelle carte » : avis avec les colonnes réunies ──
   // (Priorite et statut : la carte en préparation donne les deux ; Bloque et
-  // Bloquée par, elles, ne sont pas jugées : le formulaire ne les donne pas)
+  // Bloquée par, elles, ne sont pas jugées : la carte en préparation ne les donne pas)
   STATE.filters = [{ col: 'Priorite', ou: ['statut'], op: 'est', valeurs: ['Haute'] }];
-  await openAddCardModal('🖐️ À faire');
+  await ouvrirNouvelleCarte('🖐️ À faire');
   await attendre(100);
-  const alerte = () => $('#modal-avis-vue .avis-vue-alerte')?.textContent || '';
-  ok('rien de prérempli : on ne sait pas quelle colonne remplir', $('#modal-priorite').value === '', $('#modal-priorite').value);
+  const alerte = () => $('#fiche-avis-vue .avis-vue-alerte')?.textContent || '';
+  ok('rien de prérempli : on ne sait pas quelle colonne remplir', !valeurFiche('priorite'), valeurFiche('priorite'));
   ok('alerte « masquée par la vue (Priorite ou statut) »', /masquée par la vue \(Priorite ou statut\)/.test(alerte()), alerte());
-  ok('avis visible', visible($('#modal-avis-vue')));
-  $('#modal-priorite').value = 'Haute';
-  $('#modal-priorite').dispatchEvent(new Event('change'));
+  ok('avis visible', visible($('#fiche-avis-vue')));
+  changerDepuisMenu('priorite', 'Haute');
   ok('Priorite = Haute : alerte retirée', alerte() === '', alerte());
-  closeAddCardModal();
+  closeEditPanel(true);
   STATE.filters = [];
 });

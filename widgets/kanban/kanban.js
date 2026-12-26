@@ -63,9 +63,8 @@ const STATE = {
   drag: { cardId: null, fromStatut: null, placeholder: null },
   colDrag: { statut: null },
 
-  editPanel: { recordId: null, dirty: false, fields: {} },
-  // Fenêtre « Nouvelle carte » ; vue : ce que la vue active impose à la carte (#186)
-  addModal:  { statut: null, refs: {}, vue: { valeurs: {}, cachees: [], vides: [] } },
+  // Fiche ouverte, ou carte en cours de création (voir ficheVide, section 6)
+  editPanel: { recordId: null, nouvelle: false, dirty: false, fields: {} },
 
   // ✅ Projet du Kanban : numéro de la ligne du projet choisi dans ⚙
   // (un Kanban = un projet). null tant qu'aucun projet n'est choisi.
@@ -1766,7 +1765,7 @@ function buildColumn(statut, cards, palette, totalFiltered, view) {
   addBtn.className = 'btn-add-card';
   addBtn.dataset.statut = statut;
   addBtn.innerHTML = `<span class="add-icon">＋</span> Ajouter une carte`;
-  addBtn.addEventListener('click', () => openAddCardModal(statut));
+  addBtn.addEventListener('click', () => ouvrirNouvelleCarte(statut));
   col.appendChild(addBtn);
 
   // Drag cartes
@@ -1890,174 +1889,81 @@ function classePriorite(val) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   5. MODAL D'AJOUT DE CARTE
-   ══════════════════════════════════════════════════════════════ */
+   5. NOUVELLE CARTE
+   ══════════════════════════════════════════════════════════════
+   Une carte se crée dans la fiche elle-même (#356, #357), et non plus dans
+   une fenêtre à part : mêmes pastilles, même description en Markdown avec ses
+   images. Le dessin est donc celui de la section 6 ; ici, seulement ce qui
+   est propre à la création :
+     - les valeurs de départ (statut de la colonne, filtres de la vue) ;
+     - l'écriture dans Grist (rien n'est créé avant « Créer la carte »).
 
-async function openAddCardModal(statut) {
-  // ✅ Projet du Kanban : pas de création de carte tant que le projet n'est pas
+   D'après la vue (#186), règles communes dans ../_commun/filtres.js : une
+   carte créée dans une vue filtrée reçoit les valeurs que la vue impose ; les
+   menus montrent d'abord les valeurs de la vue ; un avis prévient, avant la
+   création, si la carte sera masquée. */
+
+/** Champs du Kanban remplis par la fiche, ou par le Kanban lui-même (projet). */
+const CHAMPS_NOUVELLE_CARTE = ['titre', 'description', 'priorite', 'statut', 'epic', 'assigne', 'date', 'projet', 'bloque', 'bloqueePar'];
+
+/**
+ * Ouvre une fiche vide, en grand, pour créer une carte dans la colonne `statut`.
+ *   garder : facultatif, { champ: valeur } repris de la carte précédente
+ *            (« Créer et en ajouter une autre »)
+ */
+async function ouvrirNouvelleCarte(statut, garder = {}) {
+  // Projet du Kanban : pas de création de carte tant que le projet n'est pas
   // choisi (sinon la tâche serait créée sans projet, donc « orpheline »).
   if (STATE.mapping.projet && !STATE.projetKanban) {
     showToast('⚠️ Choisissez d\'abord le projet du Kanban dans ⚙', 3500);
     return;
   }
-  STATE.addModal.statut = statut;
-  document.getElementById('modal-statut-badge').textContent = statut;
-  // ✅ Correctif #182 : le bouton « Créer la carte » est désactivé pendant l'envoi
-  // et ne fait pas partie du formulaire reconstruit ; on le réactive à chaque
-  // ouverture, sinon la création suivante reste bloquée jusqu'au rechargement.
-  const confirmBtn = document.getElementById('modal-confirm');
-  if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = 'Créer la carte'; }
-  await assurerReferences(); // ✅ Correctif : correspondances numéro ↔ nom à jour
+  if (STATE.editPanel.dirty && !Messages.abandonner('fiche')) return;
+  await assurerReferences(); // correspondances numéro ↔ nom à jour
   await chargerLiens();      // cartes proposées dans l'enchaînement (#183)
-  STATE.addModal.vue = await preparerVueNouvelleCarte();   // préremplissage d'après la vue (#186)
-  buildModalForm(statut);
-  document.getElementById('add-card-modal').classList.remove('hidden');
+  const vue = await preparerVueNouvelleCarte();
+
+  STATE.editPanel = { ...ficheVide(), nouvelle: true, vue };
+  populateEditPanel(ligneDeDepart(statut, vue.valeurs, garder));
+  // Toujours au centre, donc en grand (#356), sans changer la disposition
+  // que l'utilisateur a choisie pour lire ses cartes.
+  Fiche.ouvrir(document.getElementById('edit-panel'), { disposition: 'centre' });
+  document.getElementById('board').classList.remove('panel-open');
+  const titre = document.querySelector('#edit-panel-body .edit-title-field');
+  if (titre) titre.focus();
 }
 
-function closeAddCardModal() {
-  document.getElementById('add-card-modal').classList.add('hidden');
-  STATE.addModal.statut = null;
+/**
+ * Ligne « vierge » d'où part la fiche : { colId: valeur }. Les références y
+ * sont des numéros de ligne. Ces valeurs ne comptent pas comme une saisie :
+ * fermer la fiche sans y avoir touché ne demande pas de confirmation.
+ */
+function ligneDeDepart(statut, valeursVue, garder) {
+  const m = STATE.mapping;
+  const ligne = { id: null };
+  const poser = (key, valeur) => { if (m[key]) ligne[m[key]] = valeur; };
+
+  poser('statut', statut);   // la colonne où l'on a cliqué « + » l'emporte sur la vue
+  poser('priorite', valeursVue[m.priorite] || '');
+
+  // EPIC : seulement s'il est proposé (EPICs du projet du Kanban, #144)
+  const epicVue = valeursVue[m.epic] || '';
+  if (REFS.epic) {
+    const trouve = getReferenceOptions('epic').find(e => e.nom === epicVue || e.id === epicVue);
+    poser('epic', trouve ? [trouve.id] : []);
+  } else poser('epic', epicVue);
+
+  // Assigné à : personne de la vue, ou « 👤 Moi » si le filtre le contient (#202)
+  const personneVue = valeursVue[m.assigne];
+  if (REFS.assigne) {
+    const equipe = getReferenceOptions('assigne');
+    const ids = personneVue ? nomsVersIds('assigne', personneVue) : [moiDuFiltre()];
+    poser('assigne', ids.filter(id => equipe.some(c => c.id === id)));
+  } else poser('assigne', personneVue || '');
+
+  Object.entries(garder).forEach(([key, valeur]) => poser(key, valeur));
+  return ligne;
 }
-
-function buildModalForm(statut) {
-  const body = document.getElementById('modal-body');
-  body.innerHTML = '';
-
-  // Titre (obligatoire)
-  const fTitre = makeModalField('titre', 'Titre','', true);
-  const iTitre = makeInput('text', 'modal-titre', 'Ex. : Mettre à jour la nomenclature…');
-  fTitre.appendChild(iTitre);
-  body.appendChild(fTitre);
-
-  // Description
-  if (STATE.mapping.description) {
-    const f = makeModalField('description', 'Description', '📝', false);
-    const ta = document.createElement('textarea');
-    ta.className = 'modal-input'; ta.id = 'modal-description';
-    ta.placeholder = 'Description de la tâche…'; ta.rows = 3;
-    f.appendChild(ta); body.appendChild(f);
-  }
-
-  // Valeurs imposées par les filtres « est » de la vue (#186) : { colId: valeur affichée }
-  const vue = STATE.addModal.vue.valeurs;
-
-  // Ligne 1 : Priorité + Statut
-  const row1 = document.createElement('div'); row1.className = 'modal-row';
-  if (STATE.mapping.priorite) {
-    const f = makeModalField('priorite', 'Priorité', '🚦', false);
-    const existing = getUniqueFieldValues('priorite');
-    const prerempli = vue[STATE.mapping.priorite];
-    if (prerempli && existing.length && !existing.includes(prerempli)) existing.push(prerempli);
-    if (existing.length) {
-      // Valeurs de la vue d'abord, puis « Hors de la vue » (#186)
-      const sel = makeSelectSelonVue(STATE.mapping.priorite, existing, '— aucune —', 'modal-priorite');
-      if (prerempli) sel.value = prerempli;
-      f.appendChild(sel);
-    } else {
-      const inp = makeInput('text', 'modal-priorite', 'Haute / Moyenne / Basse…');
-      inp.value = prerempli || '';
-      f.appendChild(inp);
-    }
-    row1.appendChild(f);
-  }
-  if (STATE.mapping.statut) {
-    // Le statut est celui de la colonne où l'on a cliqué « + » : pas de préremplissage
-    const f = makeModalField('statut', 'Statut', '📋', false);
-    const statuts = getUniqueFieldValues('statut');
-    const all = statuts.includes(statut) ? statuts : [statut, ...statuts];
-    const sel = makeSelectSelonVue(STATE.mapping.statut, all, null, 'modal-statut'); sel.value = statut;
-    f.appendChild(sel); row1.appendChild(f);
-  }
-  if (row1.children.length) body.appendChild(row1);
-
-  // Ligne 2 : EPIC + Assigné
-  STATE.addModal.refs = {};
-  const row2 = document.createElement('div'); row2.className = 'modal-row';
-
-  //EPIC avec gestion référence/texte
-  if (STATE.mapping.epic) {
-    const f = makeModalField('epic', 'EPIC', '🏷️', false);
-    const epicOptions = getReferenceOptions('epic');
-    // Prérempli si un filtre « EPIC est X » (une seule valeur) est actif (#186)
-    const epicFiltre = vue[STATE.mapping.epic] || '';
-
-    if (REFS.epic) {
-      // Référence : pastille qui ouvre le menu de la fiche, avec les attributs (#226)
-      const trouve = epicOptions.find(e => e.nom === epicFiltre || e.id === epicFiltre);
-      f.appendChild(champReferenceModal('epic', trouve ? [trouve.id] : [], '— aucun —'));
-    } else if (epicOptions.length > 0) {
-      // Colonne texte : liste des valeurs déjà utilisées (valeur = nom)
-      const sel = makeSelectSelonVue(STATE.mapping.epic, epicOptions.map(e => e.nom), '— aucun —', 'modal-epic');
-      if (epicOptions.some(e => e.id === epicFiltre)) sel.value = epicFiltre;
-      f.appendChild(sel);
-    } else {
-      // Fallback : champ texte
-      const inp = makeInput('text', 'modal-epic', 'EPIC…');
-      inp.value = epicFiltre;
-      f.appendChild(inp);
-    }
-    row2.appendChild(f);
-  }
-
-  //Assigné avec référence Contacts
-  if (STATE.mapping.assigne) {
-    const f = makeModalField('assigne', 'Assigné à', '👤', false);
-    if (REFS.assigne) {
-      // Référence : pastille qui ouvre le menu de la fiche, avec les attributs (#226).
-      // Préremplie si un filtre « Assigné à est … » n'a qu'une valeur (#186), ou
-      // avec la personne déclarée si le filtre contient « 👤 Moi » (#202)
-      const equipe = getReferenceOptions('assigne');
-      const filtre = vue[STATE.mapping.assigne];
-      const ids = filtre ? nomsVersIds('assigne', filtre) : [moiDuFiltre()];
-      f.appendChild(champReferenceModal('assigne', ids.filter(id => equipe.some(c => c.id === id)), '— personne —'));
-    } else {
-      // Fallback : champ texte
-      f.appendChild(makeInput('text', 'modal-assigne', 'Nom…'));
-    }
-    row2.appendChild(f);
-  }
-
-  if (row2.children.length) body.appendChild(row2);
-
-  // Enchaînement (#183) : liens choisis ici, écrits avec la carte
-  STATE.addModal.liens = { bloqueePar: [], bloque: [] };
-  if (liensAssocies()) {
-    const f = makeModalField('liens', 'Enchaînement', '🔗', false);
-    f.appendChild(bandeLiens(0, '', (liens) => { STATE.addModal.liens = liens; }));
-    body.appendChild(f);
-  }
-
-  // Ligne 3 : Date
-  const row3 = document.createElement('div'); row3.className = 'modal-row';
-  if (STATE.mapping.date) {
-    const f = makeModalField('date', 'Échéance', '📅', false);
-    f.appendChild(makeInput('date', 'modal-date', ''));
-    row3.appendChild(f);
-  }
-  if (row3.children.length) body.appendChild(row3);
-
-  // Avis d'après la vue (#186) : colonnes préremplies hors du formulaire, et
-  // alerte si la carte sera masquée ; mis à jour à chaque choix
-  const avis = document.createElement('div');
-  avis.id = 'modal-avis-vue';
-  body.appendChild(avis);
-  ['modal-priorite', 'modal-statut', 'modal-epic', 'modal-assigne'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el && el.tagName !== 'BUTTON') ['change', 'input'].forEach(evt => el.addEventListener(evt, majAvisVue));
-  });
-  majAvisVue();
-
-  setTimeout(() => { const t = document.getElementById('modal-titre'); if (t) t.focus(); }, 80);
-}
-
-/* ── Nouvelle carte d'après la vue (#186) ───────────────────────
-   Règles communes dans ../_commun/filtres.js (section 2 bis). Une carte
-   créée dans une vue filtrée reçoit les valeurs que la vue impose ; les
-   menus montrent d'abord les valeurs de la vue ; un avis prévient, avant
-   la création, si la carte sera masquée. */
-
-/** Champs du Kanban remplis par la fenêtre « Nouvelle carte », ou par le Kanban lui-même (projet). */
-const CHAMPS_NOUVELLE_CARTE = ['titre', 'description', 'priorite', 'statut', 'epic', 'assigne', 'date', 'projet', 'bloque', 'bloqueePar'];
 
 /**
  * Ce que la vue active impose à une nouvelle carte :
@@ -2099,216 +2005,125 @@ function dansLaVue(colId, valeur) {
 }
 
 /**
- * Liste déroulante de « Nouvelle carte » dont les valeurs de la vue passent
- * en tête, puis un groupe « Hors de la vue » (#186) ; sans groupe si toutes
- * les valeurs sont du même côté. texteVide : option « aucune » (ou null).
- */
-function makeSelectSelonVue(colId, valeurs, texteVide, id) {
-  const sel = makeSelect(texteVide === null ? [] : [''], texteVide === null ? [] : [texteVide], id);
-  const rangees = Filtres.rangerSelonVue(valeurs.map(v => ({ valeur: v, libelle: v })), o => dansLaVue(colId, o.valeur));
-  let groupe = sel;
-  if (rangees.some(o => o.separateur)) {
-    groupe = Object.assign(document.createElement('optgroup'), { label: 'Dans la vue' });
-    sel.appendChild(groupe);
-  }
-  rangees.forEach(o => {
-    if (o.separateur) {
-      groupe = Object.assign(document.createElement('optgroup'), { label: o.separateur });
-      sel.appendChild(groupe);
-      return;
-    }
-    groupe.appendChild(Object.assign(document.createElement('option'), { value: o.valeur, textContent: o.libelle }));
-  });
-  return sel;
-}
-
-/**
  * La carte telle qu'elle sera créée, en valeurs affichées (noms des
- * références), pour la comparer aux filtres : champs du formulaire,
- * colonnes préremplies, et '' pour les colonnes qui resteront vides.
+ * références), pour la comparer aux filtres : champs de la fiche, colonnes
+ * préremplies, et '' pour les colonnes qui resteront vides.
  */
-function carteDuFormulaire() {
+function carteACreer() {
   const m = STATE.mapping;
-  const { cachees, vides } = STATE.addModal.vue;
+  const { cachees, vides } = STATE.editPanel.vue;
   const carte = {};
   vides.forEach(colId => { carte[colId] = ''; });
   cachees.forEach(c => { carte[c.colId] = c.affichee; });
-  const valeurChamp = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
-  if (m.statut)   carte[m.statut]   = valeurChamp('modal-statut') || STATE.addModal.statut || '';
-  if (m.priorite) carte[m.priorite] = valeurChamp('modal-priorite');
+  ['statut', 'priorite'].forEach(key => { if (m[key]) carte[m[key]] = valeurFiche(key) || ''; });
   ['epic', 'assigne'].forEach(key => {
-    if (!m[key]) return;
-    const ids = STATE.addModal.refs[key];
-    carte[m[key]] = ids ? ids.map(id => nomAffiche(key, id)) : valeurChamp('modal-' + key);
+    if (m[key]) carte[m[key]] = REFS[key] ? idsFiche(key).map(id => nomAffiche(key, id)) : valeurFiche(key) || '';
   });
   return carte;
 }
 
-/** Redessine l'avis de « Nouvelle carte » (#186) d'après les valeurs choisies. */
-function majAvisVue() {
-  const zone = document.getElementById('modal-avis-vue');
-  if (!zone) return;
-  const masquee = Filtres.filtresNonRespectes(carteDuFormulaire(), STATE.filters, remplacerMoi);
-  Filtres.dessinerAvisVue(zone, {
-    preremplies: STATE.addModal.vue.cachees.map(c => ({ libelle: c.libelle, valeur: c.affichee })),
-    // « Chef de projet ou Contributeurs » pour un filtre sur plusieurs colonnes (#281)
-    masqueePar:  [...new Set(masquee.map(f => Filtres.colonnesDe(f).map(libelleColonne).join(' ou ')))],
+/** Libellés des colonnes dont les filtres masqueront la carte une fois créée ([] : visible). */
+function filtresQuiMasquent() {
+  const masquee = Filtres.filtresNonRespectes(carteACreer(), STATE.filters, remplacerMoi);
+  // « Chef de projet ou Contributeurs » pour un filtre sur plusieurs colonnes (#281)
+  return [...new Set(masquee.map(f => Filtres.colonnesDe(f).map(libelleColonne).join(' ou ')))];
+}
+
+/** Ligne à envoyer à Grist : { colId: valeur au format d'écriture }, sans les champs vides. */
+function champsNouvelleCarte() {
+  const m = STATE.mapping;
+  const champs = {};
+  STATE.editPanel.vue.cachees.forEach(c => { champs[c.colId] = c.ecrite; });   // d'après la vue (#186)
+  if (m.projet && STATE.projetKanban) champs[m.projet] = STATE.projetKanban;
+  ['titre', 'statut', 'description', 'priorite', 'epic', 'assigne', 'date', 'bloqueePar', 'bloque'].forEach(key => {
+    if (!m[key]) return;
+    const ecrite = valeurAEcrireFiche(key, REFS[key] ? idsFiche(key) : valeurFiche(key));
+    if (ecrite !== null && ecrite !== undefined && ecrite !== '' && ecrite !== 0) champs[m[key]] = ecrite;
   });
+  return champs;
 }
 
 /**
- * Champ de référence de « Nouvelle carte » (#226) : une pastille qui ouvre le
- * même menu que la fiche (attributs et « Afficher ▾ » compris), à la place
- * d'une liste déroulante, qui ne peut montrer que du texte. Choix multiple
- * pour une Liste de références. Les numéros choisis sont gardés dans
- * STATE.addModal.refs[key], lus par submitAddCardModal.
+ * Crée la carte de la fiche dans Grist. La fiche reste ensuite ouverte sur la
+ * carte créée ou, si `enchainer`, repart à vide pour la suivante.
  */
-function champReferenceModal(key, idsInitiaux, texteVide) {
-  STATE.addModal.refs[key] = idsInitiaux;
-  const bouton = document.createElement('button');
-  bouton.type = 'button';
-  bouton.id = 'modal-' + key;
-  bouton.className = 'modal-input modal-ref';
-  const majTexte = () => {
-    const noms = STATE.addModal.refs[key].map(id => nomAffiche(key, id) || `(ligne ${id})`);
-    bouton.textContent = noms.join(', ') || texteVide;
-    bouton.title = bouton.textContent;
-    bouton.classList.toggle('vide', noms.length === 0);
-  };
-  bouton.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const ids = STATE.addModal.refs[key];
-    menuChamp(bouton, key, ids, {
-      selection: ids,
-      multiple: REFS[key].estListe,
-      vide: texteVide, valeurVide: 0,
-      selonVue: true,   // valeurs de la vue d'abord, puis « Hors de la vue » (#186)
-      surChoix: (v) => {
-        STATE.addModal.refs[key] = (Array.isArray(v) ? v : [v]).filter(id => id > 0);
-        majTexte();
-        majAvisVue();
-      },
-    });
-  });
-  majTexte();
-  return bouton;
-}
-
-function makeModalField(key, label, icon, required) {
-  const f = document.createElement('div'); f.className = 'modal-field';
-  const lbl = document.createElement('label');
-  lbl.htmlFor   = 'modal-' + key;
-  lbl.innerHTML = `${icon} ${label}${required ? ' <span class="required-star">*</span>' : ''}`;
-  f.appendChild(lbl);
-  return f;
-}
-
-function makeInput(type, id, placeholder) {
-  const el = document.createElement('input');
-  el.type = type; el.className = 'modal-input'; el.id = id;
-  if (placeholder) el.placeholder = placeholder;
-  return el;
-}
-
-function makeSelect(values, labels, id) {
-  const sel = document.createElement('select');
-  sel.className = 'modal-input'; sel.id = id;
-  values.forEach((v, i) => {
-    const opt = document.createElement('option');
-    opt.value = v; opt.textContent = labels[i] ?? v;
-    sel.appendChild(opt);
-  });
-  return sel;
-}
-
-async function submitAddCardModal() {
-  const titreEl = document.getElementById('modal-titre');
-  const titre   = titreEl ? titreEl.value.trim() : '';
+async function creerCarte(enchainer = false) {
+  const fiche = STATE.editPanel;
+  if (!fiche.nouvelle || fiche.envoi) return;   // envoi : déjà en cours (double clic)
+  const titre = String(valeurFiche('titre') || '').trim();
   if (!titre) {
-    if (titreEl) { titreEl.classList.add('error'); titreEl.focus(); titreEl.addEventListener('input', () => titreEl.classList.remove('error'), { once:true }); }
+    showToast('⚠️ Saisissez un titre avant de créer la carte', 3000);
+    document.querySelector('#edit-panel-body .edit-title-field')?.focus();
     return;
   }
+  if (imageEnPreparation()) return;
+  fiche.fields.titre = titre;
 
-  const statutSel = document.getElementById('modal-statut');
-  const statut    = statutSel ? statutSel.value : STATE.addModal.statut;
-
-  const newRecord = {};
-  if (STATE.mapping.statut) newRecord[STATE.mapping.statut] = statut;
-  if (STATE.mapping.titre)  newRecord[STATE.mapping.titre]  = titre;
-
-  // ✅ Champ Projet : référence vers le projet du Kanban (choisi dans ⚙)
-  if (STATE.mapping.projet && STATE.projetKanban) {
-    newRecord[STATE.mapping.projet] = STATE.projetKanban;
-  }
-
-  // Colonnes hors du formulaire préremplies d'après la vue (#186)
-  STATE.addModal.vue.cachees.forEach(c => { newRecord[c.colId] = c.ecrite; });
-
-  // ✨ Champs simples (texte, non-référence)
-  const simpleTextFields = [
-    ['description', 'modal-description'],
-    ['priorite',    'modal-priorite'],
-  ];
-  simpleTextFields.forEach(([key, inputId]) => {
-    if (!STATE.mapping[key]) return;
-    const el = document.getElementById(inputId);
-    if (el && el.value !== '') newRecord[STATE.mapping[key]] = el.value;
+  const statut = String(valeurFiche('statut') || '');
+  // Enchaînement (#183) : sur « Annuler », la fiche reste ouverte
+  const info = avertirEnchainement(0, {
+    titre, statut, bloqueePar: fiche.fields.bloqueePar, bloque: fiche.fields.bloque,
   });
-
-  // ✨ Champs de référence (assigné, epic)
-  const referenceFields = ['assigne', 'epic'];
-  referenceFields.forEach(key => {
-    if (!STATE.mapping[key]) return;
-    // Pastille de référence (#226) : numéros choisis dans le menu
-    const ids = STATE.addModal.refs[key];
-    if (ids) {
-      if (ids.length) newRecord[STATE.mapping[key]] = REFS[key].estListe ? ['L', ...ids] : ids[0];
-      return;
-    }
-    const el = document.getElementById(`modal-${key}`);
-    if (el && el.value !== '') {
-      // Si c'est un nombre, c'est une référence, sinon c'est du texte
-      const val = el.value;
-      let valeur = isNaN(val) ? val : Number(val);
-      // ✅ Correctif : une liste de références (ex. qui_) s'écrit ['L', numéro]
-      if (REFS[key] && REFS[key].estListe && typeof valeur === 'number') valeur = ['L', valeur];
-      newRecord[STATE.mapping[key]] = valeur;
-    }
-  });
-
-  // Liens (#183) : Grist complète de lui-même les cartes liées
-  const liens = STATE.addModal.liens || {};
-  ['bloqueePar', 'bloque'].forEach(key => {
-    const ids = liens[key];
-    if (STATE.mapping[key] && ids && ids.length) newRecord[STATE.mapping[key]] = ['L', ...ids];
-  });
-
-  // Date
-  if (STATE.mapping.date) {
-    const el = document.getElementById('modal-date');
-    if (el && el.value) {
-      const d = new Date(el.value);
-      if (!isNaN(d)) newRecord[STATE.mapping.date] = Math.floor(d.getTime() / 1000);
-    }
-  }
-
-  // Enchaînement (#183) : sur « Annuler », la fenêtre de création reste ouverte
-  const info = avertirEnchainement(0, { titre, statut, bloqueePar: liens.bloqueePar, bloque: liens.bloque });
   if (info === null) return;
+  const masquee = filtresQuiMasquent();
 
-  const confirmBtn = document.getElementById('modal-confirm');
-  if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.textContent = '…'; }
-
+  // Saisie bloquée pendant l'envoi : ce qui serait tapé ensuite serait perdu
+  const corps = document.getElementById('edit-panel-body');
+  fiche.envoi = true;
+  corps.inert = true;
+  majPiedFiche();
+  let id;
   try {
-    await grist.docApi.applyUserActions([['AddRecord', getTableName(), null, newRecord]]);
-    if (info) showToast(info, 6000);
-    else showToast(`✓ Carte « ${titre} » créée dans « ${statut} »`);
-    closeAddCardModal();
+    const resultat = await grist.docApi.applyUserActions([['AddRecord', getTableName(), null, champsNouvelleCarte()]]);
+    id = resultat && resultat.retValues && resultat.retValues[0];
   } catch (err) {
     showToast(`⚠️ Erreur : ${err.message || err}`, 4000);
     console.error('Kanban – erreur ajout:', err);
-    if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = 'Créer la carte'; }
+    fiche.envoi = false;
+    corps.inert = false;
+    majPiedFiche();
+    return;   // la fiche garde sa saisie, pour réessayer
   }
+
+  if (info) showToast(info, 6000);
+  else if (masquee.length) showToast(`✓ Carte « ${titre} » créée — elle est masquée par la vue (${masquee.join(', ')})`, 6000);
+  else showToast(`✓ Carte « ${titre} » créée dans « ${statut} »`);
+
+  try {
+    if (STATE.editPanel !== fiche) return;   // fiche fermée pendant l'envoi
+    fiche.dirty = false;                     // tout est écrit : rien à abandonner
+    if (enchainer) {
+      // Des cartes créées à la suite partagent souvent ces trois valeurs
+      await ouvrirNouvelleCarte(statut, {
+        epic:    REFS.epic    ? idsFiche('epic')    : valeurFiche('epic'),
+        assigne: REFS.assigne ? idsFiche('assigne') : valeurFiche('assigne'),
+      });
+    } else {
+      await montrerCarteCreee(id, fiche);
+    }
+  } finally {
+    corps.inert = false;
+    // Le titre ne pouvait pas recevoir le curseur tant que la fiche était bloquée
+    if (enchainer) document.querySelector('#edit-panel-body .edit-title-field')?.focus();
+  }
+}
+
+/**
+ * Passe la fiche de création sur la carte `id`, dès que Grist l'a renvoyée
+ * (2 s au plus). Si elle n'arrive pas, un filtre de Grist la masque : on ferme.
+ */
+async function montrerCarteCreee(id, fiche) {
+  let carte;
+  for (let attente = 0; attente <= 2000 && !carte; attente += 100) {
+    carte = STATE.records.find(r => r.id === id);
+    if (!carte) await new Promise(r => setTimeout(r, 100));
+  }
+  if (carte) await chargerLiens();
+  if (STATE.editPanel !== fiche) return;   // fiche fermée, ou autre carte ouverte entre-temps
+  if (!carte) { closeEditPanel(true); return; }
+  STATE.editPanel = { ...ficheVide(), recordId: id };
+  populateEditPanel(carte);
+  grist.setSelectedRows([id]);
 }
 
 async function deleteCard(recordId, titre) {
@@ -2335,6 +2150,18 @@ async function deleteCard(recordId, titre) {
    6. PANNEAU D'ÉDITION
    ══════════════════════════════════════════════════════════════ */
 
+/** État d'une fiche fermée. */
+function ficheVide() {
+  return {
+    recordId: null,    // numéro de la carte ouverte (null : aucune, ou carte pas encore créée)
+    nouvelle: false,   // carte en cours de création (section 5)
+    envoi:    false,   // création en cours d'envoi à Grist
+    dirty:    false,   // des changements ne sont pas sauvegardés
+    fields:   {},      // changements : { champ: valeur }
+    vue:      null,    // nouvelle carte : ce que la vue lui impose (preparerVueNouvelleCarte)
+  };
+}
+
 async function openEditPanel(recordId) {
   const record = STATE.records.find(r => r.id === recordId);
   if (!record) return;
@@ -2346,9 +2173,7 @@ async function openEditPanel(recordId) {
     if (STATE.editPanel.recordId === recordId) return;
     if (!Messages.abandonner('fiche')) return;
   }
-  STATE.editPanel.recordId = recordId;
-  STATE.editPanel.dirty    = false;
-  STATE.editPanel.fields   = {};
+  STATE.editPanel = { ...ficheVide(), recordId, record, zones: STATE.editPanel.zones };
   await assurerReferences(); // ✅ Correctif : correspondances numéro ↔ nom à jour
   await chargerLiens();      // liens « Bloque / Bloquée par » à jour (#183)
   populateEditPanel(record);
@@ -2370,12 +2195,16 @@ async function openEditPanel(recordId) {
  * Le contenu et le comportement sont les mêmes dans les deux dispositions ;
  * seule la mise en page change.
  * Chaque changement est noté (markDirty) et enregistré par « Sauvegarder ».
+ * Sert aussi à créer une carte (STATE.editPanel.nouvelle) : `record` est alors
+ * la ligne de départ, sans numéro (voir ligneDeDepart).
  */
 function populateEditPanel(record) {
+  const nouvelle = STATE.editPanel.nouvelle;
   Fiche.fermerMenu();   // un menu resté ouvert viserait l'ancienne fiche
   STATE.editPanel.record = record;
   // Numéro de la carte (#203), dans la barre de la fiche, au-dessus du titre
-  document.getElementById('edit-panel-numero').textContent = '· #' + record.id;
+  document.getElementById('edit-panel-libelle').textContent = nouvelle ? '＋ Nouvelle carte' : '✏️ Détails de la carte';
+  document.getElementById('edit-panel-numero').textContent = nouvelle ? '' : '· #' + record.id;
   const body = document.getElementById('edit-panel-body');
   body.innerHTML = '';
 
@@ -2390,7 +2219,7 @@ function populateEditPanel(record) {
 
   // Titre sur plusieurs lignes si besoin (voir champTitre dans _commun/fiche.js)
   const titleInput = Fiche.champTitre(getField(record, 'titre') || '', {
-    placeholder:   'Titre de la carte…',
+    placeholder:   nouvelle ? 'Titre de la nouvelle carte' : 'Titre de la carte…',
     classe:        'edit-title-field',
     surChangement: (texte) => markDirty('titre', texte),
   });
@@ -2407,7 +2236,8 @@ function populateEditPanel(record) {
   // les cartes liées. Exception (#222) : une carte créée depuis la bande est
   // enregistrée aussitôt, avec son lien (voir creerCarteLiee).
   if (liensAssocies()) {
-    body.appendChild(bandeLiens(record.id, getField(record, 'titre') || '',
+    // Nouvelle carte : numéro 0, et rien à créer ni à ouvrir depuis la bande
+    body.appendChild(bandeLiens(nouvelle ? 0 : record.id, getField(record, 'titre') || '',
       (liens, { dejaEnregistre } = {}) => {
         ['bloqueePar', 'bloque'].forEach(key => {
           if (!STATE.mapping[key]) return;
@@ -2418,8 +2248,8 @@ function populateEditPanel(record) {
           markDirty(key, liens[key]);
         });
       },
-      (id) => openEditPanel(id),
-      creerCarteLiee));
+      nouvelle ? undefined : (id) => openEditPanel(id),
+      nouvelle ? undefined : creerCarteLiee));
   }
 
   if (STATE.mapping.description) {
@@ -2430,10 +2260,13 @@ function populateEditPanel(record) {
     const wrap = document.createElement('div');
     // Une image collée ou glissée va dans la table des images (#330,
     // ../_commun/images.js) ; sa source dit de quelle carte elle vient.
-    const source = `${getTableName()} #${record.id}`;
+    const source = nouvelle ? `${getTableName()} (nouvelle carte)` : `${getTableName()} #${record.id}`;
     wrap.appendChild(Fiche.champMarkdown(getField(record, 'description'),
       (texte) => markDirty('description', texte),
-      { images: (fichier) => Images.collerPour(fichier, STATE.images, DOC, source) }));
+      {
+        images: (fichier) => Images.collerPour(fichier, STATE.images, DOC, source),
+        enSaisie: nouvelle,   // rien à lire encore : on écrit directement
+      }));
     row.append(label, wrap);
     body.appendChild(row);
   }
@@ -2508,6 +2341,7 @@ function optionsMenu(key, idsActuels) {
  * la Liste), un champ de recherche s'ajoute en tête du menu (#227).
  */
 function menuChamp(ancre, key, idsActuels, { selonVue = false, ...reglages }) {
+  if (!REFS[key]) return menuTexte(ancre, key, reglages);
   let options = optionsMenu(key, idsActuels);
   const libelles = new Map(options.map(o => [o.valeur, o.libelle]));
   if (selonVue) options = Filtres.rangerSelonVue(options, o => dansLaVue(STATE.mapping[key], o.libelle));
@@ -2515,8 +2349,33 @@ function menuChamp(ancre, key, idsActuels, { selonVue = false, ...reglages }) {
     ...reglages,
     recherche: true,
     options,
-    attributs: REFS[key] ? attributsPourMenu(STATE.mapping[key], (v) => libelles.get(v)) : null,
+    attributs: attributsPourMenu(STATE.mapping[key], (v) => libelles.get(v)),
   });
+}
+
+/**
+ * Menu d'une colonne de texte libre : les valeurs déjà utilisées, « vide » en
+ * dernier, et la possibilité d'en taper une nouvelle.
+ */
+function menuTexte(ancre, key, { vide, surChoix }) {
+  return Fiche.menuRecherche(ancre, {
+    options:     [...optionsMenu(key, []), { valeur: '', libelle: vide }],
+    placeholder: 'Choisir ou saisir…',
+    surChoix,
+    creer:       surChoix,
+  });
+}
+
+/**
+ * Valeurs proposées pour une pastille Statut ou Priorité : choix déclarés dans
+ * Grist, puis autres valeurs présentes. Pour une nouvelle carte, celles de la
+ * vue d'abord, puis « Hors de la vue » (#186).
+ */
+function optionsPastille(key) {
+  const col = STATE.mapping[key];
+  const valeurs = statutsDeColonne(col, [...STATE.records, STATE.editPanel.record]);
+  const options = valeurs.map(v => ({ valeur: v, libelle: v }));
+  return STATE.editPanel.nouvelle ? Filtres.rangerSelonVue(options, o => dansLaVue(col, o.valeur)) : options;
 }
 
 function pastilleStatut() {
@@ -2524,7 +2383,7 @@ function pastilleStatut() {
   const b = boutonPastille(statut || '+ Statut', {
     vide: !statut, titre: 'Statut — cliquer pour changer',
     surClic: (ancre) => Fiche.menuChoix(ancre, {
-      options: getUniqueFieldValues('statut').map(s => ({ valeur: s, libelle: s })),
+      options: optionsPastille('statut'),
       selection: [statut],
       surChoix: (v) => changerDepuisMenu('statut', v),
     }),
@@ -2558,11 +2417,13 @@ function pastillePriorite() {
   const prio = String(valeurFiche('priorite') || '');
   return boutonPastille(prio ? '● ' + prio : '+ Priorité', {
     vide: !prio, classe: prio ? classePriorite(prio) : '', titre: 'Priorité — cliquer pour changer',
-    surClic: (ancre) => Fiche.menuChoix(ancre, {
-      options: getUniqueFieldValues('priorite').map(p => ({ valeur: p, libelle: p })),
-      selection: [prio], vide: '— aucune —',
-      surChoix: (v) => changerDepuisMenu('priorite', v),
-    }),
+    surClic: (ancre) => {
+      const options = optionsPastille('priorite');
+      const surChoix = (v) => changerDepuisMenu('priorite', v);
+      // Colonne de texte encore vide : rien à proposer, on laisse saisir
+      if (!options.length) return menuTexte(ancre, 'priorite', { vide: '— aucune —', surChoix });
+      return Fiche.menuChoix(ancre, { options, selection: [prio], vide: '— aucune —', surChoix });
+    },
   });
 }
 
@@ -2571,6 +2432,7 @@ function pastillesAssigne() {
   const ref = REFS.assigne;
   const ids = ref ? idsFiche('assigne') : [];
   const ouvrir = (ancre) => menuChamp(ancre, 'assigne', ids, {
+    selonVue: STATE.editPanel.nouvelle,
     selection: ref ? ids : [valeurFiche('assigne')],
     multiple: Boolean(ref && ref.estListe),
     vide: '— personne —', valeurVide: ref ? 0 : '',
@@ -2689,7 +2551,15 @@ function sortieDeLaVue() {
 /** Redessine l'avis de la fiche (« ⚠️ … la carte sera masquée par la vue (EPIC) »). */
 function majAvisFiche() {
   const zone = STATE.editPanel.zones && STATE.editPanel.zones.avis;
-  if (zone) Filtres.dessinerAvisVue(zone, { masqueePar: sortieDeLaVue() });
+  if (!zone) return;
+  if (STATE.editPanel.nouvelle) {
+    Filtres.dessinerAvisVue(zone, {
+      preremplies: STATE.editPanel.vue.cachees.map(c => ({ libelle: c.libelle, valeur: c.affichee })),
+      masqueePar:  filtresQuiMasquent(),
+    });
+    return;
+  }
+  Filtres.dessinerAvisVue(zone, { masqueePar: sortieDeLaVue() });
 }
 
 function markDirty(key, value) {
@@ -2699,10 +2569,26 @@ function markDirty(key, value) {
 }
 
 function updateDirtyIndicator() {
-  const dot     = document.getElementById('edit-dirty-dot');
-  const saveBtn = document.getElementById('edit-save-btn');
-  if (dot)     dot.classList.toggle('visible', STATE.editPanel.dirty);
-  if (saveBtn) saveBtn.disabled = !STATE.editPanel.dirty;
+  document.getElementById('edit-dirty-dot')?.classList.toggle('visible', STATE.editPanel.dirty);
+  majPiedFiche();
+}
+
+/** Boutons du bas : « Sauvegarder », ou « Créer la carte » et « Créer et en ajouter une autre ». */
+function majPiedFiche() {
+  const { nouvelle, envoi, dirty } = STATE.editPanel;
+  const principal = document.getElementById('edit-save-btn');
+  const suivante  = document.getElementById('edit-create-next-btn');
+  principal.textContent = envoi ? '…' : nouvelle ? '✓ Créer la carte' : '✓ Sauvegarder';
+  principal.disabled = envoi || !(dirty || nouvelle);
+  suivante.classList.toggle('hidden', !nouvelle);
+  suivante.disabled = envoi;
+}
+
+/** Vrai (avec un message) si une image collée dans la description n'est pas encore enregistrée. */
+function imageEnPreparation() {
+  if (!Fiche.imageEnPreparation(STATE.editPanel.fields.description)) return false;
+  showToast('⏳ Une image est en cours d\'enregistrement : réessayez dans un instant', 3500);
+  return true;
 }
 
 function closeEditPanel(force = false) {
@@ -2711,28 +2597,31 @@ function closeEditPanel(force = false) {
   }
   Fiche.fermer(document.getElementById('edit-panel'));
   document.getElementById('board').classList.remove('panel-open');
-  STATE.editPanel.recordId = null; STATE.editPanel.dirty = false; STATE.editPanel.fields = {};
+  STATE.editPanel = { ...ficheVide(), record: STATE.editPanel.record, zones: STATE.editPanel.zones };
+  updateDirtyIndicator();
+}
+
+/** Valeur d'un champ de la fiche → format d'écriture de Grist (null : cellule vidée). */
+function valeurAEcrireFiche(key, valeur) {
+  if (key === 'date') {
+    const d = new Date(valeur);
+    return !valeur ? null : (isNaN(d) ? valeur : Math.floor(d.getTime() / 1000));
+  }
+  const estListe = key === 'bloqueePar' || key === 'bloque' || (REFS[key] && REFS[key].estListe);
+  // Liste de références (dont les liens, #183) : ['L', n1, n2, …]
+  if (estListe) return valeur && valeur.length ? ['L', ...valeur] : null;
+  // Référence simple : un numéro de ligne (0 = vide)
+  if (REFS[key] && Array.isArray(valeur)) return valeur[0] || 0;
+  return valeur;
 }
 
 async function saveEditPanel() {
+  if (STATE.editPanel.nouvelle) { await creerCarte(); return; }
   if (!STATE.editPanel.dirty || STATE.editPanel.recordId === null) return;
+  if (imageEnPreparation()) return;
   const updates = {};
   Object.entries(STATE.editPanel.fields).forEach(([key, value]) => {
-    const col = STATE.mapping[key]; if (!col) return;
-    if (key === 'date') {
-      // Date effacée (menu « Effacer la date ») : cellule vidée
-      const d = new Date(value);
-      updates[col] = !value ? null : (isNaN(d) ? value : Math.floor(d.getTime() / 1000));
-    } else if (key === 'bloqueePar' || key === 'bloque') {
-      // Liens (#183) : liste de références, ['L', n1, n2, …] (null si vide)
-      updates[col] = value.length ? ['L', ...value] : null;
-    } else if (REFS[key] && REFS[key].estListe) {
-      // ✅ Correctif : une liste de références s'écrit ['L', n1, n2, …] (null si vide)
-      updates[col] = value.length ? ['L', ...value] : null;
-    } else {
-      // Référence simple : value est déjà un numéro de ligne (0 = vide)
-      updates[col] = value;
-    }
+    if (STATE.mapping[key]) updates[STATE.mapping[key]] = valeurAEcrireFiche(key, value);
   });
   if (!Object.keys(updates).length) return;
 
@@ -3334,16 +3223,6 @@ document.addEventListener('DOMContentLoaded', () => {
     fermerPopovers();
   });
 
-  // Modal ajout
-  document.getElementById('modal-close')  ?.addEventListener('click', closeAddCardModal);
-  document.getElementById('modal-cancel') ?.addEventListener('click', closeAddCardModal);
-  document.getElementById('modal-confirm')?.addEventListener('click', submitAddCardModal);
-  document.getElementById('add-card-modal')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) closeAddCardModal(); });
-  document.getElementById('add-card-modal')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitAddCardModal(); }
-    if (e.key === 'Escape') closeAddCardModal();
-  });
-
   // Panneau édition = « fiche » : bouton ⤢ / ⇥ pour passer du côté au centre,
   // clic sur le fond assombri pour fermer (voir _commun/fiche.js).
   const panneau = document.getElementById('edit-panel');
@@ -3356,6 +3235,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('edit-panel-close')?.addEventListener('click', () => closeEditPanel());
   document.getElementById('edit-save-btn')   ?.addEventListener('click', saveEditPanel);
   document.getElementById('edit-cancel-btn') ?.addEventListener('click', () => closeEditPanel());
+  document.getElementById('edit-create-next-btn')?.addEventListener('click', () => creerCarte(true));
+  // Ctrl + Entrée crée la carte, depuis n'importe quel champ de la fiche
+  panneau.addEventListener('keydown', (e) => {
+    if (STATE.editPanel.nouvelle && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); creerCarte(); }
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       // ⚙ ouverte : Échap ne concerne qu'elle (la fenêtre le gère elle-même)
@@ -3367,9 +3251,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .some(p => !p.classList.contains('hidden') && !p.closest('.fenetre:not([open])'));
       if (panneauOuvert) { fermerPopovers(); return; }
       const panel = document.getElementById('edit-panel');
-      if (panel?.classList.contains('open')) { closeEditPanel(); return; }
-      const modal = document.getElementById('add-card-modal');
-      if (modal && !modal.classList.contains('hidden')) closeAddCardModal();
+      if (panel?.classList.contains('open')) closeEditPanel();
     }
   });
 
