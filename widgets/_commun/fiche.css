@@ -369,6 +369,14 @@ body .fiche-centre.open { transform: translate(-50%, -50%); }
 .fiche-md-rendu blockquote.md-encadre-attention { background: #fff3e0; border-left-color: #f59e0b; }
 .fiche-md-rendu blockquote.md-encadre-succes    { background: #e8f7ee; border-left-color: #22a35a; }
 .fiche-md-rendu blockquote.md-encadre-interdit  { background: #fdeaea; border-left-color: #dc3545; }
+/* Section repliable : titre commençant par « > », construite par fiche.js
+   (replierSections). Le triangle est celui du navigateur. */
+.fiche-md-rendu details.md-repli { margin: 10px 0; }
+.fiche-md-rendu details.md-repli > summary { cursor: pointer; border-radius: 6px; padding: 2px 4px; }
+.fiche-md-rendu details.md-repli > summary:hover { background: var(--col-bg, #eef0f5); }
+.fiche-md-rendu details.md-repli > summary > * { display: inline; margin: 0; }
+.fiche-md-rendu details.md-repli[open] { padding-bottom: 4px; border-bottom: 1px solid var(--border, #e2e8f0); }
+.fiche-md-rendu details.md-repli[open] > summary { margin-bottom: 8px; }
 .fiche-md-rendu table { border-collapse: collapse; margin-bottom: 8px; }
 .fiche-md-rendu th, .fiche-md-rendu td { border: 1px solid var(--border, #e2e8f0); padding: 4px 8px; }
 .fiche-md-rendu img { max-width: 100%; }
