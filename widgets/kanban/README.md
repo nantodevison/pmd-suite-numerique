@@ -27,7 +27,7 @@ combinables, recherche, tri sur n'importe quelle colonne, vues enregistrées
 | [`../_commun/filtres.js`](../_commun/filtres.js), [`filtres.css`](../_commun/filtres.css) | Filtres : règle (« ou » entre les valeurs, « et » entre les filtres, `(vide)`, colonnes réunies par « ou », #281), valeurs proposées (choix dans l'ordre de Grist et à leur couleur, #236), attributs d'une référence et leur mémoire, nouvelle carte d'après la vue (#186), panneau (étiquettes, « ＋ Filtre », éditeur) |
 | [`../_commun/moi.js`](../_commun/moi.js) | « Qui suis-je ? » : mémoire de la personne déclarée et valeur « 👤 Moi » des filtres, communes avec la Galerie (#297) ; le panneau « Qui suis-je ? » reste propre au Kanban |
 | [`../_commun/colonnes.js`](../_commun/colonnes.js) | Structure du document (libellés, types, choix et couleurs, colonnes rapportées, noms des lignes visées), commune avec la Galerie |
-| [`../_commun/vues.js`](../_commun/vues.js), [`vues.css`](../_commun/vues.css) | Vues (#231) : registre (« Toutes les cartes », vues partagées et perso, vue active, rangement par projet) et interface (onglets ou sélecteur, menu ⋯, « ＋ Vue », fenêtre « Gérer la vue » : onglets Vue et Filtres) ; les onglets Tri et Colonnes, leurs boutons-résumés et « Mes tâches » restent propres au Kanban |
+| [`../_commun/vues.js`](../_commun/vues.js), [`vues.css`](../_commun/vues.css) | Vues (#231) : registre (vues partagées et perso, vue active, rangement par projet) et interface (onglets ou sélecteur, écran « Choisissez une vue », menu ⋯, « ＋ Vue », fenêtre « Gérer la vue » : onglets Vue et Filtres) ; les onglets Tri et Colonnes, leurs boutons-résumés et « Mes tâches » restent propres au Kanban |
 | [`../_commun/tri.js`](../_commun/tri.js), [`tri.css`](../_commun/tri.css) | Comparaison de deux valeurs selon le type de leur colonne, et panneau du tri ⇅ (onglet Tri de « Gérer la vue »), communs avec la Galerie (#232) |
 | [`../_commun/fenetre.js`](../_commun/fenetre.js), [`fenetre.css`](../_commun/fenetre.css) | Fenêtre à onglets de ⚙ (étapes, états ✓ / ⚠️ / ℹ️, barre « Appliquer » toujours visible) |
 | [`../_commun/images.js`](../_commun/images.js) | Images collées (Ctrl + V) ou glissées dans la description (#330) : réduction, enregistrement dans la table des images, affichage des renvois, onglet ⚙ « ⑤ Images » ; taille réglée au clic sur l'image dans l'Aperçu (¼ · ½ · ¾ · Pleine, #332, code dans `fiche.js`) ; communes avec la Page, la Galerie et les Interactions |
@@ -184,16 +184,20 @@ document. Changer d'onglet ne fait plus apparaître ce bouton (#202).
 **Onglet actif.** Votre navigateur le retient (`localStorage`), séparément pour
 chaque document, table et projet : chacun retrouve le dernier onglet qu'il a
 regardé. Sur un autre poste, un autre navigateur ou en navigation privée, le
-Kanban s'ouvre sur « Toutes les cartes », ou sur l'onglet enregistré dans le document par
-une version du widget antérieure au 2026-10-28.
+Kanban demande quelle vue afficher (voir ci-dessous), ou s'ouvre sur l'onglet
+enregistré dans le document par une version du widget antérieure au 2026-10-28.
 
-## Toutes les cartes et mode d'emploi
+## Choisir une vue et mode d'emploi
 
-La vue **Toutes les cartes** est fixe : sans filtre ni tri, elle montre tout le
-projet, et on ne peut ni la renommer, ni la supprimer, ni la modifier. C'est
-aussi la vue de repli : le Kanban s'y ouvre au premier lancement, ou quand la
-vue retenue par votre navigateur n'existe plus. Si l'on y règle des filtres
-dans **Gérer la vue**, 💾 propose d'**enregistrer comme nouvelle vue**.
+Sans vue active (premier lancement, autre poste, vue supprimée), le Kanban
+affiche l'écran **Choisissez une vue** (#350) : les vues 👥 du projet, puis vos
+vues 🔒, avec leurs filtres, et **＋ Créer une vue**. Votre choix est retenu par
+votre navigateur. La recherche 🔍 fonctionne aussi depuis cet écran.
+
+**Tant qu'il n'existe aucune vue**, toutes les cartes du projet sont affichées,
+avec une colonne par statut qui a au moins une carte (tous les statuts connus si
+le projet n'a encore aucune carte). Il n'y a plus d'onglet « Toutes les
+cartes » : pour en garder un, créez une vue sans filtre.
 
 Le bouton **?**, à côté de ⚙, ouvre un court mode d'emploi, avec un bouton
 **👤 Créer ma vue Mes tâches** (voir « Vues personnelles »), un bouton pour
@@ -250,6 +254,23 @@ sans effet sur les vues des autres. Elle se manipule comme une vue partagée
   Kanban. Sur un autre poste, un autre navigateur ou en navigation privée, on
   ne les retrouve pas ; elles sont perdues si l'on efface les données du site
   dans le navigateur.
+
+### Partager une vue, ou la reprendre pour soi
+
+L'onglet **Vue** de « Gérer la vue » change la nature d'une vue existante (#348).
+Dans les deux sens, les autres ne voient la différence qu'après
+**« Enregistrer » de Grist**.
+
+- **🔒 → 👥** : la vue rejoint le document, pour le projet du Kanban. C'est aussi
+  le moyen de la retrouver sur un autre poste. Votre navigateur en garde une
+  copie cachée : si vous oubliez « Enregistrer », la vue redevient 🔒 au
+  rechargement, telle qu'elle était au moment du partage.
+- **👥 → 🔒** : la vue disparaît **définitivement pour tous les autres**. Un
+  avertissement propose plutôt de la **copier en vue perso**. Sans
+  « Enregistrer », elle est de nouveau partagée au rechargement.
+
+Si la vue partagée est ensuite supprimée par quelqu'un d'autre, la copie cachée
+réapparaît en 🔒 chez celui qui l'avait partagée.
 
 ## Filtres
 
@@ -362,10 +383,19 @@ trouve « Sécurité des widgets ».
   et cases à cocher sont ignorés (« 2 » trouverait sinon presque tout).
 - **#numéro** : un mot comme `#203` est cherché dans le numéro affiché en bas
   des cartes, en début de numéro : `#20` trouve #20 et #200 à #209, pas #120.
-- **Passagère** : la recherche s'ajoute aux filtres de la vue, mais n'est
+- **Dans tout le projet** (#350) : une vue affiche un ensemble de cartes, la
+  recherche retrouve une carte où qu'elle soit. Une carte que la vue masque
+  apparaît en pointillés, avec la raison (« Hors de la vue (EPIC) ») ; si la
+  vue n'affiche pas la colonne de son statut, cette colonne s'ajoute le temps
+  de la recherche. Une ligne au-dessus du tableau fait le compte : « 5 cartes
+  trouvées, dont 3 hors de la vue « Mes tâches » ». Une carte écartée par un
+  filtre de Grist ou par « Sélectionner par » n'arrive pas au widget : la
+  recherche ne peut pas la trouver.
+- **Passagère** : la recherche ne change pas la vue et n'est
   enregistrée nulle part (« Enregistrer » de Grist ne s'allume pas). Elle reste
   quand on change d'onglet ; **Échap** (dans le champ) ou la croix du champ
-  l'efface. Pendant une recherche, les colonnes vides sont masquées.
+  l'efface. Pendant une recherche, les colonnes vides sont
+  masquées et les colonnes ne se déplacent pas.
 - La même règle (tous les mots, accents ignorés) sert aux recherches des
   panneaux (filtre, équipe projet, Qui suis-je ?, liens Bloque / Bloquée
   par) et à la Galerie : elle est écrite une seule fois, dans

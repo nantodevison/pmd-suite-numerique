@@ -16,8 +16,8 @@ Banc.lancer(async () => {
   const valeur = (texte) => $$('#filtre-valeurs .filtre-valeur').find(v => v.querySelector('.filtre-valeur-nom')?.textContent === texte);
 
   // ── 1. Mise en place ──
-  ok('barre des vues : « Toutes les lignes », « ＋ Vue », « 🔽 Filtres », « ⇅ Trier »',
-    vueAffichee() === 'Toutes les lignes' && $('#view-tabs #vue-ajouter')
+  ok('barre sans aucune vue : pas d\'onglet, « ＋ Vue », « 🔽 Filtres », « ⇅ Trier »',
+    vueAffichee() === '' && $('#view-tabs #vue-ajouter')
     && $('#resumes-vue').firstElementChild?.textContent === '🔽 Filtres' && $('#tri-bouton').textContent === '⇅ Trier', vueAffichee());
   ok('barre des vues visible sous la barre du haut', $('#barre-vues').getBoundingClientRect().top >= $('.barre').getBoundingClientRect().bottom - 1);
   const ligne6 = ETAT.lignes.find(l => l.id === 6);
@@ -57,7 +57,7 @@ Banc.lancer(async () => {
   // ── 4. Valeurs possibles sans ligne (#302) : « Observatoire » proposé à 0 ──
   AFFICHAGE.ui.afficher(Vues.DEFAUT);
   await attendre(50);
-  ok('« Toutes les lignes » : sept lignes, aucun filtre', ids() === '7,4,3,1,6,2,5' && ETAT.filtres.length === 0, ids());
+  ok('sans vue active : écran de choix, aucun filtre', !!$('#contenu .choix-vue') && ETAT.filtres.length === 0, ids());
   AFFICHAGE.ui.ouvrirFenetre('filtres');
   $('#filtre-ajouter').click();
   colonne.value = 'Projets';
@@ -100,17 +100,24 @@ Banc.lancer(async () => {
   ok('vue partagée active : six lignes (sans l\'archivée)', ids() === '7,4,3,1,2,5', ids());
   ok('message : « Enregistrer » dans Grist', $('#toast').textContent.includes('Enregistrer'), $('#toast').textContent);
 
-  // ── 7. Filtres et recherche se cumulent ──
+  // ── 7. La recherche dépasse la vue (#350) ──
+  const bilan = () => $('#bilan-recherche');
   const recherche = $('#recherche');
   recherche.value = 'compte rendu';
   recherche.dispatchEvent(new Event('input'));
-  ok('filtre + recherche : lignes 4 et 3', ids() === '4,3' && $('#barre-compte').textContent === '2 / 7', ids());
+  ok('lignes de la vue : 4 et 3, sans marque', !$('.element.hors-vue') && bilan().textContent === '🔍 2 lignes trouvées' && ids() === '4,3' && $('#barre-compte').textContent === '2 / 7', ids());
   recherche.value = 'archivé';
   recherche.dispatchEvent(new Event('input'));
-  ok('aucune ligne : message « filtres ou recherche »',
-    ($('#contenu .message')?.textContent || '').includes('aux filtres ou à la recherche'), $('#contenu').textContent);
+  ok('ligne hors de la vue : trouvée, en pointillés', ids() === '6' && $('.element').classList.contains('hors-vue'), ids());
+  ok('… avec la raison', $('.hors-vue-raison')?.textContent === 'Hors de la vue (Statut)', $('.hors-vue-raison')?.textContent);
+  ok('bilan : hors de la vue « En service »', bilan().textContent === '🔍 1 ligne trouvée, hors de la vue « En service »', bilan().textContent);
+  recherche.value = 'introuvable';
+  recherche.dispatchEvent(new Event('input'));
+  ok('rien trouvé : message et bilan', ($('#contenu .message')?.textContent || '').includes('à la recherche')
+    && bilan().textContent === '🔍 Aucune ligne trouvée', bilan().textContent);
   recherche.value = '';
   recherche.dispatchEvent(new Event('input'));
+  ok('recherche vidée : la vue revient, sans marque', ids() === '7,4,3,1,2,5' && bilan().hidden && !$('.hors-vue'), ids());
 
   // ── 8. Changement fait dans Grist sur une colonne non associée ──
   FAUX_GRIST.modifier(2, { Statut: 'Archivé' });
@@ -137,8 +144,8 @@ Banc.lancer(async () => {
   ok('nouvelles clés : la vue perso « Validés » n\'est plus proposée',
     !AFFICHAGE.vues.toutes().some(v => v.nom === 'Validés'));
   ok('… la vue partagée reste', AFFICHAGE.vues.toutes().some(v => v.nom === 'En service'));
-  ok('… et l\'on revient sur « Toutes les lignes » : sept lignes, par titre',
-    AFFICHAGE.vues.activeId() === Vues.DEFAUT && ids() === '7,4,3,1,6,2,5', ids());
+  ok('… et plus de vue active : écran de choix',
+    AFFICHAGE.vues.activeId() === Vues.DEFAUT && !!$('#contenu .choix-vue'), ids());
   ETAT.filtres = [{ col: 'Type', op: 'est', valeurs: ['Thématique'] }];
   afficher();
   $('#vue-ajouter').click();

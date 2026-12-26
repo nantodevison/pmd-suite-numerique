@@ -111,8 +111,11 @@ lignes affichées (« 3 / 12 » quand filtres ou recherche en cachent), **?** et
 **⚙** ; à droite, la recherche et **＋ Nouveau**.
 
 Dessous, la **barre des vues**, la même que dans la Galerie : un onglet par
-vue (« Toutes les lignes », vues 👥 partagées, vues 🔒 personnelles ; un
+vue (vues 👥 partagées, vues 🔒 personnelles ; un
 sélecteur ▾ quand la place manque), « ＋ Vue », « 🔽 Filtres » et « ⇅ Trier ».
+Sans vue active, l'écran « Choisissez une vue » les propose (#350) ; s'il n'en
+existe aucune, toutes les lignes reçues de Grist sont affichées.
+« Gérer la vue » change aussi une vue 🔒 en 👥 ou l'inverse (#348).
 Filtres et tri se règlent dans la fenêtre « Gérer la vue » ; on peut filtrer
 et trier sur **n'importe quelle colonne** de la table, même non associée au
 widget (filtres : colonnes Choix et Référence). Une valeur qu'aucune ligne ne
@@ -139,8 +142,9 @@ porte (un projet sans document) est quand même proposée, grisée.
 - **🔍 Rechercher** : règle commune avec le Kanban et la Galerie : tous les
   mots tapés, dans n'importe quel ordre, accents et majuscules ignorés, dans
   toutes les colonnes de la table (noms des références compris) ; `#12`
-  retrouve la ligne n° 12. Elle se cumule avec les filtres et n'est
-  enregistrée nulle part.
+  retrouve la ligne n° 12. Elle porte sur toutes les lignes reçues de Grist
+  (#350) : celles que la vue masque apparaissent en pointillés, avec la
+  raison. Elle n'est enregistrée nulle part.
 
 ## La fiche
 

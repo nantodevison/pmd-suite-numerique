@@ -75,6 +75,7 @@ const ETAT = {
   // clés de mémoire du navigateur (voir cleMemoire)
   nomListe:  '',
   optionsChargees: false,   // vues lues à l'ouverture seulement (voir onOptions)
+  vuesLues:  false,  // … et prêtes : avant, « Chargement… » (#350)
   recherche: '',     // texte saisi dans la recherche (jamais enregistré)
   selection: null,   // numéro de la ligne sélectionnée dans Grist
   // Fiche affichée : état du moteur commun, en lecture seule (section 4)
@@ -99,7 +100,6 @@ const AFFICHAGE = BarreVues.creer({
   cle: cleMemoire,
   info: (colId) => info(colId),
   prevenir: (message, duree) => Messages.toast(message, duree),
-  nomDefaut: 'Toutes les lignes',
 });
 
 /* ══════════════════════════════════════════════════════════════
@@ -182,6 +182,7 @@ grist.onOptions(async (options) => {
   await _identitePrete;           // les clés de mémoire en dépendent
   AFFICHAGE.vues.charger(options && options.vues);
   AFFICHAGE.appliquerVue();
+  ETAT.vuesLues = true;
   afficher();
 });
 
@@ -237,7 +238,9 @@ function colonnesPastilles() {
  *   - filtres (../_commun/filtres.js) : tous les filtres (« et ») ; dans un
  *     filtre, une seule des valeurs cochées suffit (« ou ») ;
  *   - recherche (../_commun/recherche.js) : tous les mots, dans toutes les
- *     colonnes, accents ignorés ; « #12 » cherche la ligne n° 12 ;
+ *     colonnes, accents ignorés ; « #12 » cherche la ligne n° 12. Elle porte
+ *     sur toutes les lignes, même hors de la vue (#350) : construireElement
+ *     signale celles-ci en pointillés ;
  *   - tri (../_commun/tri.js) : majuscules et accents ignorés, « 2 » avant
  *     « 10 », valeurs vides à la fin.
  * Le titre sert toujours de dernier critère : sans tri choisi, la liste est
@@ -246,11 +249,21 @@ function colonnesPastilles() {
 function lignesVisibles() {
   const titre = col('Titre');
   const visibles = ETAT.lignes.filter(l =>
-    ETAT.filtres.every(f => Filtres.ligneRespecte(l, f)) && Recherche.ligneCorrespond(l, ETAT.recherche));
+    rechercheActive() ? Recherche.ligneCorrespond(l, ETAT.recherche) : dansLaVue(l));
   const criteres = [...ETAT.tri, { col: titre, sens: 'asc' }];
   // Type et choix déclarés de chaque colonne du tri (ordre des choix de Grist…)
   const infos = Object.fromEntries(criteres.map(c => [c.col, info(c.col)]));
   return visibles.sort((a, b) => Tri.comparerLignes(a, b, criteres, infos));
+}
+
+/** La ligne respecte-t-elle tous les filtres de la vue ? */
+function dansLaVue(ligne) {
+  return ETAT.filtres.every(f => Filtres.ligneRespecte(ligne, f));
+}
+
+/** L'utilisateur a-t-il tapé quelque chose dans 🔍 ? */
+function rechercheActive() {
+  return ETAT.recherche.trim() !== '';
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -261,6 +274,8 @@ const contenu = () => document.getElementById('contenu');
 
 /** Dessine la liste, ou un message s'il n'y a rien à afficher. */
 function afficher() {
+  // Vue pas encore connue : montrer toutes les lignes un instant dérouterait (#350)
+  if (!ETAT.vuesLues) { afficherMessage('Chargement…'); return; }
   AFFICHAGE.majBarre();   // onglets des vues, étiquettes des filtres
   if (ETAT.lignes === null) return;   // Grist n'a encore rien envoyé
   majTitre();
@@ -275,9 +290,19 @@ function afficher() {
   }
   const visibles = lignesVisibles();
   majCompte(visibles.length);
+  Filtres.dessinerBilanRecherche(document.getElementById('bilan-recherche'), {
+    active:   rechercheActive(),
+    trouvees: visibles.length,
+    hors:     visibles.filter(l => !dansLaVue(l)).length,
+    vue:      AFFICHAGE.vues.active().nom,
+    nom:      'ligne',
+  });
+  // Des vues, mais aucune active : on demande laquelle afficher (#350)
+  if (!rechercheActive() && AFFICHAGE.ui && AFFICHAGE.ui.dessinerChoix(contenu())) return;
   if (!visibles.length) {
     afficherMessage(!ETAT.lignes.length ? 'Aucune ligne à afficher.'
-      : 'Aucune ligne ne correspond aux filtres ou à la recherche.');
+      : rechercheActive() ? 'Aucune ligne ne correspond à la recherche.'
+      : 'Aucune ligne ne correspond aux filtres de la vue.');
     return;
   }
   const liste = document.createElement('section');
@@ -387,6 +412,10 @@ function construireElement(ligne) {
   const pastilles = document.createElement('div');
   pastilles.className = 'element-pastilles';
   colonnesPastilles().forEach(colId => pastilles.append(...Pastilles.creer(info(colId), ligne[colId])));
+  // Ligne trouvée par la recherche mais masquée par la vue (#350)
+  if (rechercheActive()) {
+    Filtres.marquerHorsVue(el, Filtres.colonnesQuiMasquent(ligne, ETAT.filtres, (colId) => info(colId).libelle), pastilles);
+  }
 
   const details = document.createElement('button');
   details.type = 'button';
@@ -606,14 +635,13 @@ async function enregistrerReglages() {
 // Barre des vues, filtres, tri et « Gérer la vue » (module commun)
 AFFICHAGE.construire({
   redessiner: afficher,
-  compter:    () => ({ affichees: ETAT.lignes ? lignesVisibles().length : 0,
+  compter:    () => ({ affichees: ETAT.lignes ? ETAT.lignes.filter(dansLaVue).length : 0,
                        total: ETAT.lignes ? ETAT.lignes.length : 0 }),
   // « ＋ Ajouter un critère » propose d'abord une colonne de pastilles, puis le titre
   preferees:  () => [...colonnesPastilles(), col('Titre')].filter(Boolean),
   texteVide:  'Aucun tri choisi : les lignes sont rangées par titre.',
   aide:       'Les lignes sans valeur restent en bas ; à égalité, le titre départage.',
   bulleVide:  'Trier les lignes (par défaut : par titre)',
-  aideDefaut: 'Toutes les lignes que Grist envoie à la Liste',
 });
 
 document.getElementById('recherche').addEventListener('input', (e) => {

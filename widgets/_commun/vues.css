@@ -61,10 +61,41 @@
 .vue-menu-item:disabled { color: var(--text-muted); opacity: .5; cursor: default; }
 .vue-menu-item.danger { color: var(--danger); }
 
+/* ── Écran « Choisissez une vue » (#350), à la place des cartes ──
+   grid-column et margin : centré dans un tableau (flex) comme dans une grille */
+.choix-vue {
+  grid-column: 1 / -1; width: 100%; max-width: 460px; margin: 24px auto; padding: 0 16px;
+  display: flex; flex-direction: column; gap: 8px; font-family: var(--font);
+}
+.choix-vue-titre { margin: 0; font-size: 18px; color: var(--text); }
+.choix-vue-aide { margin: 0 0 4px; font-size: 12.5px; color: var(--text-muted); }
+.choix-vue-groupe { margin: 8px 0 0; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.choix-vue-bouton {
+  display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; text-align: left;
+  background: #fff; border: 1.5px solid var(--border); border-radius: 10px;
+  color: var(--text); font-family: var(--font); cursor: pointer;
+}
+.choix-vue-bouton:hover, .choix-vue-bouton:focus-visible { border-color: var(--accent); outline: none; }
+.choix-vue-nom { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.choix-vue-detail { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+.choix-vue-creer { align-self: flex-start; margin-top: 8px; }
+
 /* ── Fenêtre « Gérer la vue » (#214) : onglets (fv-…) et bas de la fenêtre ── */
 .fenetre-panneau[id^="fv-"] .config-aide { margin-bottom: 12px; }
 .fv-champ { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; font-size: 12px; font-weight: 600; }
 .fv-supprimer[hidden] { display: none; }
-#fv-nouvelle-portee { margin-bottom: 16px; }
+#fv-choix-portee { margin-bottom: 16px; }
 #fv-info { display: flex; flex-direction: column; font-size: 12px; color: var(--text-muted); }
 #fv-compteur { font-weight: 600; color: var(--text); }
+
+/* ── Avertissement avant de retirer une vue partagée aux autres (#348) ── */
+.vue-avertissement {
+  width: min(540px, calc(100vw - 32px)); margin: auto; padding: 20px; border: none; border-radius: 12px;
+  background: #fff; color: var(--text); font-family: var(--font); font-size: 13px; line-height: 1.5;
+  box-shadow: 0 12px 40px rgba(0,0,0,.3);
+}
+.vue-avertissement::backdrop { background: rgba(0,0,0,.45); }
+.vue-avertissement h2 { margin: 0 0 10px; font-size: 16px; }
+.vue-avertissement p { margin: 0 0 10px; }
+.vue-avert-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.vue-avert-actions .vue-avert-danger { color: var(--danger); border-color: var(--danger); }

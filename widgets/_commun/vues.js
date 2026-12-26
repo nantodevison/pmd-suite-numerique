@@ -8,14 +8,23 @@
    widget peut y ranger ses propres champs (le Kanban : `colonnes`) : ce
    module les garde tels quels, sans les lire.
 
-   Trois genres de vues :
-     - « Toutes les cartes » : fixe, jamais enregistrée, ne se modifie pas
-       (identifiant Vues.DEFAUT) ;
+   Deux genres de vues :
      - vues 👥 partagées : la même pour tous, gardées dans les options du
        widget (document Grist). Elles sont écrites dans le widget, mais
        Grist ne les garde qu'après un clic sur son bouton « Enregistrer » ;
      - vues 🔒 personnelles (`perso: true`) : gardées par le navigateur
        (localStorage), propres à chacun, enregistrées aussitôt.
+   Une vue peut passer d'un genre à l'autre (#348, changerPortee). Elle garde
+   son identifiant. RÈGLE : si une vue perso et une vue du document ont le même
+   identifiant, on montre celle du document, et la perso reste en RÉSERVE dans
+   le navigateur, cachée. C'est ce qui protège d'un « Enregistrer » oublié
+   dans Grist : une vue 🔒 rendue 👥 mais absente du document réapparaît en 🔒.
+   La réserve n'est jamais vidée d'office : deux pages Grist (même table, même
+   projet) partagent cette mémoire, et l'une effacerait la vue de l'autre.
+   Et un état « sans vue » (#350, identifiant Vues.DEFAUT) : ni filtre ni tri.
+   Ce n'est pas une vue : il n'a pas d'onglet. S'il n'existe aucune vue, le
+   widget montre alors toutes ses cartes ; sinon, l'écran « Choisissez une
+   vue » (dessinerChoix) prend leur place.
 
    Contexte (#214) : une vue partagée retient le contexte du widget (le
    projet du Kanban, dans le champ `projet`) et n'apparaît qu'avec lui. Une
@@ -62,17 +71,18 @@
    * @param {function} [o.ecrirePartagees] - (liste) → Promise : écrit les vues partagées
    *                                       (par défaut dans l'option « vues » du widget)
    * @param {function} [o.prevenir]      - (message, durée) : signale un échec à l'utilisateur
-   * @param {object}   [o.defaut]        - champs de « Toutes les cartes » propres au widget
+   * @param {object}   [o.defaut]        - champs de l'état « sans vue » propres au widget
    *                                       (le Kanban : { colonnes: null })
    */
   function creer(o) {
     const contexte = o.contexte || (() => null);
     const ecrirePartagees = o.ecrirePartagees || ((liste) => grist.setOption('vues', liste));
     const prevenir = o.prevenir || (() => {});
-    const VUE_DEFAUT = { id: DEFAUT, nom: 'Toutes les cartes', filtres: [], tri: [], ...(o.defaut || {}), defaut: true };
+    const VUE_DEFAUT = { id: DEFAUT, nom: 'Sans vue', filtres: [], tri: [], ...(o.defaut || {}), defaut: true };
 
     let liste = [];          // toutes les vues : partagées (même masquées), puis perso
     let active = DEFAUT;     // identifiant de la vue active
+    let reserve = [];        // vues perso cachées par une vue partagée de même identifiant (#348)
 
     /* ── Mémoire du navigateur ── */
 
@@ -93,12 +103,20 @@
       }
     }
 
-    function memoriserPerso() {
+    /** Écrit les vues perso et la réserve dans le navigateur ; false si c'est impossible. */
+    function ecrirePerso() {
       const cle = o.cle('vuesPerso');
+      if (!cle) return false;
       try {
-        if (!cle) throw new Error('document inconnu');
-        localStorage.setItem(cle, JSON.stringify(liste.filter(v => v.perso)));
+        localStorage.setItem(cle, JSON.stringify(liste.filter(v => v.perso).concat(reserve)));
+        return true;
       } catch (err) {
+        return false;
+      }
+    }
+
+    function memoriserPerso() {
+      if (!ecrirePerso()) {
         prevenir('⚠️ Ce navigateur ne peut pas retenir vos vues personnelles : elles seront perdues au rechargement.', 3500);
       }
     }
@@ -118,37 +136,44 @@
       return !vue.projet || !ctx || vue.projet === ctx;
     }
 
-    /** La vue visible d'identifiant `id` (« Toutes les cartes » comprise), ou undefined. */
+    /** La vue visible d'identifiant `id` (ou l'état « sans vue »), ou undefined. */
     function trouver(id) {
       return id === DEFAUT ? VUE_DEFAUT : liste.find(v => v.id === id && visible(v));
     }
 
-    /** « Toutes les cartes », puis les partagées et les perso, par ordre alphabétique dans chaque groupe. */
+    /** Les vues proposées : partagées puis perso, par ordre alphabétique dans chaque groupe. */
     function rangees() {
       const parNom = (a, b) => a.nom.localeCompare(b.nom, 'fr');
-      return [VUE_DEFAUT,
-              ...liste.filter(v => !v.perso && visible(v)).sort(parNom),
+      return [...liste.filter(v => !v.perso && visible(v)).sort(parNom),
               ...liste.filter(v => v.perso).sort(parNom)];
+    }
+
+    /** Refait la liste : `partagees`, puis les vues perso du navigateur (réserve mise à part). */
+    function assembler(partagees) {
+      const ids = new Set(partagees.map(v => v.id));
+      const perso = lirePerso();
+      reserve = perso.filter(v => ids.has(v.id));
+      liste = partagees.concat(perso.filter(v => !ids.has(v.id)));
     }
 
     /**
      * Ouverture du widget : vues partagées lues dans les options, puis vues
      * perso de ce navigateur. Vue active : la première connue parmi celle
      * retenue par ce navigateur et les `candidats` donnés (anciens réglages),
-     * sinon « Toutes les cartes ».
+     * sinon aucune.
      */
     function charger(partagees, ...candidats) {
-      liste = (Array.isArray(partagees) ? partagees : []).concat(lirePerso());
+      assembler(Array.isArray(partagees) ? partagees : []);
       active = [lireMemoire('vueActive'), ...candidats].find(id => trouver(id)) || DEFAUT;
     }
 
     /**
      * Le contexte ou les clés de mémoire ont changé (autre projet) : relit les
-     * vues perso. Renvoie true si la vue active n'existe plus : on revient
-     * alors à « Toutes les cartes », et le widget doit en appliquer les filtres.
+     * vues perso. Renvoie true si la vue active n'existe plus : il n'y en a
+     * alors plus d'active, et le widget doit retirer les filtres affichés.
      */
     function relirePerso() {
-      liste = liste.filter(v => !v.perso).concat(lirePerso());
+      assembler(liste.filter(v => !v.perso));
       if (trouver(active)) return false;
       active = DEFAUT;
       return true;
@@ -162,7 +187,11 @@
      * Ainsi, toucher à une vue perso n'allume pas « Enregistrer » dans Grist.
      */
     function enregistrer(vue) {
-      if (vue.perso) { memoriserPerso(); return; }
+      if (vue.perso) memoriserPerso(); else ecrireDocument();
+    }
+
+    /** Écrit toutes les vues partagées dans les options du widget. */
+    function ecrireDocument() {
       Promise.resolve()
         .then(() => ecrirePartagees(liste.filter(v => !v.perso)))
         .catch(() => prevenir('⚠️ Vue non enregistrée : droits de modification du document nécessaires ?', 3500));
@@ -198,10 +227,47 @@
       enregistrer(vue);
     }
 
-    /** Retire `vue` ; si c'était la vue active, « Toutes les cartes » le devient. */
+    /**
+     * Rend `vue` personnelle (`perso` vrai) ou partagée (#348). Elle garde son
+     * identifiant : elle reste active, et les zones repliées suivent.
+     * Renvoie false si rien n'a changé.
+     *   🔒 → 👥 : une copie reste en réserve dans le navigateur, au cas où l'on
+     *             oublierait « Enregistrer » dans Grist.
+     *   👥 → 🔒 : on écrit D'ABORD dans le navigateur. S'il refuse, la vue
+     *             reste partagée : la retirer du document la perdrait.
+     */
+    function changerPortee(vue, perso) {
+      if (vue.defaut || !!vue.perso === perso) return false;
+      if (perso) {
+        const avant = { reserve, projet: vue.projet };
+        reserve = reserve.filter(v => v.id !== vue.id);
+        vue.perso = true;
+        delete vue.projet;   // la clé de mémoire la range déjà par projet
+        if (!ecrirePerso()) {
+          reserve = avant.reserve;
+          delete vue.perso;
+          if (avant.projet) vue.projet = avant.projet;
+          return false;
+        }
+      } else {
+        reserve.push(JSON.parse(JSON.stringify(vue)));
+        delete vue.perso;
+        if (contexte()) vue.projet = contexte();
+        memoriserPerso();
+      }
+      ecrireDocument();
+      return true;
+    }
+
+    /** Retire `vue` ; si c'était la vue active, il n'y en a plus d'active. */
     function supprimer(vue) {
       liste = liste.filter(v => v !== vue);
       enregistrer(vue);
+      // Sa copie en réserve aussi : sinon la vue supprimée reviendrait en 🔒
+      if (!vue.perso && reserve.some(v => v.id === vue.id)) {
+        reserve = reserve.filter(v => v.id !== vue.id);
+        memoriserPerso();
+      }
       if (active === vue.id) activer(DEFAUT);
     }
 
@@ -215,7 +281,7 @@
       // ouverture et changement de contexte
       charger, relirePerso,
       // écriture
-      activer, construire, ajouter, renommer, supprimer, enregistrer,
+      activer, construire, ajouter, renommer, changerPortee, supprimer, enregistrer,
     };
   }
 
@@ -233,8 +299,13 @@
      widget (le Kanban : Tri, Colonnes). On photographie la vue à
      l'ouverture ; on règle sur l'état affiché (le widget suit, derrière la
      fenêtre, d'où le compteur) ; 💾 écrit tout dans la vue, Annuler, ✕ ou
-     Échap restaure la photographie. « Toutes les cartes » ne se modifie
-     pas : 💾 y crée une nouvelle vue.
+     Échap restaure la photographie. Sans vue active, 💾 crée une nouvelle vue.
+     L'onglet Vue change aussi sa nature 🔒 / 👥 (#348) ; retirer une vue 👥 aux
+     autres demande une confirmation (petite fenêtre d'avertissement).
+
+     Écran « Choisissez une vue » (#350) : à la place des cartes, quand des
+     vues existent mais qu'aucune n'est active (premier passage, autre poste,
+     vue supprimée). Le widget l'appelle à chaque dessin : dessinerChoix(zone).
 
      Le widget garde l'état affiché (filtres, tri) : il le prête par des
      fonctions. Il garde aussi ses propres boutons de la barre, et branche
@@ -278,13 +349,23 @@
     <label class="fv-champ"><span id="fv-nom-libelle">Nom de la vue</span>
       <input id="fv-nom" class="filtre-recherche" type="text" autocomplete="off" required />
     </label>
-    <div id="fv-nouvelle-portee" class="vue-portee hidden">
+    <div id="fv-choix-portee" class="vue-portee">
       <label class="filtre-valeur"><input type="radio" name="fv-portee-choix" value="perso" checked />
         <span>🔒 <strong>Pour moi</strong> <span class="vue-aide">— ce navigateur seulement</span></span></label>
       <label class="filtre-valeur"><input type="radio" name="fv-portee-choix" value="partagee" />
         <span>👥 <strong>Pour tous</strong> <span class="vue-aide">— le document, puis « Enregistrer » de Grist</span></span></label>
     </div>
     <button id="fv-supprimer" class="filtre-lien danger fv-supprimer">🗑 Supprimer la vue</button>`;
+  const HTML_AVERTISSEMENT = `
+    <h2 id="vue-avert-titre">⚠️ Cette vue est partagée avec toute l'équipe</h2>
+    <p>La transformer en vue personnelle la supprime <strong>définitivement pour tous les autres</strong>.
+      Elle ne restera que dans ce navigateur.</p>
+    <p>Pour l'adapter sans gêner personne, copiez-la plutôt : la vue partagée ne change pas.</p>
+    <div class="vue-avert-actions">
+      <button type="button" id="vue-avert-annuler" class="btn-ghost">Annuler</button>
+      <button type="button" id="vue-avert-transformer" class="btn-ghost vue-avert-danger">Transformer en vue perso</button>
+      <button type="button" id="vue-avert-copier" class="btn-primary" autofocus>Copier en vue perso</button>
+    </div>`;
   const HTML_ONGLET_FILTRES = `
     <h3 class="config-etape">Filtres</h3>
     <p class="config-aide">Une carte doit respecter tous les filtres. Cliquez sur une étiquette pour la modifier.
@@ -314,7 +395,6 @@
    *                         dans la vue au fil des changements.
    *   - decrireContenu    : ce que reprend une nouvelle vue, en mots
    *                         (par défaut « les filtres et le tri »)
-   *   - aideDefaut        : bulle d'aide de l'onglet « Toutes les cartes »
    *   - onglets           : onglets en plus dans la fenêtre [{ id, libelle, contenu }]
    *   - surOuverture()    : la fenêtre s'ouvre (remplir ses onglets en plus)
    *   - photographier(vue), restaurer(photo, vue), modifiee(photo, vue) :
@@ -353,7 +433,11 @@
     const popNom   = element('div', { id: 'vue-nom-popover', className: 'filtre-popover hidden' }, HTML_NOM);
     const popMenu  = element('div', { id: 'vue-menu-popover', className: 'filtre-popover vue-menu hidden' }, HTML_MENU);
     const popListe = element('div', { id: 'vue-liste-popover', className: 'filtre-popover vue-menu vue-liste hidden' });
-    document.body.append(popNom, popMenu, popListe);
+    // Avertissement avant de retirer une vue partagée aux autres (#348). <dialog>
+    // s'ouvre au-dessus de « Gérer la vue » ; Échap ne ferme que lui.
+    const avertissement = element('dialog', { id: 'vue-avertissement', className: 'vue-avertissement' }, HTML_AVERTISSEMENT);
+    avertissement.setAttribute('aria-labelledby', 'vue-avert-titre');
+    document.body.append(popNom, popMenu, popListe, avertissement);
 
     const ongletVue     = element('section', { id: 'fv-vue' }, HTML_ONGLET_VUE);
     const ongletFiltres = element('section', { id: 'fv-filtres' }, HTML_ONGLET_FILTRES);
@@ -362,7 +446,7 @@
     ongletFiltres.dataset.neutre = '';
     const info = element('div', { id: 'fv-info' });
     info.append(element('span', { id: 'fv-compteur' }), element('span', { id: 'fv-partagee', textContent: '👥 Partagée' }));
-    const racines = [popNom, popMenu, popListe, ongletVue, info];
+    const racines = [popNom, popMenu, popListe, ongletVue, info, avertissement];
 
     let photo = null;   // photographie de la vue ; non nulle = fenêtre en cours d'usage
     const fenetre = Fenetre.creer({
@@ -400,14 +484,12 @@
         const onglet = element('button', {
           className: 'view-tab vue-enregistree' + (vue.perso ? ' perso' : '') + (active ? ' active' : ''),
           textContent: (vue.perso ? '🔒 ' : '') + vue.nom,
-          title: vue.defaut ? (o.aideDefaut || 'Toutes les cartes')
-            : vue.perso ? 'Vue personnelle : visible dans ce navigateur seulement'
+          title: vue.perso ? 'Vue personnelle : visible dans ce navigateur seulement'
             : 'Vue partagée : la même pour tous',
         });
         onglet.addEventListener('click', () => { if (!active) afficher(vue.id); });
-        // ⋯ seulement sur l'onglet actif : on agit sur la vue affichée.
-        // Pas sur « Toutes les cartes » : elle ne se renomme ni ne se supprime.
-        if (active && !vue.defaut) onglet.appendChild(boutonMenu(onglet));
+        // ⋯ seulement sur l'onglet actif : on agit sur la vue affichée
+        if (active) onglet.appendChild(boutonMenu(onglet));
         zoneOnglets.appendChild(onglet);
       });
     }
@@ -417,8 +499,9 @@
       zoneOnglets.innerHTML = '';
       const vue = R.active();
       const bouton = element('button', { className: 'view-tab vue-enregistree vue-selecteur active',
-        title: `Vue active : ${vue.nom}. Cliquer pour en changer.` });
-      bouton.append(element('span', { className: 'vue-selecteur-nom', textContent: (vue.perso ? '🔒 ' : '') + vue.nom }), ' ▾');
+        title: vue.defaut ? 'Aucune vue active. Cliquer pour en choisir une.' : `Vue active : ${vue.nom}. Cliquer pour en changer.` });
+      bouton.append(element('span', { className: 'vue-selecteur-nom',
+        textContent: vue.defaut ? 'Choisir une vue' : (vue.perso ? '🔒 ' : '') + vue.nom }), ' ▾');
       if (!vue.defaut) bouton.appendChild(boutonMenu(bouton));
       bouton.addEventListener('click', () => ouvrirListe(bouton));
       zoneOnglets.appendChild(bouton);
@@ -430,7 +513,7 @@
      */
     function dessinerBarre() {
       dessinerOnglets();
-      if (o.barre.clientWidth > 0 && o.barre.scrollWidth > o.barre.clientWidth) dessinerSelecteur();
+      if (R.rangees().length && o.barre.clientWidth > 0 && o.barre.scrollWidth > o.barre.clientWidth) dessinerSelecteur();
     }
     let largeurBarre = 0;
     new ResizeObserver(([{ contentRect }]) => {
@@ -446,6 +529,52 @@
       boutonFiltres.classList.toggle('actif', nb > 0);
       boutonFiltres.textContent = nb ? `🔽 ${nb} filtre${nb > 1 ? 's' : ''}` : '🔽 Filtres';
       boutonFiltres.title = nb ? filtres.map(f => panneau.resume(f)).join('\n') : 'Filtrer les cartes de la vue';
+    }
+
+    /* ── Écran « Choisissez une vue » (#350) ── */
+
+    /**
+     * Faut-il demander de choisir une vue ? Oui s'il en existe, mais qu'aucune
+     * n'est active et que rien n'est réglé à l'écran. Pas pendant « Gérer la
+     * vue » : on y prépare une nouvelle vue, les cartes doivent se voir derrière.
+     */
+    function choixRequis() {
+      return !photo && R.activeId() === DEFAUT && R.rangees().length > 0
+        && !o.filtres().some(f => f.valeurs.length > 0) && !(o.tri() || []).length;
+    }
+
+    /**
+     * Dessine l'écran de choix dans `zone`, à la place des cartes, s'il y a
+     * lieu. Renvoie true s'il a été dessiné : le widget n'a alors rien d'autre
+     * à y mettre. (Pendant une recherche, le widget montre les cartes trouvées
+     * et n'appelle pas cette fonction.)
+     */
+    function dessinerChoix(zone) {
+      if (!choixRequis()) return false;
+      const ecran = element('section', { className: 'choix-vue' });
+      ecran.append(
+        element('h2', { className: 'choix-vue-titre', textContent: 'Choisissez une vue' }),
+        element('p', { className: 'choix-vue-aide', textContent: 'Votre navigateur retiendra ce choix pour la prochaine fois.' }));
+      [['👥 Partagées', false], ['🔒 Personnelles', true]].forEach(([titre, perso]) => {
+        const vues = R.rangees().filter(v => !!v.perso === perso);
+        if (!vues.length) return;
+        ecran.append(element('h3', { className: 'choix-vue-groupe', textContent: titre }));
+        vues.forEach(vue => {
+          // Nom, puis filtres en petit : de quoi reconnaître la vue. textContent :
+          // ces textes sont saisis par les utilisateurs.
+          const filtres = (vue.filtres || []).filter(f => f.valeurs.length > 0).map(f => panneau.resume(f)).join(' · ');
+          const bouton = element('button', { type: 'button', className: 'choix-vue-bouton' });
+          bouton.append(element('span', { className: 'choix-vue-nom', textContent: vue.nom }),
+            element('span', { className: 'choix-vue-detail', textContent: filtres || 'Sans filtre' }));
+          bouton.addEventListener('click', () => afficher(vue.id));
+          ecran.append(bouton);
+        });
+      });
+      const creer = element('button', { type: 'button', className: 'btn-ghost choix-vue-creer', textContent: '＋ Créer une vue' });
+      creer.addEventListener('click', () => ouvrirFenetre('vue'));
+      ecran.append(creer);
+      zone.replaceChildren(ecran);
+      return true;
     }
 
     /* ── Petits panneaux : liste, nom, menu ⋯ ── */
@@ -585,12 +714,11 @@
       $('fv-nom').value = photo.nom;
       $('fv-nom-libelle').textContent = defaut ? 'Nom de la nouvelle vue' : 'Nom de la vue';
       $('fv-portee').textContent = defaut
-        ? 'Cette vue montre toutes les cartes et ne se modifie pas : vos réglages créeront une nouvelle vue.'
+        ? 'Aucune vue n\'est active : vos réglages créeront une nouvelle vue.'
         : vue.perso ? '🔒 Vue personnelle : visible dans ce navigateur seulement.'
         : '👥 Vue partagée : la même pour tous. Après 💾, le bouton « Enregistrer » de Grist la garde dans le document.';
       $('fv-partagee').hidden = !!vue.perso || defaut;
-      $('fv-nouvelle-portee').classList.toggle('hidden', !defaut);
-      ongletVue.querySelector('input[name="fv-portee-choix"][value="perso"]').checked = true;
+      ongletVue.querySelector(`input[name="fv-portee-choix"][value="${defaut || vue.perso ? 'perso' : 'partagee'}"]`).checked = true;
       fenetre.element.querySelector('.fenetre-pied .btn-primary').textContent =
         defaut ? '💾 Enregistrer comme nouvelle vue' : '💾 Enregistrer';
       const suppr = $('fv-supprimer');
@@ -599,12 +727,18 @@
       suppr.dataset.confirmer = '';
 
       fenetre.ouvrir(onglet);
+      if (defaut) o.redessiner();   // les cartes remplacent l'écran de choix, derrière la fenêtre
       majFenetre();
     }
 
+    /** Nature cochée dans l'onglet Vue : true pour 🔒, false pour 👥. */
+    const persoChoisie = () => ongletVue.querySelector('input[name="fv-portee-choix"]:checked').value !== 'partagee';
+
     /** La vue réglée dans la fenêtre diffère-t-elle de la photographie ? */
     function fenetreModifiee() {
-      return $('fv-nom').value.trim() !== photo.nom
+      const vue = R.active();
+      return (!vue.defaut && persoChoisie() !== !!vue.perso)
+        || $('fv-nom').value.trim() !== photo.nom
         || Filtres.signature(o.filtres()) !== Filtres.signature(photo.filtres)
         || JSON.stringify(o.tri()) !== JSON.stringify(photo.tri)
         || (o.modifiee ? o.modifiee(photo.propre, R.active()) : false);
@@ -618,8 +752,18 @@
       fenetre.marquerModifiee(fenetreModifiee());
     }
 
-    /** 💾 : écrit nom, filtres et tri dans la vue (ou dans une nouvelle vue), puis ferme. */
-    function enregistrerFenetre() {
+    /** Nouvelle vue avec ce qui est réglé dans la fenêtre ; la vue ouverte, elle, retrouve son état. */
+    function enregistrerCommeNouvelle(perso) {
+      const nouvelle = construire($('fv-nom').value.trim(), perso);
+      fenetre.fermer({ forcer: true });
+      ajouterEtAnnoncer(nouvelle);
+    }
+
+    /**
+     * 💾 : écrit nom, filtres, tri et nature dans la vue (ou dans une nouvelle
+     * vue), puis ferme. `confirmee` : true après l'avertissement 👥 → 🔒.
+     */
+    function enregistrerFenetre(confirmee) {
       const vue = R.active();
       const champ = $('fv-nom');
       if (!vue) return;
@@ -629,22 +773,23 @@
         return;
       }
       panneau.fermer();   // retire un filtre commencé mais laissé sans valeur
-      if (vue.defaut) {
-        const perso = ongletVue.querySelector('input[name="fv-portee-choix"]:checked').value !== 'partagee';
-        const nouvelle = construire(champ.value.trim(), perso);
-        fenetre.fermer({ forcer: true });   // « Toutes les cartes » retrouve son état
-        ajouterEtAnnoncer(nouvelle);
-        return;
-      }
+      const perso = persoChoisie();
+      if (vue.defaut) { enregistrerCommeNouvelle(perso); return; }
+      const change = perso !== !!vue.perso;
+      if (change && perso && confirmee !== true) { avertissement.showModal(); return; }
       vue.nom = champ.value.trim();
       vue.filtres = Filtres.copier(o.filtres().filter(f => f.valeurs.length > 0));
       vue.tri = copierTri(o.tri());
       if (o.garderContenu) o.garderContenu(vue);   // champs propres affichés (#233)
       photo = null;                   // rien à restaurer (les champs propres sont déjà dans la vue)
       fenetre.fermer({ forcer: true });
-      R.enregistrer(vue);
+      const changee = change && R.changerPortee(vue, perso);   // écrit aussi la vue
+      if (!changee) R.enregistrer(vue);
       o.redessiner();
-      if (vue.perso) prevenir('✓ Vue enregistrée');
+      if (change && !changee) prevenir('⚠️ Ce navigateur ne peut pas retenir de vue personnelle : la vue reste partagée', 5000);
+      else if (changee && perso) prevenir('✓ Vue devenue personnelle : cliquez sur « Enregistrer » dans Grist pour la retirer aux autres', 6000);
+      else if (changee) prevenir('✓ Vue devenue partagée : cliquez sur « Enregistrer » dans Grist pour que les autres la voient', 6000);
+      else if (vue.perso) prevenir('✓ Vue enregistrée');
       else prevenir('✓ Vue enregistrée : cliquez sur « Enregistrer » dans Grist pour la garder pour tous', 4500);
     }
 
@@ -662,7 +807,10 @@
 
     /* ── Boutons ── */
 
-    boutonAjouter.addEventListener('click', (e) => ouvrirNom('creer', e.currentTarget));
+    // Depuis l'écran de choix, aucun affichage à reprendre : on règle la vue dans « Gérer la vue »
+    boutonAjouter.addEventListener('click', (e) => {
+      if (choixRequis()) ouvrirFenetre('vue'); else ouvrirNom('creer', e.currentTarget);
+    });
     boutonFiltres.addEventListener('click', () => ouvrirFenetre('filtres'));
     $('vue-nom-valider').addEventListener('click', validerNom);
     $('vue-nom').addEventListener('keydown', (e) => { if (e.key === 'Enter') validerNom(); });
@@ -684,10 +832,15 @@
       supprimer();
     }));
     $('fv-nom').addEventListener('input', majFenetre);
+    $('fv-choix-portee').addEventListener('change', majFenetre);
+    // Avertissement 👥 → 🔒 : Annuler ramène à « Gérer la vue », réglages intacts
+    $('vue-avert-annuler').addEventListener('click', () => avertissement.close());
+    $('vue-avert-copier').addEventListener('click', () => { avertissement.close(); enregistrerCommeNouvelle(true); });
+    $('vue-avert-transformer').addEventListener('click', () => { avertissement.close(); enregistrerFenetre(true); });
 
     return {
       fenetre, panneau,
-      dessinerBarre, majBoutonFiltres, majFenetre, fermerMenus,
+      dessinerBarre, dessinerChoix, majBoutonFiltres, majFenetre, fermerMenus,
       fenetreEnCours: () => photo !== null,
       afficher, ajouter, construire, creer, renommer, supprimer,
       ouvrirNom, ouvrirMenu, ouvrirListe, ouvrirFenetre, enregistrerFenetre,

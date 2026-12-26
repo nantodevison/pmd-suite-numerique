@@ -79,14 +79,12 @@
    * @param {function} [o.prevenir] - (message, durée) : petit message à l'utilisateur
    * @param {function} [o.appliquerPropre] - (vue) : applique les champs propres
    *                                 du widget (la Galerie : son regroupement)
-   * @param {string}   [o.nomDefaut] - nom de la vue par défaut (par défaut
-   *                                 « Toutes les cartes » ; la Liste : « Toutes les lignes »)
    */
   function creer(o) {
     const etat = o.etat;
     const prevenir = o.prevenir || (() => {});
     const B = {
-      vues: Vues.creer({ cle: o.cle, prevenir, defaut: o.nomDefaut ? { nom: o.nomDefaut } : undefined }),
+      vues: Vues.creer({ cle: o.cle, prevenir }),
       // Attributs affichés à côté des valeurs d'une référence (ex. le statut
       // de chaque tâche) : retenus par le navigateur (#223)
       memoireAttributs: Filtres.memoireAttributs(() => o.cle('attributs')),
@@ -158,7 +156,7 @@
      *   u.surEtiquettes (en plus des résumés « 🔽 Filtres » et « ⇅ Trier »).
      * Vues (vues.js) : u.onglets (après Tri), u.surOuverture, u.contenu,
      *   u.garderContenu, u.photographier, u.restaurer, u.modifiee,
-     *   u.decrireContenu, u.aideDefaut.
+     *   u.decrireContenu.
      */
     B.construire = function (u) {
       const zoneTri = document.getElementById('fv-tri');
@@ -221,7 +219,6 @@
         restaurer:        u.restaurer,
         modifiee:         u.modifiee,
         decrireContenu:   u.decrireContenu,
-        aideDefaut:       u.aideDefaut,
         prevenir,
       });
       // « ⇅ Trier » (#232) : ouvre « Gérer la vue » sur l'onglet Tri
