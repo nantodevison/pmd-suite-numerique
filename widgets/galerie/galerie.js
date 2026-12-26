@@ -79,13 +79,9 @@ const ETAT = {
   doc:        null,
   recherche:  '',     // texte saisi dans la recherche (règle : ../_commun/recherche.js)
   selection:  null,   // numéro de la ligne sélectionnée dans Grist
-  // Carte affichée dans la fiche : numéro de ligne (null pour une nouvelle
-  // carte, pas encore créée dans Grist) et colonnes modifiées : modifs dans
-  // le format qu'attend Grist (écrit par « ✓ Sauvegarder »), apercu dans
-  // celui qu'il renvoie, pour afficher les pastilles choisies (#206).
-  // vue : pour une nouvelle carte, ce que la vue active lui impose (#186),
-  // voir preparerNouvelle (../_commun/edition.js) ; null pour une carte existante.
-  fiche:      { id: null, nouvelle: false, modifs: {}, apercu: {}, vue: null },
+  // Carte affichée dans la fiche : état du moteur commun, en lecture seule
+  // (voir ../_commun/moteur-fiche.js)
+  get fiche() { return FICHE.etat(); },
   modele:     '',     // texte de départ des nouvelles cartes (réglage ⚙)
   // Nom de cette Galerie (réglage ⚙, #264), '' si aucun : il entre dans les
   // clés de mémoire du navigateur (voir cleMemoire)
@@ -217,7 +213,7 @@ async function recevoirLignes(lignes, colonnes) {
   // Fiche ouverte sans modification en cours : on la rafraîchit avec les
   // nouvelles valeurs (par exemple juste après une sauvegarde). Pas pendant
   // la consultation d'un objet lié (#240) : elle remplacerait l'objet par la carte.
-  if (ETAT.fiche.id !== null && !ficheModifiee() && !ETAT.fiche.consultation) remplirFiche(ETAT.fiche.id);
+  FICHE.rafraichir();
 }
 
 // Réglages du widget, enregistrés dans le document Grist (grist.setOption) :
@@ -1121,39 +1117,40 @@ function panneauOuvert() { return AFFICHAGE.panneauOuvert(); }
 const panneau = () => document.getElementById('fiche');
 const piedFiche = () => panneau().querySelector('.fiche-panneau-pied');
 
-function ficheModifiee() { return Object.keys(ETAT.fiche.modifs).length > 0; }
-
-function ouvrirFiche(id) {
-  if (ficheModifiee()) {
-    // Même carte, recliquée à côté de sa fiche : la saisie en cours est
-    // gardée. Redessiner la fiche l'effacerait sans prévenir (#334).
-    if (ETAT.fiche.id === id) return;
-    if (!Messages.abandonner('fiche')) return;
-  }
-  ETAT.fiche = { id, nouvelle: false, modifs: {} };
-  remplirFiche(id);
-  Fiche.ouvrir(panneau());
+/* Ouvrir, modifier, créer, sauvegarder : moteur commun avec la Liste
+   (../_commun/moteur-fiche.js). Ici, seulement le dessin de la fiche. */
+const FICHE = MoteurFiche.creer({
+  nom:      'Galerie',
+  panneau:  panneau(),
+  edition:  EDITION,
+  table:    () => ETAT.table,
+  lignes:   () => ETAT.lignes,
+  colTitre: () => (estFormule(ETAT.colonnes.Titre) ? null : ETAT.colonnes.Titre),
+  dessiner: remplirFiche,
   // Déplace le curseur de Grist sur la ligne : les vues liées à ce widget
   // (« Sélectionner par ») suivent la carte ouverte.
-  grist.setCursorPos({ rowId: id }).catch(() => {});
-}
+  selectionner: (id) => { grist.setCursorPos({ rowId: id }).catch(() => {}); },
+  messageCree: (id, recue) => {
+    if (!recue) {
+      return `✓ Carte créée (ligne n° ${id}) ; elle est peut-être masquée par un filtre de Grist `
+        + '(« Sélectionner par », filtres de la vue Grist)';
+    }
+    // La fiche reste ouverte, mais la carte peut ne pas figurer dans la
+    // grille : les filtres de la vue active la masquent (#204).
+    return respecteFiltres(ETAT.lignes.find(l => l.id === id))
+      ? '✓ Carte créée' : '✓ Carte créée ; elle est masquée par les filtres de la vue';
+  },
+});
+const ouvrirFiche   = FICHE.ouvrir;
+const fermerFiche   = FICHE.fermer;
+const ficheModifiee = FICHE.modifiee;
 
-/**
- * Ouvre une fiche vide pour une nouvelle carte, avec le modèle de texte et
- * les valeurs imposées par la vue (#186).
- * Rien n'est créé dans Grist avant « Sauvegarder » : fermer la fiche ne
- * laisse donc aucune ligne vide.
- */
+/** Fiche vide, avec le modèle de texte (réglage ⚙) et les valeurs imposées par la vue (#186). */
 async function ouvrirNouvelleFiche() {
-  if (ficheModifiee()) {
-    if (!Messages.abandonner('fiche')) return;
-  }
   const vue = await EDITION.preparerNouvelle();   // { ecrites, affichees, vides }
-  ETAT.fiche = { id: null, nouvelle: true, modifs: {}, vue };
-  remplirFiche(null);
-  Fiche.ouvrir(panneau());
-  const titre = document.querySelector('#fiche-corps .fiche-titre');
-  if (titre && !titre.readOnly) titre.focus();
+  const colTexte = ETAT.colonnes.Description;
+  if (colTexte && !estFormule(colTexte) && ETAT.modele) vue.ecrites[colTexte] = ETAT.modele;
+  FICHE.nouvelle(vue);
 }
 
 /* ── Nouvelle carte d'après la vue (#186) ───────────────────────
@@ -1173,20 +1170,17 @@ function libelleFiltre(colId) { return EDITION.libelleFiltre(colId); }
  */
 function majAvisVue() {
   const zone = document.getElementById('fiche-avis-vue');
-  const { vue, apercu } = ETAT.fiche;
-  if (zone && vue) EDITION.dessinerAvis(zone, { vue, apercu, montrees: colonnesPastilles() });
+  if (zone) FICHE.dessinerAvis(zone, colonnesPastilles());
 }
 
-function remplirFiche(id) {
-  const nouvelle = ETAT.fiche.nouvelle;
+/** Dessine la fiche d'après l'état du moteur commun (voir moteur-fiche.js). */
+function remplirFiche({ id, nouvelle, vue }) {
   // Nouvelle carte : une ligne « vierge », avec le modèle comme texte et les
   // valeurs imposées par la vue (#186).
   const ligne = nouvelle
-    ? { id: null, [ETAT.colonnes.Description]: ETAT.modele, ...(ETAT.fiche.vue ? ETAT.fiche.vue.affichees : {}) }
+    ? { id: null, [ETAT.colonnes.Description]: ETAT.modele, ...vue.affichees }
     : ETAT.lignes.find(l => l.id === id);
   if (!ligne) { fermerFiche(true); return; }   // ligne supprimée ou filtrée entre-temps
-  // Pastilles choisies mais pas encore sauvegardées (#206) : on repart de Grist
-  ETAT.fiche.apercu = {};
   // Pied « Sauvegarder / Annuler » : masqué pendant une consultation (#240)
   piedFiche().hidden = false;
 
@@ -1209,7 +1203,7 @@ function remplirFiche(id) {
   const titre = Fiche.champTitre(ligne[colTitre] ?? '', {
     placeholder:   nouvelle ? 'Titre de la nouvelle carte' : '',
     lectureSeule:  estFormule(colTitre),
-    surChangement: (texte) => noterModif(colTitre, texte),
+    surChangement: (texte) => FICHE.noter(colTitre, texte),
   });
   // En-tête (styles dans ../_commun/fiche.css) :
   //   à gauche, le titre puis les objets liés ;
@@ -1262,14 +1256,11 @@ function remplirFiche(id) {
       // Une image collée ou glissée va dans la table des images (#330,
       // ../_commun/images.js) ; sa source dit de quelle carte elle vient.
       const source = nouvelle ? `${ETAT.table} (nouvelle carte)` : `${ETAT.table} #${ligne.id}`;
-      corps.appendChild(Fiche.champMarkdown(ligne[colTexte], (texte) => noterModif(colTexte, texte), {
+      corps.appendChild(Fiche.champMarkdown(ligne[colTexte], (texte) => FICHE.noter(colTexte, texte), {
         images: (fichier) => Images.collerPour(fichier, ETAT.images, ETAT.doc, source),
       }));
     }
   }
-
-  ETAT.fiche.modifs = {};
-  majIndicateur();
 }
 
 /** En-tête d'une carte existante : objets liés, pastilles et contexte. */
@@ -1298,43 +1289,12 @@ function remplirEntete(ligne, principal, encart, corps) {
   }
 }
 
-/**
- * Pastilles de la fiche (#206). Une pastille modifiée affiche son nouveau
- * choix (ETAT.fiche.apercu) en attendant « ✓ Sauvegarder », qui l'écrit
- * avec le titre et le texte (ETAT.fiche.modifs). Une colonne modifiable
- * mais vide s'affiche « + Priorité », pour pouvoir la remplir ; une colonne
- * en lecture seule et vide reste omise, comme sur la carte.
- */
+/** Pastilles de la fiche (#206), modifiables : règles dans FICHE.pastilles (moteur-fiche.js). */
 function dessinerPastillesFiche(encart, ligne) {
-  encart.innerHTML = '';
-  colonnesPastilles().forEach(colId => {
-    const valeur = colId in ETAT.fiche.apercu ? ETAT.fiche.apercu[colId] : ligne[colId];
-    encart.append(...EDITION.pastilles(colId, valeur, (ecrite, affichee) => {
-      ETAT.fiche.apercu[colId] = affichee;
-      noterModif(colId, ecrite);
-      dessinerPastillesFiche(encart, ligne);
-      majAvisVue();   // nouvelle carte : sera-t-elle masquée ? (#186)
-      // Choix en attente compris (les références y sont des numéros)
-      EDITION.alerteCoherence(ligne, colId, choixEnAttente())
-        .then(alerte => { if (alerte) afficherToast(alerte, 8000); });
-    }, {
-      avecVide: true,
-      contexte: () => ({
-        idLigne: ligne.id,
-        enAttente: choixEnAttente(),         // condition : choix en attente compris (#238)
-        selonVue: ETAT.fiche.nouvelle,       // valeurs de la vue d'abord (#186)
-      }),
-    }));
-  });
-}
-
-/**
- * Choix de la fiche pas encore écrits dans Grist, au format d'écriture : les
- * valeurs préremplies d'une nouvelle carte (#186), puis les modifications,
- * qui l'emportent.
- */
-function choixEnAttente() {
-  return { ...(ETAT.fiche.vue ? ETAT.fiche.vue.ecrites : {}), ...ETAT.fiche.modifs };
+  encart.replaceChildren(...colonnesPastilles().flatMap(colId => FICHE.pastilles(colId, ligne, () => {
+    dessinerPastillesFiche(encart, ligne);
+    majAvisVue();   // nouvelle carte : sera-t-elle masquée ? (#186)
+  })));
 }
 
 /**
@@ -1607,10 +1567,8 @@ async function consulterObjet(idCarte, colId, id) {
     afficherToast('⚠️ Cet élément est introuvable (supprimé entre-temps ?)', 3500);
     return;
   }
-  if (ficheModifiee() && !Messages.abandonner('fiche')) return;
+  if (!FICHE.consulter(idCarte, { table: tableVisee, id, colId })) return;
   const carte = ETAT.lignes.find(l => l.id === idCarte);
-  ETAT.fiche = { id: idCarte, nouvelle: false, modifs: {}, consultation: { table: tableVisee, id, colId } };
-  majIndicateur();
   piedFiche().hidden = true;   // rien à sauvegarder
 
   // Barre de la fiche : « ← Retour à « carte » · Tâches #12 »
@@ -1622,7 +1580,7 @@ async function consulterObjet(idCarte, colId, id) {
   retour.className = 'fiche-retour';
   retour.textContent = `← Retour à « ${titreCarte} »`;
   retour.title = `Revenir à la carte « ${titreCarte} » (Échap)`;
-  retour.addEventListener('click', retourCarte);
+  retour.addEventListener('click', FICHE.finConsultation);
   const numero = document.createElement('span');
   numero.className = 'fiche-numero';
   numero.textContent = `· ${libelle(colId)} #${id}`;
@@ -1632,14 +1590,6 @@ async function consulterObjet(idCarte, colId, id) {
   Consultation.dessiner(document.getElementById('fiche-corps'), ETAT.doc, tableVisee, objet,
     { colTitre: info(colId).colAffichee });
   document.getElementById('fiche-corps').scrollTop = 0;
-}
-
-/** Quitte la consultation : la carte revient, relue (valeurs à jour). */
-function retourCarte() {
-  if (!ETAT.fiche.consultation) return;
-  const id = ETAT.fiche.id;
-  ETAT.fiche = { id, nouvelle: false, modifs: {} };
-  remplirFiche(id);
 }
 
 /**
@@ -1660,98 +1610,6 @@ function valeurContexte(colId, valeur) {
     bloc.appendChild(puce);
   });
   return elements.length ? [bloc] : [];
-}
-
-function noterModif(colId, valeur) {
-  ETAT.fiche.modifs[colId] = valeur;
-  majIndicateur();
-}
-
-function majIndicateur() {
-  document.getElementById('fiche-modifie').classList.toggle('visible', ficheModifiee());
-  // Une nouvelle carte peut être créée telle quelle (avec le modèle) ;
-  // une carte existante seulement s'il y a quelque chose à enregistrer.
-  document.getElementById('fiche-sauver').disabled = !(ficheModifiee() || ETAT.fiche.nouvelle);
-}
-
-async function sauverFiche() {
-  if (ETAT.fiche.nouvelle) { await creerCarte(); return; }
-  if (!ficheModifiee() || ETAT.fiche.id === null) return;
-  const bouton = document.getElementById('fiche-sauver');
-  bouton.disabled = true;
-  bouton.textContent = '…';
-  try {
-    await grist.docApi.applyUserActions([['UpdateRecord', ETAT.table, ETAT.fiche.id, ETAT.fiche.modifs]]);
-    ETAT.fiche.modifs = {};
-    afficherToast('✓ Modifications sauvegardées');
-  } catch (err) {
-    afficherToast(`⚠️ Erreur : ${err.message || err}`, 4000);
-    console.error('Galerie – erreur de sauvegarde :', err);
-  } finally {
-    bouton.textContent = '✓ Sauvegarder';
-    majIndicateur();
-  }
-}
-
-/**
- * Crée dans Grist la carte de la fiche « nouvelle carte » : titre saisi,
- * texte principal (le modèle, éventuellement modifié), pastilles choisies
- * et valeurs imposées par la vue (#186). La fiche reste ouverte sur la
- * carte créée.
- */
-async function creerCarte() {
-  const colTitre = ETAT.colonnes.Titre;
-  const colTexte = ETAT.colonnes.Description;
-  if (!estFormule(colTitre) && !String(ETAT.fiche.modifs[colTitre] || '').trim()) {
-    afficherToast('⚠️ Saisissez un titre avant de sauvegarder', 3000);
-    const titre = document.querySelector('#fiche-corps .fiche-titre');
-    if (titre) titre.focus();
-    return;
-  }
-  // Le modèle d'abord, puis les valeurs imposées par la vue (#186), puis ce
-  // qui a été saisi ou choisi (qui l'emporte).
-  const champs = {};
-  if (colTexte && !estFormule(colTexte) && ETAT.modele) champs[colTexte] = ETAT.modele;
-  Object.assign(champs, choixEnAttente());
-
-  const bouton = document.getElementById('fiche-sauver');
-  bouton.disabled = true;
-  bouton.textContent = '…';
-  try {
-    const resultat = await grist.docApi.applyUserActions([['AddRecord', ETAT.table, null, champs]]);
-    const id = resultat.retValues[0];   // numéro de la ligne créée
-    ETAT.fiche = { id, nouvelle: false, modifs: {} };
-    grist.setCursorPos({ rowId: id }).catch(() => {});
-    if (await EDITION.attendreLigne(id)) {
-      remplirFiche(id);
-      // La fiche reste ouverte, mais la carte peut ne pas figurer dans la
-      // grille : les filtres de la vue active la masquent (#204).
-      const ligne = ETAT.lignes.find(l => l.id === id);
-      afficherToast(respecteFiltres(ligne)
-        ? '✓ Carte créée'
-        : '✓ Carte créée ; elle est masquée par les filtres de la vue', 4000);
-    } else {
-      // Grist ne l'a pas renvoyée : un filtre de la vue la masque.
-      fermerFiche(true);
-      afficherToast(`✓ Carte créée (ligne n° ${id}) ; elle est peut-être masquée par un filtre de Grist `
-        + '(« Sélectionner par », filtres de la vue Grist)', 6000);
-    }
-  } catch (err) {
-    afficherToast(`⚠️ Erreur : ${err.message || err}`, 4000);
-    console.error('Galerie – erreur de création :', err);
-  } finally {
-    bouton.textContent = '✓ Sauvegarder';
-    majIndicateur();
-  }
-}
-
-function fermerFiche(force = false) {
-  if (ficheModifiee() && !force) {
-    if (!Messages.abandonner('fiche')) return;
-  }
-  Fiche.fermer(panneau());
-  ETAT.fiche = { id: null, nouvelle: false, modifs: {} };
-  majIndicateur();
 }
 
 /** Petit message en bas de l'écran : module commun ../_commun/messages.js (#249). */
@@ -2194,13 +2052,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // « ▦ Moyenne ▾ » (#237) : taille des cartes
   document.getElementById('taille-bouton').addEventListener('click', ouvrirMenuTaille);
 
-  Fiche.installer(panneau(), {
-    actions: document.getElementById('fiche-actions'),
-    fermer:  () => fermerFiche(),
-  });
-  document.getElementById('fiche-fermer').addEventListener('click', () => fermerFiche());
-  document.getElementById('fiche-annuler').addEventListener('click', () => fermerFiche());
-  document.getElementById('fiche-sauver').addEventListener('click', sauverFiche);
   document.getElementById('btn-nouvelle').addEventListener('click', ouvrirNouvelleFiche);
   document.getElementById('btn-reglages').addEventListener('click', ouvrirReglages);
   document.getElementById('btn-aide').addEventListener('click', () => fenetreAide().ouvrir());
@@ -2220,7 +2071,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Un panneau des vues ou un filtre ouvert : on le ferme, lui seul
     if (panneauOuvert()) { AFFICHAGE.ui.fermerMenus(); return; }
     // Consultation d'un objet lié (#240) : Échap ramène à la carte
-    if (ETAT.fiche.consultation) { retourCarte(); return; }
-    if (panneau().classList.contains('open')) fermerFiche();
+    if (ETAT.fiche.consultation) { FICHE.finConsultation(); return; }
+    if (ETAT.fiche.ouverte) fermerFiche();
   });
 });

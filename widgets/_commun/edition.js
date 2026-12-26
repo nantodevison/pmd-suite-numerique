@@ -503,21 +503,9 @@
       });
     }
 
-    /**
-     * Attend que Grist renvoie (par onRecords) une ligne qui vient d'être
-     * créée. Renvoie false si elle n'arrive pas : elle est alors filtrée.
-     */
-    async function attendreLigne(id, delaiMax = 2000) {
-      for (let attente = 0; attente < delaiMax; attente += 100) {
-        if (etat.lignes.some(l => l.id === id)) return true;
-        await new Promise(r => setTimeout(r, 100));
-      }
-      return etat.lignes.some(l => l.id === id);
-    }
-
     return {
       modifiable, pastilles, alerteCoherence, libelleFiltre,
-      preparerNouvelle, dessinerAvis, attendreLigne,
+      preparerNouvelle, dessinerAvis,
     };
   }
 

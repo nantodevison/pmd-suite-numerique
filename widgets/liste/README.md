@@ -43,6 +43,7 @@ servent.
 | [`../_commun/fiche.js`](../_commun/fiche.js), [`fiche.css`](../_commun/fiche.css) | Panneau de la fiche (côté / centre), titre, champ Markdown, règle « lien sûr » (commune avec Interactions) |
 | [`../_commun/champs.js`](../_commun/champs.js), [`champs.css`](../_commun/champs.css) | Présentation « libellé : valeur » de la fiche, champ du lien |
 | [`../_commun/edition.js`](../_commun/edition.js) | Menus des pastilles et préremplissage d'après la vue, communs avec la Galerie |
+| [`../_commun/moteur-fiche.js`](../_commun/moteur-fiche.js) | Ce qui se passe dans la fiche : ouvrir, modifier, créer, sauvegarder, question avant d'abandonner une saisie ; commun avec la Galerie |
 | [`../_commun/condition.js`](../_commun/condition.js) | Conditions de liste déroulante de Grist (#238) |
 | [`../_commun/pastilles.js`](../_commun/pastilles.js), [`pastilles.css`](../_commun/pastilles.css) | Texte et couleur des pastilles |
 | [`../_commun/colonnes.js`](../_commun/colonnes.js) | Structure du document, colonnes non associées, colonnes filtrables |
