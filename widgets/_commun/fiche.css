@@ -3,13 +3,11 @@
    Les couleurs reprennent les variables du widget (--surface, --text…)
    quand elles existent, sinon les valeurs par défaut indiquées.
    Les sélecteurs commencent par « body » pour l'emporter sur les styles
-   propres à chaque widget (par exemple .edit-panel du Kanban).
+   propres à chaque widget.
    ══════════════════════════════════════════════════════════════ */
 
 /* ── Panneau de fiche générique ─────────────────────────────────
-   Utilisé par les widgets qui n'ont pas leur propre panneau (Galerie).
-   Le Kanban garde son .edit-panel, auquel s'appliquent seulement la
-   disposition « centre » et le champ Markdown ci-dessous. */
+   Le même pour tous les widgets qui ont une fiche (Kanban, Galerie, Liste…). */
 .fiche-panneau {
   position: fixed; top: 0; right: 0;
   width: 420px; max-width: 100vw; height: 100vh;
@@ -213,7 +211,7 @@ body .fiche-centre .fiche-contexte { grid-template-columns: max-content 1fr max-
 .fiche-panneau-pied[hidden] { display: none; }
 
 .fiche-panneau-pied {
-  display: flex; gap: 8px; flex-shrink: 0;
+  display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0;   /* 3 boutons sur un écran étroit */
   padding: 12px 16px; border-top: 1px solid var(--border, #e2e8f0);
 }
 .fiche-btn-principal, .fiche-btn-secondaire {

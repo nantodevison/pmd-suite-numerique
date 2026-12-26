@@ -63,9 +63,6 @@ const STATE = {
   drag: { cardId: null, fromStatut: null, placeholder: null },
   colDrag: { statut: null },
 
-  // Fiche ouverte, ou carte en cours de création (voir ficheVide, section 6)
-  editPanel: { recordId: null, nouvelle: false, dirty: false, fields: {} },
-
   // ✅ Projet du Kanban : numéro de la ligne du projet choisi dans ⚙
   // (un Kanban = un projet). null tant qu'aucun projet n'est choisi.
   projetKanban: null,
@@ -250,9 +247,7 @@ grist.onRecords((records, _mappings, tableId) => {
   // (Sans colonnes de liens, chargerLiens ne fait rien et le tableau est déjà à jour.)
   chargerLiens().then(() => {
     if (liensAssocies()) renderBoard();
-    if (STATE.editPanel.recordId === null || STATE.editPanel.dirty) return;
-    const rec = STATE.records.find(r => r.id === STATE.editPanel.recordId);
-    if (rec) populateEditPanel(rec);
+    FICHE.rafraichir();
   });
 
   // Structure du document relue si elle date de plus de 10 s (#234)
@@ -1896,7 +1891,7 @@ function classePriorite(val) {
    images. Le dessin est donc celui de la section 6 ; ici, seulement ce qui
    est propre à la création :
      - les valeurs de départ (statut de la colonne, filtres de la vue) ;
-     - l'écriture dans Grist (rien n'est créé avant « Créer la carte »).
+     - la ligne envoyée à Grist (rien n'est créé avant « Créer la carte »).
 
    D'après la vue (#186), règles communes dans ../_commun/filtres.js : une
    carte créée dans une vue filtrée reçoit les valeurs que la vue impose ; les
@@ -1918,19 +1913,11 @@ async function ouvrirNouvelleCarte(statut, garder = {}) {
     showToast('⚠️ Choisissez d\'abord le projet du Kanban dans ⚙', 3500);
     return;
   }
-  if (STATE.editPanel.dirty && !Messages.abandonner('fiche')) return;
   await assurerReferences(); // correspondances numéro ↔ nom à jour
   await chargerLiens();      // cartes proposées dans l'enchaînement (#183)
   const vue = await preparerVueNouvelleCarte();
-
-  STATE.editPanel = { ...ficheVide(), nouvelle: true, vue };
-  populateEditPanel(ligneDeDepart(statut, vue.valeurs, garder));
-  // Toujours au centre, donc en grand (#356), sans changer la disposition
-  // que l'utilisateur a choisie pour lire ses cartes.
-  Fiche.ouvrir(document.getElementById('edit-panel'), { disposition: 'centre' });
-  document.getElementById('board').classList.remove('panel-open');
-  const titre = document.querySelector('#edit-panel-body .edit-title-field');
-  if (titre) titre.focus();
+  // En grand (#356) : voir dispositionNouvelle, section 6
+  FICHE.nouvelle({ ...vue, depart: ligneDeDepart(statut, vue.valeurs, garder) });
 }
 
 /**
@@ -2011,7 +1998,7 @@ function dansLaVue(colId, valeur) {
  */
 function carteACreer() {
   const m = STATE.mapping;
-  const { cachees, vides } = STATE.editPanel.vue;
+  const { cachees, vides } = FICHE.etat().vue;
   const carte = {};
   vides.forEach(colId => { carte[colId] = ''; });
   cachees.forEach(c => { carte[c.colId] = c.affichee; });
@@ -2033,97 +2020,29 @@ function filtresQuiMasquent() {
 function champsNouvelleCarte() {
   const m = STATE.mapping;
   const champs = {};
-  STATE.editPanel.vue.cachees.forEach(c => { champs[c.colId] = c.ecrite; });   // d'après la vue (#186)
+  FICHE.etat().vue.cachees.forEach(c => { champs[c.colId] = c.ecrite; });   // d'après la vue (#186)
   if (m.projet && STATE.projetKanban) champs[m.projet] = STATE.projetKanban;
   ['titre', 'statut', 'description', 'priorite', 'epic', 'assigne', 'date', 'bloqueePar', 'bloque'].forEach(key => {
     if (!m[key]) return;
     const ecrite = valeurAEcrireFiche(key, REFS[key] ? idsFiche(key) : valeurFiche(key));
     if (ecrite !== null && ecrite !== undefined && ecrite !== '' && ecrite !== 0) champs[m[key]] = ecrite;
   });
+  if (champs[m.titre]) champs[m.titre] = String(champs[m.titre]).trim();
   return champs;
 }
 
 /**
- * Crée la carte de la fiche dans Grist. La fiche reste ensuite ouverte sur la
- * carte créée ou, si `enchainer`, repart à vide pour la suivante.
+ * « Créer et en ajouter une autre » : prépare la fiche d'après, avec ce que
+ * partagent souvent des cartes créées à la suite (statut, EPIC, personnes).
+ * Renvoie la fonction que le moteur appellera une fois la carte créée.
  */
-async function creerCarte(enchainer = false) {
-  const fiche = STATE.editPanel;
-  if (!fiche.nouvelle || fiche.envoi) return;   // envoi : déjà en cours (double clic)
-  const titre = String(valeurFiche('titre') || '').trim();
-  if (!titre) {
-    showToast('⚠️ Saisissez un titre avant de créer la carte', 3000);
-    document.querySelector('#edit-panel-body .edit-title-field')?.focus();
-    return;
-  }
-  if (imageEnPreparation()) return;
-  fiche.fields.titre = titre;
-
+function preparerCarteSuivante() {
   const statut = String(valeurFiche('statut') || '');
-  // Enchaînement (#183) : sur « Annuler », la fiche reste ouverte
-  const info = avertirEnchainement(0, {
-    titre, statut, bloqueePar: fiche.fields.bloqueePar, bloque: fiche.fields.bloque,
-  });
-  if (info === null) return;
-  const masquee = filtresQuiMasquent();
-
-  // Saisie bloquée pendant l'envoi : ce qui serait tapé ensuite serait perdu
-  const corps = document.getElementById('edit-panel-body');
-  fiche.envoi = true;
-  corps.inert = true;
-  majPiedFiche();
-  let id;
-  try {
-    const resultat = await grist.docApi.applyUserActions([['AddRecord', getTableName(), null, champsNouvelleCarte()]]);
-    id = resultat && resultat.retValues && resultat.retValues[0];
-  } catch (err) {
-    showToast(`⚠️ Erreur : ${err.message || err}`, 4000);
-    console.error('Kanban – erreur ajout:', err);
-    fiche.envoi = false;
-    corps.inert = false;
-    majPiedFiche();
-    return;   // la fiche garde sa saisie, pour réessayer
-  }
-
-  if (info) showToast(info, 6000);
-  else if (masquee.length) showToast(`✓ Carte « ${titre} » créée — elle est masquée par la vue (${masquee.join(', ')})`, 6000);
-  else showToast(`✓ Carte « ${titre} » créée dans « ${statut} »`);
-
-  try {
-    if (STATE.editPanel !== fiche) return;   // fiche fermée pendant l'envoi
-    fiche.dirty = false;                     // tout est écrit : rien à abandonner
-    if (enchainer) {
-      // Des cartes créées à la suite partagent souvent ces trois valeurs
-      await ouvrirNouvelleCarte(statut, {
-        epic:    REFS.epic    ? idsFiche('epic')    : valeurFiche('epic'),
-        assigne: REFS.assigne ? idsFiche('assigne') : valeurFiche('assigne'),
-      });
-    } else {
-      await montrerCarteCreee(id, fiche);
-    }
-  } finally {
-    corps.inert = false;
-    // Le titre ne pouvait pas recevoir le curseur tant que la fiche était bloquée
-    if (enchainer) document.querySelector('#edit-panel-body .edit-title-field')?.focus();
-  }
-}
-
-/**
- * Passe la fiche de création sur la carte `id`, dès que Grist l'a renvoyée
- * (2 s au plus). Si elle n'arrive pas, un filtre de Grist la masque : on ferme.
- */
-async function montrerCarteCreee(id, fiche) {
-  let carte;
-  for (let attente = 0; attente <= 2000 && !carte; attente += 100) {
-    carte = STATE.records.find(r => r.id === id);
-    if (!carte) await new Promise(r => setTimeout(r, 100));
-  }
-  if (carte) await chargerLiens();
-  if (STATE.editPanel !== fiche) return;   // fiche fermée, ou autre carte ouverte entre-temps
-  if (!carte) { closeEditPanel(true); return; }
-  STATE.editPanel = { ...ficheVide(), recordId: id };
-  populateEditPanel(carte);
-  grist.setSelectedRows([id]);
+  const garder = {
+    epic:    REFS.epic    ? idsFiche('epic')    : valeurFiche('epic'),
+    assigne: REFS.assigne ? idsFiche('assigne') : valeurFiche('assigne'),
+  };
+  return () => ouvrirNouvelleCarte(statut, garder);
 }
 
 async function deleteCard(recordId, titre) {
@@ -2138,7 +2057,7 @@ async function deleteCard(recordId, titre) {
     showToast(`✓ Carte « ${titre} » supprimée`);
 
     if (STATE.selectedId === recordId) STATE.selectedId = null;
-    if (STATE.editPanel.recordId === recordId) closeEditPanel();
+    if (FICHE.etat().id === recordId) FICHE.fermer();
 
   } catch (err) {
     showToast(`⚠️ Erreur suppression : ${err.message || err}`, 4000);
@@ -2150,38 +2069,49 @@ async function deleteCard(recordId, titre) {
    6. PANNEAU D'ÉDITION
    ══════════════════════════════════════════════════════════════ */
 
-/** État d'une fiche fermée. */
-function ficheVide() {
-  return {
-    recordId: null,    // numéro de la carte ouverte (null : aucune, ou carte pas encore créée)
-    nouvelle: false,   // carte en cours de création (section 5)
-    envoi:    false,   // création en cours d'envoi à Grist
-    dirty:    false,   // des changements ne sont pas sauvegardés
-    fields:   {},      // changements : { champ: valeur }
-    vue:      null,    // nouvelle carte : ce que la vue lui impose (preparerVueNouvelleCarte)
-  };
-}
+/*
+ * Ouvrir, modifier, créer, sauvegarder, demander avant d'abandonner une
+ * saisie : c'est le moteur commun avec la Galerie et la Liste
+ * (../_commun/moteur-fiche.js). Ici, ce qui est propre au Kanban : le dessin
+ * de la fiche, l'enchaînement des cartes et les messages.
+ *
+ * Particularité : les modifications en attente (FICHE.etat().modifs) sont
+ * rangées par CHAMP du Kanban ('statut', 'epic'…), et les références y sont
+ * des listes de numéros. valeursAEcrire les traduit pour Grist.
+ */
+const FICHE = MoteurFiche.creer({
+  nom:      'Kanban',
+  panneau:  document.getElementById('fiche'),
+  table:    getTableName,
+  lignes:   () => STATE.records,
+  colTitre: () => 'titre',
+  dessiner: dessinerFiche,
+  selectionner:  (id) => grist.setSelectedRows([id]),
+  aEcrire:       valeursAEcrire,
+  avantEcriture: controlerAvantEcriture,
+  messageSauve:  messageSauve,
+  messageCree:   messageCree,
+  libelleCreer:  '✓ Créer la carte',
+  dispositionNouvelle: 'centre',
+  suivante:      preparerCarteSuivante,
+  // Sur le côté, on réserve la place de la fiche ; au centre, elle recouvre le tableau
+  surDisposition: (d) => document.getElementById('board').classList.toggle('panel-open', d === 'cote'),
+});
 
+/**
+ * Ce que montre la fiche :
+ *   record : la carte telle que Grist l'a envoyée (ou la ligne de départ
+ *            d'une nouvelle carte) ;
+ *   zones  : les parties redessinées à chaque choix { encart, ligneEpic, avis }.
+ */
+const DESSIN = { record: null, zones: null };
+
+/** Ouvre la fiche d'une carte, une fois à jour ce dont son dessin a besoin. */
 async function openEditPanel(recordId) {
-  const record = STATE.records.find(r => r.id === recordId);
-  if (!record) return;
-  // Un clic sur une autre carte remplace le contenu de la fiche : on prévient
-  // si des modifications de la carte affichée n'ont pas été sauvegardées.
-  if (STATE.editPanel.dirty) {
-    // Même carte, recliquée à côté de sa fiche (ou par son ✏️) : la saisie en
-    // cours est gardée. Redessiner la fiche l'effacerait sans prévenir (#335).
-    if (STATE.editPanel.recordId === recordId) return;
-    if (!Messages.abandonner('fiche')) return;
-  }
-  STATE.editPanel = { ...ficheVide(), recordId, record, zones: STATE.editPanel.zones };
-  await assurerReferences(); // ✅ Correctif : correspondances numéro ↔ nom à jour
-  await chargerLiens();      // liens « Bloque / Bloquée par » à jour (#183)
-  populateEditPanel(record);
-  // Fiche « côté » ou « centre » selon le dernier choix (voir _commun/fiche.js).
-  // Sur le côté, on réserve sa place au tableau ; au centre, elle le recouvre.
-  const disposition = Fiche.ouvrir(document.getElementById('edit-panel'));
-  document.getElementById('board').classList.toggle('panel-open', disposition === 'cote');
-  grist.setSelectedRows([recordId]);
+  if (!STATE.records.some(r => r.id === recordId)) return;
+  await assurerReferences(); // correspondances numéro ↔ nom
+  await chargerLiens();      // liens « Bloque / Bloquée par » (#183)
+  FICHE.ouvrir(recordId);
 }
 
 /*
@@ -2194,18 +2124,20 @@ async function openEditPanel(recordId) {
  *   - dessous, la description en Markdown.
  * Le contenu et le comportement sont les mêmes dans les deux dispositions ;
  * seule la mise en page change.
- * Chaque changement est noté (markDirty) et enregistré par « Sauvegarder ».
- * Sert aussi à créer une carte (STATE.editPanel.nouvelle) : `record` est alors
- * la ligne de départ, sans numéro (voir ligneDeDepart).
+ * Chaque changement est noté (FICHE.noter) et enregistré par « Sauvegarder ».
+ * Sert aussi à créer une carte : `record` est alors la ligne de départ, sans
+ * numéro (voir ligneDeDepart).
+ * Appelée par le moteur, avec l'état de la fiche.
  */
-function populateEditPanel(record) {
-  const nouvelle = STATE.editPanel.nouvelle;
+function dessinerFiche({ id, nouvelle, vue }) {
+  const record = nouvelle ? vue.depart : STATE.records.find(r => r.id === id);
+  if (!record) return;   // carte que Grist n'envoie plus (filtrée) : la fiche reste telle quelle
   Fiche.fermerMenu();   // un menu resté ouvert viserait l'ancienne fiche
-  STATE.editPanel.record = record;
+  DESSIN.record = record;
   // Numéro de la carte (#203), dans la barre de la fiche, au-dessus du titre
-  document.getElementById('edit-panel-libelle').textContent = nouvelle ? '＋ Nouvelle carte' : '✏️ Détails de la carte';
-  document.getElementById('edit-panel-numero').textContent = nouvelle ? '' : '· #' + record.id;
-  const body = document.getElementById('edit-panel-body');
+  document.getElementById('fiche-libelle').textContent = nouvelle ? '＋ Nouvelle carte' : '✏️ Détails de la carte';
+  document.getElementById('fiche-numero').textContent = nouvelle ? '' : '· #' + record.id;
+  const body = document.getElementById('fiche-corps');
   body.innerHTML = '';
 
   const entete = document.createElement('div');
@@ -2220,8 +2152,7 @@ function populateEditPanel(record) {
   // Titre sur plusieurs lignes si besoin (voir champTitre dans _commun/fiche.js)
   const titleInput = Fiche.champTitre(getField(record, 'titre') || '', {
     placeholder:   nouvelle ? 'Titre de la nouvelle carte' : 'Titre de la carte…',
-    classe:        'edit-title-field',
-    surChangement: (texte) => markDirty('titre', texte),
+    surChangement: (texte) => FICHE.noter('titre', texte),
   });
   const ligneEpic = document.createElement('div');
   principal.append(titleInput, ligneEpic);
@@ -2229,7 +2160,7 @@ function populateEditPanel(record) {
   const avis = document.createElement('div');
   avis.id = 'fiche-avis-vue';
   body.appendChild(avis);
-  STATE.editPanel.zones = { encart, ligneEpic, avis };
+  DESSIN.zones = { encart, ligneEpic, avis };
 
   // Enchaînement (#183) : cartes qui bloquent celle-ci, et cartes qu'elle
   // bloque. Écrit à « Sauvegarder », comme le reste ; Grist met alors à jour
@@ -2244,8 +2175,8 @@ function populateEditPanel(record) {
           // Lien déjà écrit dans Grist : rien à sauvegarder de ce côté, sauf
           // s'il a déjà des modifications en attente (la liste notée doit
           // alors inclure la nouvelle carte, sinon « Sauvegarder » l'effacerait).
-          if (dejaEnregistre && !(key in STATE.editPanel.fields)) return;
-          markDirty(key, liens[key]);
+          if (dejaEnregistre && !(key in FICHE.etat().modifs)) return;
+          FICHE.noter(key, liens[key]);
         });
       },
       nouvelle ? undefined : (id) => openEditPanel(id),
@@ -2262,7 +2193,7 @@ function populateEditPanel(record) {
     // ../_commun/images.js) ; sa source dit de quelle carte elle vient.
     const source = nouvelle ? `${getTableName()} (nouvelle carte)` : `${getTableName()} #${record.id}`;
     wrap.appendChild(Fiche.champMarkdown(getField(record, 'description'),
-      (texte) => markDirty('description', texte),
+      (texte) => FICHE.noter('description', texte),
       {
         images: (fichier) => Images.collerPour(fichier, STATE.images, DOC, source),
         enSaisie: nouvelle,   // rien à lire encore : on écrit directement
@@ -2271,29 +2202,27 @@ function populateEditPanel(record) {
     body.appendChild(row);
   }
 
-  STATE.editPanel.dirty = false; STATE.editPanel.fields = {};
   majPastillesFiche();
-  updateDirtyIndicator();
 }
 
 /* ── Pastilles de la fiche ───────────────────────────────────── */
 
 /** Valeur d'un champ dans la fiche : la valeur modifiée si elle existe, sinon celle de Grist. */
 function valeurFiche(key) {
-  const f = STATE.editPanel.fields;
-  return key in f ? f[key] : getField(STATE.editPanel.record, key);
+  const f = FICHE.etat().modifs;
+  return key in f ? f[key] : getField(DESSIN.record, key);
 }
 
 /** Pour un champ de référence : numéros de ligne actuels dans la fiche (liste). */
 function idsFiche(key) {
-  const f = STATE.editPanel.fields;
+  const f = FICHE.etat().modifs;
   if (key in f) return Array.isArray(f[key]) ? f[key] : (f[key] ? [f[key]] : []);
-  return nomsVersIds(key, getField(STATE.editPanel.record, key));
+  return nomsVersIds(key, getField(DESSIN.record, key));
 }
 
 /** (Re)construit les pastilles et la ligne de l'EPIC, d'après les valeurs actuelles. */
 function majPastillesFiche() {
-  const { encart, ligneEpic } = STATE.editPanel.zones;
+  const { encart, ligneEpic } = DESSIN.zones;
   encart.innerHTML = '';
   if (STATE.mapping.statut)   encart.appendChild(pastilleStatut());
   if (STATE.mapping.priorite) encart.appendChild(pastillePriorite());
@@ -2306,7 +2235,7 @@ function majPastillesFiche() {
 
 /** Note un changement fait depuis un menu, puis redessine les pastilles. */
 function changerDepuisMenu(key, valeur) {
-  markDirty(key, valeur);
+  FICHE.noter(key, valeur);
   majPastillesFiche();
 }
 
@@ -2373,9 +2302,9 @@ function menuTexte(ancre, key, { vide, surChoix }) {
  */
 function optionsPastille(key) {
   const col = STATE.mapping[key];
-  const valeurs = statutsDeColonne(col, [...STATE.records, STATE.editPanel.record]);
+  const valeurs = statutsDeColonne(col, [...STATE.records, DESSIN.record]);
   const options = valeurs.map(v => ({ valeur: v, libelle: v }));
-  return STATE.editPanel.nouvelle ? Filtres.rangerSelonVue(options, o => dansLaVue(col, o.valeur)) : options;
+  return FICHE.etat().nouvelle ? Filtres.rangerSelonVue(options, o => dansLaVue(col, o.valeur)) : options;
 }
 
 function pastilleStatut() {
@@ -2432,7 +2361,7 @@ function pastillesAssigne() {
   const ref = REFS.assigne;
   const ids = ref ? idsFiche('assigne') : [];
   const ouvrir = (ancre) => menuChamp(ancre, 'assigne', ids, {
-    selonVue: STATE.editPanel.nouvelle,
+    selonVue: FICHE.etat().nouvelle,
     selection: ref ? ids : [valeurFiche('assigne')],
     multiple: Boolean(ref && ref.estListe),
     vide: '— personne —', valeurVide: ref ? 0 : '',
@@ -2482,7 +2411,7 @@ function rappelEpic() {
   const ids = ref ? idsFiche('epic') : [];
   const nom = ref ? (ids.length ? nomAffiche('epic', ids[0]) : '') : String(valeurFiche('epic') || '');
   // EPIC enregistré + EPIC choisi : tous deux restent proposés dans le menu
-  const enregistres = ref ? nomsVersIds('epic', getField(STATE.editPanel.record, 'epic')) : [];
+  const enregistres = ref ? nomsVersIds('epic', getField(DESSIN.record, 'epic')) : [];
   const aProposer = [...new Set([...enregistres, ...ids])];
 
   return boutonPastille(nom ? '🏷️ ' + nom : '🏷️ + Choisir un EPIC', {
@@ -2514,9 +2443,9 @@ function rappelEpic() {
  *     (échéance, liens Bloque / Bloquée par).
  */
 function carteDeLaFiche() {
-  const carte = { ...STATE.editPanel.record };
+  const carte = { ...DESSIN.record };
   if (DOC) DOC.colonnes(getTableName()).forEach(c => { if (c.formule) delete carte[c.colId]; });
-  Object.entries(STATE.editPanel.fields).forEach(([key, valeur]) => {
+  Object.entries(FICHE.etat().modifs).forEach(([key, valeur]) => {
     const col = STATE.mapping[key];
     if (!col) return;
     if (REFS[key]) {
@@ -2540,8 +2469,8 @@ function carteDeLaFiche() {
  * de la vue, ne déclenche pas d'alerte inutile.
  */
 function sortieDeLaVue() {
-  if (!STATE.editPanel.record) return [];
-  const avant = STATE.editPanel.record;
+  if (!DESSIN.record) return [];
+  const avant = DESSIN.record;
   const masquee = Filtres.filtresNonRespectes(carteDeLaFiche(), STATE.filters, remplacerMoi)
     .filter(f => carteRespecte(avant, f));
   // « Chef de projet ou Contributeurs » pour un filtre sur plusieurs colonnes (#281)
@@ -2550,55 +2479,16 @@ function sortieDeLaVue() {
 
 /** Redessine l'avis de la fiche (« ⚠️ … la carte sera masquée par la vue (EPIC) »). */
 function majAvisFiche() {
-  const zone = STATE.editPanel.zones && STATE.editPanel.zones.avis;
+  const zone = DESSIN.zones && DESSIN.zones.avis;
   if (!zone) return;
-  if (STATE.editPanel.nouvelle) {
+  if (FICHE.etat().nouvelle) {
     Filtres.dessinerAvisVue(zone, {
-      preremplies: STATE.editPanel.vue.cachees.map(c => ({ libelle: c.libelle, valeur: c.affichee })),
+      preremplies: FICHE.etat().vue.cachees.map(c => ({ libelle: c.libelle, valeur: c.affichee })),
       masqueePar:  filtresQuiMasquent(),
     });
     return;
   }
   Filtres.dessinerAvisVue(zone, { masqueePar: sortieDeLaVue() });
-}
-
-function markDirty(key, value) {
-  STATE.editPanel.fields[key] = value;
-  STATE.editPanel.dirty = Object.keys(STATE.editPanel.fields).length > 0;
-  updateDirtyIndicator();
-}
-
-function updateDirtyIndicator() {
-  document.getElementById('edit-dirty-dot')?.classList.toggle('visible', STATE.editPanel.dirty);
-  majPiedFiche();
-}
-
-/** Boutons du bas : « Sauvegarder », ou « Créer la carte » et « Créer et en ajouter une autre ». */
-function majPiedFiche() {
-  const { nouvelle, envoi, dirty } = STATE.editPanel;
-  const principal = document.getElementById('edit-save-btn');
-  const suivante  = document.getElementById('edit-create-next-btn');
-  principal.textContent = envoi ? '…' : nouvelle ? '✓ Créer la carte' : '✓ Sauvegarder';
-  principal.disabled = envoi || !(dirty || nouvelle);
-  suivante.classList.toggle('hidden', !nouvelle);
-  suivante.disabled = envoi;
-}
-
-/** Vrai (avec un message) si une image collée dans la description n'est pas encore enregistrée. */
-function imageEnPreparation() {
-  if (!Fiche.imageEnPreparation(STATE.editPanel.fields.description)) return false;
-  showToast('⏳ Une image est en cours d\'enregistrement : réessayez dans un instant', 3500);
-  return true;
-}
-
-function closeEditPanel(force = false) {
-  if (STATE.editPanel.dirty && !force) {
-    if (!Messages.abandonner('fiche')) return;
-  }
-  Fiche.fermer(document.getElementById('edit-panel'));
-  document.getElementById('board').classList.remove('panel-open');
-  STATE.editPanel = { ...ficheVide(), record: STATE.editPanel.record, zones: STATE.editPanel.zones };
-  updateDirtyIndicator();
 }
 
 /** Valeur d'un champ de la fiche → format d'écriture de Grist (null : cellule vidée). */
@@ -2615,47 +2505,42 @@ function valeurAEcrireFiche(key, valeur) {
   return valeur;
 }
 
-async function saveEditPanel() {
-  if (STATE.editPanel.nouvelle) { await creerCarte(); return; }
-  if (!STATE.editPanel.dirty || STATE.editPanel.recordId === null) return;
-  if (imageEnPreparation()) return;
-  const updates = {};
-  Object.entries(STATE.editPanel.fields).forEach(([key, value]) => {
-    if (STATE.mapping[key]) updates[STATE.mapping[key]] = valeurAEcrireFiche(key, value);
+/** Ce que la fiche envoie à Grist : { colId: valeur au format d'écriture }. */
+function valeursAEcrire({ nouvelle, modifs }) {
+  if (nouvelle) return champsNouvelleCarte();
+  const champs = {};
+  Object.entries(modifs).forEach(([key, valeur]) => {
+    if (STATE.mapping[key]) champs[STATE.mapping[key]] = valeurAEcrireFiche(key, valeur);
   });
-  if (!Object.keys(updates).length) return;
+  return champs;
+}
 
-  // Enchaînement (#183) : nouveau statut et nouveaux liens, pris ensemble.
-  // Sur « Annuler », la fiche reste ouverte avec ses modifications.
-  const champs = STATE.editPanel.fields;
-  const info = avertirEnchainement(STATE.editPanel.recordId, {
-    titre:      champs.titre,
-    statut:     champs.statut,
-    bloqueePar: champs.bloqueePar,
-    bloque:     champs.bloque,
-  });
-  if (info === null) return;
+/**
+ * Juste avant l'envoi : avertit si l'enchaînement est contredit (#183), nouveau
+ * statut et nouveaux liens pris ensemble. Sur « Annuler », renvoie null : la
+ * fiche garde sa saisie. Sinon, renvoie de quoi composer le message final.
+ */
+function controlerAvantEcriture({ id, nouvelle, modifs }) {
+  const titre  = nouvelle ? String(modifs.titre).trim() : modifs.titre;
+  const statut = nouvelle ? String(valeurFiche('statut') || '') : modifs.statut;
+  const info = avertirEnchainement(id || 0, { titre, statut, bloqueePar: modifs.bloqueePar, bloque: modifs.bloque });
+  if (info === null) return null;
+  // Carte qui sort de la vue : on le rappelle dans le message, puisqu'elle va
+  // disparaître du tableau (l'avis de la fiche l'annonçait déjà)
+  return { info, titre, statut, masquee: nouvelle ? filtresQuiMasquent() : sortieDeLaVue() };
+}
 
-  // Carte qui sort de la vue : on le rappelle dans le message de confirmation,
-  // puisqu'elle va disparaître du tableau (l'avis de la fiche l'annonçait déjà)
-  const sortie = sortieDeLaVue();
+function messageSauve({ info, masquee }) {
+  if (info) return info;
+  if (masquee.length) return `✓ Modifications sauvegardées — la carte est masquée par la vue (${masquee.join(', ')})`;
+  return '✓ Modifications sauvegardées';
+}
 
-  const saveBtn = document.getElementById('edit-save-btn');
-  if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '…'; }
-
-  try {
-    await grist.docApi.applyUserActions([['UpdateRecord', getTableName(), STATE.editPanel.recordId, updates]]);
-    STATE.editPanel.dirty = false; STATE.editPanel.fields = {};
-    updateDirtyIndicator();
-    if (saveBtn) saveBtn.textContent = '✓ Sauvegarder';
-    if (info) showToast(info, 6000);
-    else if (sortie.length) showToast(`✓ Modifications sauvegardées — la carte est masquée par la vue (${sortie.join(', ')})`, 6000);
-    else showToast('✓ Modifications sauvegardées');
-  } catch (err) {
-    showToast(`⚠️ Erreur : ${err.message || err}`, 4000);
-    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '✓ Sauvegarder'; }
-    console.error('Kanban – erreur sauvegarde:', err);
-  }
+function messageCree(_id, recue, { info, titre, statut, masquee }) {
+  if (info) return info;
+  if (masquee.length) return `✓ Carte « ${titre} » créée — elle est masquée par la vue (${masquee.join(', ')})`;
+  if (recue === false) return `✓ Carte « ${titre} » créée — elle est peut-être masquée par un filtre de Grist`;
+  return `✓ Carte « ${titre} » créée dans « ${statut} »`;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -3013,7 +2898,7 @@ function statutNouvelleCarteLiee() {
  * Renvoie { id, statut, enregistre }, ou null en cas d'échec.
  */
 async function creerCarteLiee(titre, cote) {
-  const carteOuverte = STATE.editPanel.recordId;
+  const carteOuverte = FICHE.etat().id;
   if (!carteOuverte) return null;
   const statut = statutNouvelleCarteLiee();
 
@@ -3223,22 +3108,9 @@ document.addEventListener('DOMContentLoaded', () => {
     fermerPopovers();
   });
 
-  // Panneau édition = « fiche » : bouton ⤢ / ⇥ pour passer du côté au centre,
-  // clic sur le fond assombri pour fermer (voir _commun/fiche.js).
-  const panneau = document.getElementById('edit-panel');
-  Fiche.installer(panneau, {
-    actions:    panneau.querySelector('.edit-panel-header-actions'),
-    fermer:     () => closeEditPanel(),
-    surBascule: (d) => document.getElementById('board')
-                        .classList.toggle('panel-open', d === 'cote' && panneau.classList.contains('open')),
-  });
-  document.getElementById('edit-panel-close')?.addEventListener('click', () => closeEditPanel());
-  document.getElementById('edit-save-btn')   ?.addEventListener('click', saveEditPanel);
-  document.getElementById('edit-cancel-btn') ?.addEventListener('click', () => closeEditPanel());
-  document.getElementById('edit-create-next-btn')?.addEventListener('click', () => creerCarte(true));
   // Ctrl + Entrée crée la carte, depuis n'importe quel champ de la fiche
-  panneau.addEventListener('keydown', (e) => {
-    if (STATE.editPanel.nouvelle && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); creerCarte(); }
+  document.getElementById('fiche').addEventListener('keydown', (e) => {
+    if (FICHE.etat().nouvelle && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); FICHE.sauver(); }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -3250,11 +3122,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const panneauOuvert = [...document.querySelectorAll('.filtre-popover')]
         .some(p => !p.classList.contains('hidden') && !p.closest('.fenetre:not([open])'));
       if (panneauOuvert) { fermerPopovers(); return; }
-      const panel = document.getElementById('edit-panel');
-      if (panel?.classList.contains('open')) closeEditPanel();
+      if (FICHE.etat().ouverte) FICHE.fermer();
     }
   });
-
-  const saveBtn = document.getElementById('edit-save-btn');
-  if (saveBtn) saveBtn.disabled = true;
 });

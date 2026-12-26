@@ -18,7 +18,7 @@ EPICs, objectifs et résultats clés, projets… Les tâches restent gérées pa
 | [`../_commun/fiche.js`](../_commun/fiche.js), [`fiche.css`](../_commun/fiche.css) | Fiche partagée avec le Kanban : disposition côté / centre, Markdown |
 | [`../_commun/pastilles.js`](../_commun/pastilles.js), [`pastilles.css`](../_commun/pastilles.css) | Dessin des pastilles en lecture seule (texte affiché, couleur), commun avec le widget [Page](../page/) |
 | [`../_commun/edition.js`](../_commun/edition.js) | Modification d'une pastille d'un clic (menus, conditions, cohérence entre références) et préremplissage d'une nouvelle carte d'après la vue, communs avec la [Liste](../liste/) (#319) |
-| [`../_commun/moteur-fiche.js`](../_commun/moteur-fiche.js) | Ce qui se passe dans la fiche : ouvrir, modifier, créer, sauvegarder, question avant d'abandonner une saisie ; commun avec la [Liste](../liste/) |
+| [`../_commun/moteur-fiche.js`](../_commun/moteur-fiche.js) | Ce qui se passe dans la fiche : ouvrir, modifier, créer, sauvegarder, question avant d'abandonner une saisie ; commun avec le [Kanban](../kanban/) et la [Liste](../liste/) |
 | [`../_commun/recherche.js`](../_commun/recherche.js) | Règle de recherche commune avec le Kanban |
 | [`../_commun/colonnes.js`](../_commun/colonnes.js) | Structure du document (libellés, types, formules, couleurs des choix), commune aux widgets |
 | [`../_commun/condition.js`](../_commun/condition.js) | Évaluation des conditions de liste déroulante de Grist (#238) |

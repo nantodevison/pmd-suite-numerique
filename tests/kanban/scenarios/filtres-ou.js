@@ -142,6 +142,6 @@ Banc.lancer(async () => {
   ok('avis visible', visible($('#fiche-avis-vue')));
   changerDepuisMenu('priorite', 'Haute');
   ok('Priorite = Haute : alerte retirée', alerte() === '', alerte());
-  closeEditPanel(true);
+  FICHE.fermer(true);
   STATE.filters = [];
 });

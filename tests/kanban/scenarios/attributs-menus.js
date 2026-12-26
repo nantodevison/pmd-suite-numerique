@@ -100,7 +100,7 @@
     await attendre(100);
     ok('fiche : choisir un EPIC ferme le menu', !$('.fiche-menu'));
     ok('fiche : l\'EPIC choisi est affiché', !!boutonTexte('🏷️ Préparer'), boutonTexte('🏷️')?.textContent);
-    ok('fiche : la fiche est marquée modifiée', STATE.editPanel.dirty);
+    ok('fiche : la fiche est marquée modifiée', FICHE.modifiee());
 
     // ── B. Fiche : Assigné à (liste de références), attributs appariés un à un ──
     boutonTexte('👤 + Assigner').click();
@@ -117,22 +117,22 @@
       `${detailDe(menu, 'Alice Durand')} / ${detailDe(menu, 'Bruno Lefèvre')}`);
     echap();
     await attendre(50);
-    ok('fiche : Échap ferme le menu sans fermer la fiche', !$('.fiche-menu') && STATE.editPanel.recordId === 4);
+    ok('fiche : Échap ferme le menu sans fermer la fiche', !$('.fiche-menu') && FICHE.etat().id === 4);
 
     // Statut : menu sans attributs, inchangé
     $$('.fiche-pastille').find(b => /À faire/.test(b.textContent))?.click();
     await attendre(50);
     ok('fiche : menu Statut sans en-tête « Afficher »', !!$('.fiche-menu') && !$('.fiche-menu .fiche-menu-entete'));
     echap();
-    closeEditPanel(true);
+    FICHE.fermer(true);
     await attendre(100);
 
     // ── C. Nouvelle carte ──
     await ouvrirNouvelleCarte('🖐️ À faire');
     await attendre(200);
-    const fiche = $('#edit-panel');
+    const fiche = $('#fiche');
     const champEpic = () => boutonTexte('🏷️');
-    const champsQui = () => $$('#edit-panel .fiche-pastille').filter(b => b.textContent.startsWith('👤'));
+    const champsQui = () => $$('#fiche .fiche-pastille').filter(b => b.textContent.startsWith('👤'));
     ok('création : pastilles vides « + Choisir un EPIC » / « + Assigner »',
       champEpic()?.textContent === '🏷️ + Choisir un EPIC' && champsQui()[0]?.textContent === '👤 + Assigner', `${champEpic()?.textContent} / ${champsQui()[0]?.textContent}`);
     dernierAncre = champEpic();
@@ -158,11 +158,11 @@
     ok('création : Échap ferme le menu, pas la fiche', !$('.fiche-menu') && fiche.classList.contains('open'));
 
     // Enregistrement
-    markDirty('titre', 'Carte de test');
+    FICHE.noter('titre', 'Carte de test');
     const avant = FAUX_GRIST.actions.length;
-    creerCarte();   // sans attendre : le faux Grist ne renvoie pas la carte
+    FICHE.sauver();   // sans attendre : le faux Grist ne renvoie pas la carte
     await attendre(100);
-    closeEditPanel(true);
+    FICHE.fermer(true);
     const champs = FAUX_GRIST.actions.slice(avant).flat().find(a => a[0] === 'AddRecord')?.[3] || {};
     ok('création : AddRecord avec EPIC = 3 (numéro)', champs.EPIC === 3, JSON.stringify(champs));
     ok('création : qui_ = [\'L\', 1, 2]', JSON.stringify(champs.qui_) === '["L",1,2]', JSON.stringify(champs.qui_));
@@ -172,11 +172,11 @@
     await attendre(100);
     ok('création : nouvelle ouverture repartie à vide',
       champEpic().textContent === '🏷️ + Choisir un EPIC' && champsQui()[0].textContent === '👤 + Assigner');
-    markDirty('titre', 'Sans EPIC');
+    FICHE.noter('titre', 'Sans EPIC');
     const avant2 = FAUX_GRIST.actions.length;
-    creerCarte();   // sans attendre : le faux Grist ne renvoie pas la carte
+    FICHE.sauver();   // sans attendre : le faux Grist ne renvoie pas la carte
     await attendre(100);
-    closeEditPanel(true);
+    FICHE.fermer(true);
     const champs2 = FAUX_GRIST.actions.slice(avant2).flat().find(a => a[0] === 'AddRecord')?.[3] || {};
     ok('création sans EPIC ni personne : champs non envoyés', champs2.Nom === 'Sans EPIC' && !('EPIC' in champs2) && !('qui_' in champs2), JSON.stringify(champs2));
   } catch (err) {
