@@ -370,61 +370,6 @@ html, body { height: 100%; font-family: var(--font); font-size: 13px; color: var
 /* ── Mode d'emploi (#214) : son style est commun, dans ../_commun/fenetre.css ── */
 
 /* ══════════════════════════════════════════════════════════════
-   MODAL D'AJOUT DE CARTE
-   ══════════════════════════════════════════════════════════════ */
-.modal-overlay {
-  position: fixed; inset: 0; background: rgba(45,55,72,.5);
-  backdrop-filter: blur(3px); z-index: 800;
-  display: flex; align-items: center; justify-content: center; padding: 20px;
-  animation: fadeIn .18s ease;
-}
-.modal-overlay.hidden { display: none; }
-
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-
-.modal-box {
-  background: var(--surface); border-radius: 14px; width: 100%; max-width: 520px;
-  box-shadow: 0 20px 60px rgba(9,30,66,.2);
-  display: flex; flex-direction: column; max-height: 90vh;
-  animation: slideUp .22s cubic-bezier(.34,1.3,.64,1); overflow: hidden;
-}
-.modal-header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 18px 22px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0;
-}
-.modal-title { font-size: 15px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
-.modal-statut-badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--col-bg); color: var(--text-muted); }
-.modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted); padding: 4px 8px; border-radius: 6px; line-height: 1; transition: background .15s; }
-.modal-close:hover { background: var(--col-bg); color: var(--text); }
-
-.modal-body { flex: 1; overflow-y: auto; padding: 20px 22px; display: flex; flex-direction: column; gap: 15px; }
-.modal-body::-webkit-scrollbar { width: 5px; }
-.modal-body::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 4px; }
-
-.modal-field { display: flex; flex-direction: column; gap: 5px; }
-.modal-field label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; display: flex; align-items: center; gap: 5px; }
-.modal-field .required-star { color: var(--danger); }
-
-.modal-input {
-  width: 100%; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 8px;
-  font-size: 13px; font-family: var(--font); color: var(--text); background: var(--surface);
-  transition: border-color .15s, box-shadow .15s; appearance: none;
-}
-.modal-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(102,126,234,.12); }
-.modal-input.error { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(229,62,62,.1); }
-textarea.modal-input { resize: vertical; min-height: 70px; line-height: 1.5; }
-select.modal-input, .modal-ref {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23718096' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 10px center; padding-right: 32px; cursor: pointer;
-}
-/* Champ de référence de « Nouvelle carte » (#226) : une pastille qui ouvre le menu de la fiche */
-.modal-ref { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modal-ref.vide { color: var(--text-muted); font-style: italic; }
-.modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.modal-footer { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; flex-shrink: 0; }
-
-/* ══════════════════════════════════════════════════════════════
    PANNEAU LATÉRAL D'ÉDITION
    ══════════════════════════════════════════════════════════════ */
 .edit-panel {
@@ -473,9 +418,10 @@ select.edit-control {
 }
 textarea.edit-control { resize: vertical; min-height: 90px; line-height: 1.5; }
 
-.edit-panel-footer { padding: 14px 18px; border-top: 1px solid var(--border); display: flex; gap: 8px; flex-shrink: 0; }
+.edit-panel-footer { padding: 14px 18px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
 .edit-panel-footer .btn-primary { flex: 1; padding: 9px; font-size: 13px; }
 .edit-panel-footer .btn-ghost { padding: 9px 14px; font-size: 13px; }
+.edit-panel-footer .hidden { display: none; }
 
 /* La description occupe toute la largeur, son libellé au-dessus. */
 .edit-prop-description { grid-template-columns: 1fr; }
@@ -529,7 +475,7 @@ body .edit-panel.fiche-centre .edit-title-field { font-size: 21px; }
 /* ── Toast : style commun dans ../_commun/messages.css (#249) ── */
 
 @media (max-width: 600px) {
-  .config-grid, .modal-row, .classes-liste { grid-template-columns: 1fr; }
+  .config-grid, .classes-liste { grid-template-columns: 1fr; }
   .column { min-width: 240px; width: 240px; }
   .edit-panel { width: 100vw; }
   .board.panel-open { margin-right: 0; }
@@ -614,25 +560,10 @@ body .edit-panel.fiche-centre .edit-title-field { font-size: 21px; }
     <section id="aide-contenu" data-neutre></section>
   </div>
 
-  <!-- Modal ajout carte -->
-  <div id="add-card-modal" class="modal-overlay hidden">
-    <div class="modal-box">
-      <div class="modal-header">
-        <div class="modal-title">Nouvelle carte <span id="modal-statut-badge" class="modal-statut-badge"></span></div>
-        <button id="modal-close" class="modal-close">✕</button>
-      </div>
-      <div class="modal-body" id="modal-body"></div>
-      <div class="modal-footer">
-        <button id="modal-cancel" class="btn-ghost">Annuler</button>
-        <button id="modal-confirm" class="btn-primary">Créer la carte</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Panneau édition -->
+  <!-- Fiche : lire et modifier une carte, ou en créer une -->
   <div id="edit-panel" class="edit-panel" role="dialog">
     <div class="edit-panel-header">
-      <span class="edit-panel-title">✏️ Détails de la carte <span id="edit-panel-numero" class="edit-panel-numero"></span></span>
+      <span class="edit-panel-title"><span id="edit-panel-libelle">✏️ Détails de la carte</span> <span id="edit-panel-numero" class="edit-panel-numero"></span></span>
       <div class="edit-panel-header-actions">
         <span id="edit-dirty-dot" class="edit-dirty-dot"></span>
         <button id="edit-panel-close" class="edit-panel-close">✕</button>
@@ -641,6 +572,7 @@ body .edit-panel.fiche-centre .edit-title-field { font-size: 21px; }
     <div class="edit-panel-body" id="edit-panel-body"></div>
     <div class="edit-panel-footer">
       <button id="edit-save-btn" class="btn-primary">✓ Sauvegarder</button>
+      <button id="edit-create-next-btn" class="btn-ghost hidden" title="Garde le statut, l'EPIC et les personnes assignées">Créer et en ajouter une autre</button>
       <button id="edit-cancel-btn" class="btn-ghost">Annuler</button>
     </div>
   </div>

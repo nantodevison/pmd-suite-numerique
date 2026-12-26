@@ -128,54 +128,55 @@
     await attendre(100);
 
     // ── C. Nouvelle carte ──
-    await openAddCardModal('🖐️ À faire');
+    await ouvrirNouvelleCarte('🖐️ À faire');
     await attendre(200);
-    const modal = $('#add-card-modal');
-    const champEpic = $('#modal-epic'), champQui = $('#modal-assigne');
-    ok('création : EPIC est une pastille, plus une liste déroulante', champEpic?.tagName === 'BUTTON' && champEpic.classList.contains('modal-ref'));
-    ok('création : Assigné à est une pastille', champQui?.tagName === 'BUTTON');
-    ok('création : textes vides « — aucun — » / « — personne — »',
-      champEpic.textContent === '— aucun —' && champQui.textContent === '— personne —', `${champEpic.textContent} / ${champQui.textContent}`);
-    dernierAncre = champEpic;
-    champEpic.click();
+    const fiche = $('#edit-panel');
+    const champEpic = () => boutonTexte('🏷️');
+    const champsQui = () => $$('#edit-panel .fiche-pastille').filter(b => b.textContent.startsWith('👤'));
+    ok('création : pastilles vides « + Choisir un EPIC » / « + Assigner »',
+      champEpic()?.textContent === '🏷️ + Choisir un EPIC' && champsQui()[0]?.textContent === '👤 + Assigner', `${champEpic()?.textContent} / ${champsQui()[0]?.textContent}`);
+    dernierAncre = champEpic();
+    champEpic().click();
     await attendre(100);
     menu = $('.fiche-menu');
-    ok('création : menu au premier plan, au-dessus de la fenêtre', !!menu && visibleAuPremierPlan(menu));
+    ok('création : menu au premier plan, au-dessus de la fiche', !!menu && visibleAuPremierPlan(menu));
     ok('création : même réglage « Afficher (1) ▾ »', menu.querySelector('.fiche-menu-afficher')?.textContent === 'Afficher (1) ▾');
     ok('création : priorité affichée', detailDe(menu, 'Préparer la démonstration') === 'Then');
     [...menu.querySelectorAll('button.fiche-menu-item')].find(b => b.textContent.startsWith('Archiver')).click();
     await attendre(50);
-    ok('création : EPIC choisi affiché dans la pastille', champEpic.textContent === 'Archiver le site', champEpic.textContent);
-    ok('création : la fenêtre reste ouverte', !modal.classList.contains('hidden'));
+    ok('création : EPIC choisi affiché dans la pastille', champEpic().textContent === '🏷️ Archiver le site', champEpic().textContent);
+    ok('création : la fiche reste ouverte', fiche.classList.contains('open'));
 
-    champQui.click();
+    champsQui()[0].click();
     await attendre(100);
     menu = $('.fiche-menu');
     [...menu.querySelectorAll('label.fiche-menu-item input')].filter(c => !c.closest('.fiche-menu-attributs')).forEach(c => c.click());
     await attendre(50);
-    ok('création : deux personnes cochées', champQui.textContent === 'Alice Durand, Bruno Lefèvre', champQui.textContent);
+    ok('création : deux personnes cochées', champsQui().map(b => b.textContent).join() === '👤 Alice Durand,👤 Bruno Lefèvre', champsQui().map(b => b.textContent).join());
     echap();
     await attendre(50);
-    ok('création : Échap ferme le menu, pas la fenêtre', !$('.fiche-menu') && !modal.classList.contains('hidden'));
+    ok('création : Échap ferme le menu, pas la fiche', !$('.fiche-menu') && fiche.classList.contains('open'));
 
     // Enregistrement
-    $('#modal-titre').value = 'Carte de test';
+    markDirty('titre', 'Carte de test');
     const avant = FAUX_GRIST.actions.length;
-    await submitAddCardModal();
+    creerCarte();   // sans attendre : le faux Grist ne renvoie pas la carte
     await attendre(100);
+    closeEditPanel(true);
     const champs = FAUX_GRIST.actions.slice(avant).flat().find(a => a[0] === 'AddRecord')?.[3] || {};
     ok('création : AddRecord avec EPIC = 3 (numéro)', champs.EPIC === 3, JSON.stringify(champs));
     ok('création : qui_ = [\'L\', 1, 2]', JSON.stringify(champs.qui_) === '["L",1,2]', JSON.stringify(champs.qui_));
 
     // Nouvelle ouverture : formulaire vide, et création sans EPIC ni personne
-    await openAddCardModal('🖐️ À faire');
+    await ouvrirNouvelleCarte('🖐️ À faire');
     await attendre(100);
     ok('création : nouvelle ouverture repartie à vide',
-      $('#modal-epic').textContent === '— aucun —' && $('#modal-assigne').textContent === '— personne —');
-    $('#modal-titre').value = 'Sans EPIC';
+      champEpic().textContent === '🏷️ + Choisir un EPIC' && champsQui()[0].textContent === '👤 + Assigner');
+    markDirty('titre', 'Sans EPIC');
     const avant2 = FAUX_GRIST.actions.length;
-    await submitAddCardModal();
+    creerCarte();   // sans attendre : le faux Grist ne renvoie pas la carte
     await attendre(100);
+    closeEditPanel(true);
     const champs2 = FAUX_GRIST.actions.slice(avant2).flat().find(a => a[0] === 'AddRecord')?.[3] || {};
     ok('création sans EPIC ni personne : champs non envoyés', champs2.Nom === 'Sans EPIC' && !('EPIC' in champs2) && !('qui_' in champs2), JSON.stringify(champs2));
   } catch (err) {

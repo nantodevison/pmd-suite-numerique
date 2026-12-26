@@ -273,6 +273,22 @@ Chaque colonne ajoutée se change ou se retire (✕) sans perdre les valeurs
 cochées ; changer la première colonne repart de zéro. « 👤 Moi » est
 proposé dès que l'une des colonnes est « Assigné à ».
 
+### Nouvelle carte (#356, #357)
+
+« ＋ Ajouter une carte » ouvre la **fiche** elle-même, vide et en grand (au
+centre, quelle que soit la disposition choisie pour lire les cartes) : mêmes
+pastilles, même description en Markdown, mêmes images collées. Rien n'est écrit
+dans Grist avant la création, sauf les images, enregistrées dès qu'on les colle
+(source « Taches (nouvelle carte) ») : abandonner la carte les laisse dans la
+table des images.
+
+- **✓ Créer la carte** (ou **Ctrl + Entrée**) : la fiche reste ouverte sur la
+  carte créée. Un titre est exigé.
+- **Créer et en ajouter une autre** : la fiche repart à vide, en gardant le
+  statut, l'EPIC et les personnes assignées.
+- Fermer (✕, Annuler, Échap, clic à côté) demande confirmation dès qu'on a
+  saisi quelque chose.
+
 ### Nouvelle carte d'après la vue (#186)
 
 Règle commune avec la Galerie (`_commun/filtres.js`), pour qu'une carte créée
@@ -281,11 +297,10 @@ dans une vue filtrée n'y disparaisse pas sans prévenir :
 - un filtre « **est** » qui ne coche qu'**une** valeur préremplit la colonne
   dans « Nouvelle carte » (EPIC, Priorité, Assigné à…), sauf s'il porte sur
   plusieurs colonnes réunies par « ou » (#281) : on ne sait pas laquelle remplir. Une colonne qui
-  n'est pas dans la fenêtre (ex. « Type ») est remplie sans rien demander,
-  et annoncée en bas de la fenêtre (« ℹ️ D'après la vue : Type = Atelier ») ;
-- dans les menus EPIC et Assigné à, les valeurs de la vue viennent d'abord,
-  puis les autres sous « **Hors de la vue** » ; dans les listes Priorité et
-  Statut, deux groupes « Dans la vue » / « Hors de la vue » ;
+  n'est pas dans la fiche (ex. « Type ») est remplie sans rien demander,
+  et annoncée sous le titre (« ℹ️ D'après la vue : Type = Atelier ») ;
+- dans les menus des pastilles, les valeurs de la vue viennent d'abord, puis
+  les autres sous « **Hors de la vue** » ;
 - un avis prévient, à chaque choix, si la carte sera masquée par la vue
   (« ⚠️ Avec ces valeurs, la carte sera masquée par la vue (EPIC) ») ;
 - non couvert : les colonnes calculées (ex. « EPIC › Priorite », inconnues
@@ -296,13 +311,12 @@ dans une vue filtrée n'y disparaisse pas sans prévenir :
 Quand on choisit une référence (EPIC, Assigné à…), le Kanban peut afficher,
 en gris à côté de chaque valeur, des **attributs** de l'objet visé : la priorité
 ou la phase d'un EPIC, par exemple. Cela aide à se repérer quand la liste
-grandit. C'est possible à trois endroits, avec le même réglage :
+grandit. C'est possible à deux endroits, avec le même réglage :
 
 - le panneau d'un **filtre** sur cette colonne, dont la recherche porte aussi
   sur les attributs (taper « done » retrouve les EPICs terminés) ;
-- les menus de la **fiche** (« 🏷️ + Choisir un EPIC », « 👤 + Assigner ») ;
-- la fenêtre **Nouvelle carte**, où EPIC et Assigné à sont des pastilles qui
-  ouvrent ce même menu (une liste déroulante ne peut montrer que du texte).
+- les menus de la **fiche** (« 🏷️ + Choisir un EPIC », « 👤 + Assigner »),
+  y compris pour une nouvelle carte.
 
 Au-delà de **12 valeurs** (seuil commun avec la Galerie et la Liste), ces menus
 ont un champ **Rechercher…** en tête, actif dès l'ouverture : il garde les
@@ -508,7 +522,7 @@ d'un trait. Exception : si seule une des deux colonnes de liens est associée
 dans ⚙, le lien n'est écrit qu'à **Sauvegarder**, comme les autres.
 
 Dans une fiche étroite (sur le côté), les deux listes passent l'une sous
-l'autre. La fenêtre de création propose la même bande, sans la création de
+l'autre. La fiche d'une nouvelle carte propose la même bande, sans la création de
 carte liée : les liens sont écrits avec la carte.
 
 ### Badges sur les cartes et classes de statut

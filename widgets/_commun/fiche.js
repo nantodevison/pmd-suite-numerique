@@ -451,6 +451,8 @@
    *                   une image dans la saisie : le texte reçoit
    *                   « ![image 1](image:Images/Contenu/42) » à l'endroit du
    *                   curseur. Le module ../_commun/images.js affiche ces images.
+   *   options.enSaisie : true pour ouvrir le champ sur « Modifier » (texte à
+   *                   écrire, comme pour une nouvelle carte).
    * Renvoie l'élément à insérer dans la fiche.
    */
   const ONGLETS_MARKDOWN = [
@@ -709,8 +711,16 @@
     });
 
     bloc.append(barre, corps);
-    afficher('apercu');
+    afficher(options.enSaisie ? 'saisie' : 'apercu');
     return bloc;
+  }
+
+  /**
+   * Le texte contient-il la marque d'une image en cours d'enregistrement
+   * (voir insererImage) ? Le sauvegarder maintenant y laisserait la marque.
+   */
+  function imageEnPreparation(texte) {
+    return /⏳\[préparation de l'image \d+…\]/.test(texte || '');
   }
 
   /* ── 3. Titre sur plusieurs lignes ─────────────────────────── */
@@ -1266,10 +1276,14 @@
     appliquer(panneau, dispositionMemorisee());
   }
 
-  /** Ouvre le panneau dans la disposition mémorisée ; la renvoie. */
-  function ouvrir(panneau) {
+  /**
+   * Ouvre le panneau dans la disposition mémorisée ; la renvoie.
+   *   options.disposition : 'cote' ou 'centre' pour l'imposer cette fois-ci,
+   *                         sans changer la disposition mémorisée
+   */
+  function ouvrir(panneau, options = {}) {
     panneau.classList.add('open');
-    const d = dispositionMemorisee();
+    const d = options.disposition || dispositionMemorisee();
     appliquer(panneau, d);
     return d;
   }
@@ -1282,7 +1296,7 @@
 
   // Seul objet rendu visible au reste de la page.
   window.Fiche = {
-    markdownVersHtml, markdownVersTexte, lienSur, champMarkdown, changerTailleImage,
+    markdownVersHtml, markdownVersTexte, lienSur, champMarkdown, imageEnPreparation, changerTailleImage,
     estNotepad, notepadVersMarkdown,
     menuChoix, menuDate, menuRecherche, fermerMenu, champTitre, dessinerAttributs,
     installer, ouvrir, fermer, disposition, SEUIL_RECHERCHE,
