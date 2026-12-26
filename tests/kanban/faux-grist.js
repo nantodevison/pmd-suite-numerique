@@ -21,7 +21,9 @@
    Ce qu'un scénario peut changer :
      - FAUX_GRIST.donnees : contenu des tables visées (ajouter un EPIC…) ;
      - FAUX_GRIST.meta : structure du document (ajouter une colonne…) ;
-     - FAUX_GRIST.structureIllisible = true : la lecture de la structure échoue.
+     - FAUX_GRIST.structureIllisible = true : la lecture de la structure échoue ;
+     - FAUX_GRIST.tablesIllisibles = ['Projets2'] : la lecture de ces tables échoue ;
+     - FAUX_GRIST.delaiLecture = 300 : chaque lecture dure 300 ms (#369).
    La table « Images » (images collées, #330) vient de ../_commun/faux-images.js.
 
    ⚠️ Dépôt public : uniquement des données INVENTÉES (personnes, EPICs…).
@@ -106,6 +108,7 @@
   // avecImages : table « Images » et sa lecture REST, ajoutées par
   // ../_commun/faux-images.js (#330)
   window.FAUX_GRIST = { records, donnees, meta, actions: [], options: {}, lectures: [], structureIllisible: false,
+    tablesIllisibles: [], delaiLecture: 0,
     avecImages: true };
   window.grist = {
     ready() {},
@@ -123,6 +126,9 @@
       getDocName: async () => 'docTest',
       fetchTable: async (t) => {
         window.FAUX_GRIST.lectures.push(t);
+        const { delaiLecture, tablesIllisibles } = window.FAUX_GRIST;
+        if (delaiLecture) await new Promise(r => setTimeout(r, delaiLecture));
+        if (tablesIllisibles.includes(t)) throw new Error('accès refusé (simulé)');
         if (t.startsWith('_grist_') && window.FAUX_GRIST.structureIllisible) throw new Error('accès refusé (simulé)');
         const table = meta[t] || donnees[t] || tableBrute[t];
         if (!table) throw new Error('table ' + t);
