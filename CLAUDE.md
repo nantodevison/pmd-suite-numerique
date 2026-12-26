@@ -55,7 +55,7 @@ Tout ajout de widget, et tout changement de portée, de projet ou de statut, se 
 ## Synchronisation Docs → Grist (`python/`)
 
 ```powershell
-python -m venv .venv; .venv\Scripts\activate; pip install -r requirements.txt
+py -m venv .venv; .venv\Scripts\activate; pip install -r requirements.txt
 python python/sync.py 'https://docs.numerique.gouv.fr/docs/<uuid>/'   # ou l'UUID seul
 ```
 
@@ -78,7 +78,9 @@ Les widgets `parcours-doc`, `questions` et `echanges` servaient la plateforme de
 
 ## Feuille de route
 <!-- Lu par les compétences etat-des-lieux et cloture-session -->
-Claude lit et écrit les tâches avec `python "%USERPROFILE%\.claude\outils\taches.py"` (`config`, `lire`, `voir --id N`, `epics`, `creer`, `modifier` ; `--simulation` pour ne rien écrire), **y compris hors de ces deux compétences** : il n'y a pas de connecteur Grist, la clé `GRIST_API_KEY` est dans le `.env`.
+Claude lit et écrit les tâches avec `py "%USERPROFILE%\.claude\outils\taches.py"` (`config`, `lire`, `voir --id N`, `epics`, `creer`, `modifier` ; `--simulation` pour ne rien écrire), **y compris hors de ces deux compétences** : il n'y a pas de connecteur Grist, la clé `GRIST_API_KEY` est dans le `.env`.
+
+`py` est le lanceur Python de Windows ; `python` seul n'est sûr que dans un venv activé. À vérifier sur chaque poste : `py --version` doit répondre (3.13.3 sur le poste vérifié le 2026-12-26).
 
 source: grist                      # grist | fichier | aucune
 serveur: https://grist.numerique.gouv.fr
