@@ -139,8 +139,9 @@ porte (un projet sans document) est quand même proposée, grisée.
 - **🔍 Rechercher** : règle commune avec le Kanban et la Galerie : tous les
   mots tapés, dans n'importe quel ordre, accents et majuscules ignorés, dans
   toutes les colonnes de la table (noms des références compris) ; `#12`
-  retrouve la ligne n° 12. Elle se cumule avec les filtres et n'est
-  enregistrée nulle part.
+  retrouve la ligne n° 12. Elle porte sur toutes les lignes reçues de Grist
+  (#350) : celles que la vue masque apparaissent en pointillés, avec la
+  raison. Elle n'est enregistrée nulle part.
 
 ## La fiche
 

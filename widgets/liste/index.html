@@ -146,6 +146,8 @@ body { overflow-y: auto; }
   flex: 1 1 0; min-width: 3em; color: var(--text-muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* Raison « Hors de la vue (…) » (#350, filtres.css) : à la suite des pastilles */
+.element-pastilles .hors-vue-raison { margin-top: 0; align-self: center; }
 .element-pastilles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 40vw; }
 /* ✏️ : au-dessus du calque du titre, plus discret que la ligne elle-même */
 .element-details {
@@ -245,6 +247,8 @@ body { overflow-y: auto; }
   </section>
 
   <!-- Contenu dessiné par liste.js : la liste, ou un message -->
+  <!-- Bilan d'une recherche (#350), écrit par ../_commun/filtres.js -->
+  <p id="bilan-recherche" class="bilan-recherche" role="status" hidden></p>
   <main id="contenu"></main>
 
   <!-- La fiche : sur le côté ou au centre (bouton ⤢ / ⇥, voir ../_commun/fiche.js) -->
@@ -283,7 +287,8 @@ body { overflow-y: auto; }
         <li><strong>＋ Nouveau</strong> : ajoute une ligne. Dans une vue filtrée sur un projet, ce projet
           est déjà rempli.</li>
         <li><strong>🔍 Rechercher</strong> : garde les lignes qui contiennent tous les mots tapés,
-          accents et majuscules ignorés ; <strong>#12</strong> retrouve la ligne n° 12.</li>
+          accents et majuscules ignorés ; <strong>#12</strong> retrouve la ligne n° 12.
+          Elle porte sur toutes les lignes : celles que la vue masque apparaissent en pointillés, avec la raison.</li>
         <li><strong>🔽 Filtres</strong> : ne garder que certaines lignes (un projet, un type…), sur
           n'importe quelle colonne Choix ou Référence de la table.</li>
         <li><strong>⇅ Trier</strong> : ranger selon une ou plusieurs colonnes ; sans tri choisi, les

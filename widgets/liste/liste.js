@@ -237,7 +237,9 @@ function colonnesPastilles() {
  *   - filtres (../_commun/filtres.js) : tous les filtres (« et ») ; dans un
  *     filtre, une seule des valeurs cochées suffit (« ou ») ;
  *   - recherche (../_commun/recherche.js) : tous les mots, dans toutes les
- *     colonnes, accents ignorés ; « #12 » cherche la ligne n° 12 ;
+ *     colonnes, accents ignorés ; « #12 » cherche la ligne n° 12. Elle porte
+ *     sur toutes les lignes, même hors de la vue (#350) : construireElement
+ *     signale celles-ci en pointillés ;
  *   - tri (../_commun/tri.js) : majuscules et accents ignorés, « 2 » avant
  *     « 10 », valeurs vides à la fin.
  * Le titre sert toujours de dernier critère : sans tri choisi, la liste est
@@ -246,11 +248,21 @@ function colonnesPastilles() {
 function lignesVisibles() {
   const titre = col('Titre');
   const visibles = ETAT.lignes.filter(l =>
-    ETAT.filtres.every(f => Filtres.ligneRespecte(l, f)) && Recherche.ligneCorrespond(l, ETAT.recherche));
+    rechercheActive() ? Recherche.ligneCorrespond(l, ETAT.recherche) : dansLaVue(l));
   const criteres = [...ETAT.tri, { col: titre, sens: 'asc' }];
   // Type et choix déclarés de chaque colonne du tri (ordre des choix de Grist…)
   const infos = Object.fromEntries(criteres.map(c => [c.col, info(c.col)]));
   return visibles.sort((a, b) => Tri.comparerLignes(a, b, criteres, infos));
+}
+
+/** La ligne respecte-t-elle tous les filtres de la vue ? */
+function dansLaVue(ligne) {
+  return ETAT.filtres.every(f => Filtres.ligneRespecte(ligne, f));
+}
+
+/** L'utilisateur a-t-il tapé quelque chose dans 🔍 ? */
+function rechercheActive() {
+  return ETAT.recherche.trim() !== '';
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -275,9 +287,17 @@ function afficher() {
   }
   const visibles = lignesVisibles();
   majCompte(visibles.length);
+  Filtres.dessinerBilanRecherche(document.getElementById('bilan-recherche'), {
+    active:   rechercheActive(),
+    trouvees: visibles.length,
+    hors:     visibles.filter(l => !dansLaVue(l)).length,
+    vue:      AFFICHAGE.vues.active().nom,
+    nom:      'ligne',
+  });
   if (!visibles.length) {
     afficherMessage(!ETAT.lignes.length ? 'Aucune ligne à afficher.'
-      : 'Aucune ligne ne correspond aux filtres ou à la recherche.');
+      : rechercheActive() ? 'Aucune ligne ne correspond à la recherche.'
+      : 'Aucune ligne ne correspond aux filtres de la vue.');
     return;
   }
   const liste = document.createElement('section');
@@ -387,6 +407,10 @@ function construireElement(ligne) {
   const pastilles = document.createElement('div');
   pastilles.className = 'element-pastilles';
   colonnesPastilles().forEach(colId => pastilles.append(...Pastilles.creer(info(colId), ligne[colId])));
+  // Ligne trouvée par la recherche mais masquée par la vue (#350)
+  if (rechercheActive()) {
+    Filtres.marquerHorsVue(el, Filtres.colonnesQuiMasquent(ligne, ETAT.filtres, (colId) => info(colId).libelle), pastilles);
+  }
 
   const details = document.createElement('button');
   details.type = 'button';
@@ -606,7 +630,7 @@ async function enregistrerReglages() {
 // Barre des vues, filtres, tri et « Gérer la vue » (module commun)
 AFFICHAGE.construire({
   redessiner: afficher,
-  compter:    () => ({ affichees: ETAT.lignes ? lignesVisibles().length : 0,
+  compter:    () => ({ affichees: ETAT.lignes ? ETAT.lignes.filter(dansLaVue).length : 0,
                        total: ETAT.lignes ? ETAT.lignes.length : 0 }),
   // « ＋ Ajouter un critère » propose d'abord une colonne de pastilles, puis le titre
   preferees:  () => [...colonnesPastilles(), col('Titre')].filter(Boolean),

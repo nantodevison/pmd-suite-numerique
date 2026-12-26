@@ -102,16 +102,26 @@ Banc.lancer(async () => {
   ok('vue partagée active, ses cartes', VUES.active()?.nom === 'Priorisées' && cartes() === '1,2', cartes());
   ok('message : « Enregistrer » dans Grist', $('#toast').textContent.includes('Enregistrer'), $('#toast').textContent);
 
-  // ── Filtres et recherche se cumulent ──
+  // ── La recherche dépasse la vue (#350) ──
+  const bilan = () => $('#bilan-recherche');
+  ok('sans recherche : pas de bilan', bilan().hidden && !$('.hors-vue'));
   const recherche = $('#recherche');
   recherche.value = 'documentation';
   recherche.dispatchEvent(new Event('input'));
-  ok('filtre + recherche : la carte 1', cartes() === '1' && $('#compte').textContent === '1 / 4', cartes());
+  ok('carte de la vue : trouvée, sans marque', cartes() === '1' && $('#compte').textContent === '1 / 4' && !$('.carte.hors-vue'), cartes());
+  ok('bilan : « 1 carte trouvée »', bilan().textContent === '🔍 1 carte trouvée', bilan().textContent);
   recherche.value = 'archiver';
   recherche.dispatchEvent(new Event('input'));
-  ok('aucune carte : message « filtres ou recherche »', ($('#grille .message')?.textContent || '').includes('aux filtres ou à la recherche'));
+  ok('carte hors de la vue : trouvée, en pointillés', cartes() === '3' && $('.carte').classList.contains('hors-vue'), cartes());
+  ok('… avec la raison', $('.hors-vue-raison')?.textContent === 'Hors de la vue (Priorité)', $('.hors-vue-raison')?.textContent);
+  ok('bilan : hors de la vue « Priorisées »', bilan().textContent === '🔍 1 carte trouvée, hors de la vue « Priorisées »', bilan().textContent);
+  recherche.value = 'introuvable';
+  recherche.dispatchEvent(new Event('input'));
+  ok('rien trouvé : message et bilan', ($('#grille .message')?.textContent || '').includes('à la recherche')
+    && bilan().textContent === '🔍 Aucune carte trouvée', bilan().textContent);
   recherche.value = '';
   recherche.dispatchEvent(new Event('input'));
+  ok('recherche vidée : la vue revient, sans marque', cartes() === '1,2' && bilan().hidden && !$('.hors-vue'), cartes());
 
   // ── Gérer la vue : retirer le filtre puis Annuler ──
   AFFICHAGE.ui.ouvrirFenetre('filtres');

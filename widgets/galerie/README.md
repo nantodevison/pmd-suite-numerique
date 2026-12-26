@@ -194,7 +194,7 @@ la place manque), « ＋ Vue », « 🔽 Filtres », « ⇅ Trier » et « ▤ R
   référence ; « ✓ oui » puis « ✗ non » pour une case), « ⚠️ invalide » et
   « (vide) » à la fin ; seules les zones non vides s'affichent. Une carte à
   plusieurs valeurs figure dans chacune de ses zones. Dans une zone, les
-  cartes suivent le tri de la vue ; filtres et recherche s'appliquent avant.
+  cartes suivent le tri de la vue. Pendant une recherche, toutes les zones sont dépliées.
   Un clic sur l'en-tête d'une zone (▾ / ▸, valeur, nombre de cartes) la
   replie : ce choix est retenu par le navigateur, pour chaque vue, et ne
   modifie pas la vue.
@@ -205,7 +205,9 @@ la place manque), « ＋ Vue », « 🔽 Filtres », « ⇅ Trier » et « ▤ R
 - **« Gérer la vue »** (⋯ › Gérer, « 🔽 Filtres », « ⇅ Trier » ou
   « ▤ Regrouper ») : nom, filtres, tri et regroupement ; 💾 enregistre,
   Annuler rétablit la vue telle qu'elle était.
-- La recherche 🔍 s'ajoute aux filtres de la vue ; elle n'est jamais enregistrée.
+- La recherche 🔍 porte sur toutes les cartes reçues de Grist (#350) : celles que la
+  vue masque apparaissent en pointillés, avec la raison (« Hors de la vue
+  (Projet) »). Elle n'est jamais enregistrée.
 - Le navigateur retient la vue active, les vues perso, les attributs
   affichés, les zones repliées et la taille des cartes, par document, par
   table et par **nom de Galerie** (voir ci-dessous). Deux Galeries sur la

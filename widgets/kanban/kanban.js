@@ -1003,12 +1003,9 @@ function majFenetreVue() {
 /** Nombre de cartes à l'écran, et sur l'ensemble du projet, dans les colonnes de la vue. */
 function compterCartes() {
   const colonnes = vueCourante().preferredOrder;
-  const dansLaVue = (r) => !colonnes.length
-    || colonnes.includes(String(getField(r, 'statut') ?? 'Sans statut'));
-  return {
-    affichees: getFilteredRecords().filter(dansLaVue).length,
-    total: recordsDuProjet().filter(dansLaVue).length,
-  };
+  const cartes = recordsDuProjet().filter(r => !colonnes.length || colonnes.includes(statutDe(r)));
+  // La recherche ne compte pas : elle dépasse la vue (#350)
+  return { affichees: cartes.filter(r => !raisonsHorsVue(r).length).length, total: cartes.length };
 }
 
 /* ── Mode d'emploi (#214) ───────────────────────────────────────
@@ -1528,17 +1525,43 @@ function changerTri() {
   renderBoard();
 }
 
-/* Cartes affichées : celles du projet qui respectent les filtres et la recherche */
+/** Statut affiché d'une carte (« Sans statut » si la cellule est vide). */
+function statutDe(record) {
+  return String(getField(record, 'statut') ?? 'Sans statut');
+}
+
+/* Cartes affichées, toujours prises dans le projet choisi :
+   - sans recherche, celles qui respectent tous les filtres de la vue ;
+   - pendant une recherche (#209), toutes celles qui correspondent, même hors
+     de la vue (#350) : buildCard les signale en pointillés. */
 function getFilteredRecords() {
-  return STATE.records.filter(r => {
-    // ✅ Projet du Kanban : on ne garde que les cartes du projet choisi
-    if (!estDuProjet(r)) return false;
+  const cartes = recordsDuProjet();
+  return rechercheActive()
+    ? cartes.filter(r => Recherche.ligneCorrespond(r, STATE.recherche))
+    : cartes.filter(r => STATE.filters.every(f => carteRespecte(r, f)));
+}
 
-    // Filtres de la vue (ou ajoutés par l'utilisateur) : tous doivent être respectés
-    if (!STATE.filters.every(f => carteRespecte(r, f))) return false;
+/**
+ * Pourquoi la vue active masque-t-elle cette carte ? Libellés des colonnes en
+ * cause, [] si elle est dans la vue : ses filtres, puis le statut si la vue
+ * n'affiche pas sa colonne (▦ Colonnes).
+ */
+function raisonsHorsVue(record) {
+  const raisons = Filtres.colonnesQuiMasquent(record, STATE.filters, libelleColonne, remplacerMoi);
+  const colonnes = vueCourante().preferredOrder;
+  const statut = libelleColonne(STATE.mapping.statut);
+  if (colonnes.length && !colonnes.includes(statutDe(record)) && !raisons.includes(statut)) raisons.push(statut);
+  return raisons;
+}
 
-    // Recherche (#209) : dans toutes les colonnes de la carte, et #numéro
-    return Recherche.ligneCorrespond(r, STATE.recherche);
+/** Au-dessus du tableau : « 🔍 5 cartes trouvées, dont 3 hors de la vue « … » » (#350). */
+function majBilanRecherche() {
+  const cartes = rechercheActive() ? getFilteredRecords() : [];
+  Filtres.dessinerBilanRecherche(document.getElementById('bilan-recherche'), {
+    active:   rechercheActive(),
+    trouvees: cartes.length,
+    hors:     cartes.filter(r => raisonsHorsVue(r).length).length,
+    vue:      vueCourante().label,
   });
 }
 
@@ -1575,6 +1598,7 @@ function renderBoard() {
   renderVueTabs();
   majBarreProjet();
   majAvisProjet();
+  majBilanRecherche();
   majBoutonMoi();
   majFenetreVue();
 
@@ -1618,8 +1642,9 @@ function renderBoard() {
   filteredRecords.forEach(r => {
     const s = String(getField(r, 'statut') ?? 'Sans statut');
     if (!groups[s]) {
-      // Statut hors de la liste autorisée pour une vue restreinte → on l'ignore
-      if (hasPreferredOrder) return;
+      // Statut hors de la liste autorisée pour une vue restreinte → on l'ignore,
+      // sauf pendant une recherche : sa colonne s'ajoute, le temps de la recherche (#350)
+      if (hasPreferredOrder && !rechercheActive()) return;
       groups[s] = [];
     }
     groups[s].push(r);
@@ -1648,7 +1673,8 @@ function renderBoard() {
   });
 
   if (board.children.length === 0) {
-    const aide = (filtreMoiActif() && !STATE.moi)
+    const aide = rechercheActive() ? 'Aucune carte du projet ne correspond à la recherche.'
+      : (filtreMoiActif() && !STATE.moi)
       ? 'Le filtre « 👤 Moi » ne retient aucune carte tant que vous n\'avez pas indiqué qui vous êtes : cliquez sur « 👤 Qui suis-je ? », en haut à droite.'
       : 'Aucune carte ne correspond aux filtres actifs.';
     board.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p>Aucun résultat</p><p class="empty-hint">${aide}</p></div>`;
@@ -1729,7 +1755,7 @@ function remplirAide() {
         <li><strong>👤 Qui suis-je ?</strong> (en haut à droite) : indiquez votre nom, une fois (rien à enregistrer). Le filtre sur la colonne « Assigné à » propose alors <strong>👤 Moi</strong>, qui montre vos propres cartes ; dans une vue partagée, il montre à chacun les siennes.</li>
         <li><strong>🔽 Filtres</strong>, <strong>⇅ Trier</strong> et <strong>▦ Colonnes</strong> : ces boutons résument la vue et ouvrent <strong>Gérer la vue</strong>, qui règle son nom, ses filtres (« EPIC est … », « Assigné n'est pas … »), son tri et ses colonnes. <strong>💾 Enregistrer</strong> garde tout, <strong>Annuler</strong> ne change rien. Sur <strong>Toutes les cartes</strong>, 💾 crée une nouvelle vue. Dans le filtre d'une référence, et dans les menus EPIC ou Assigné à de la fiche et de la création, le bouton <strong>Afficher ▾</strong> montre des attributs de chaque valeur (la priorité d'un EPIC…), si la table a une colonne ajoutée « depuis la référence ».</li>
         <li><strong>Tri</strong> : range les cartes de chaque colonne selon n'importe quelle colonne (échéance, priorité, titre, # numéro…), puis selon une deuxième à égalité. Les cartes sans valeur restent en bas.</li>
-        <li><strong>🔍 Rechercher</strong> (en haut) : garde les cartes qui contiennent tous les mots tapés, dans n'importe quelle colonne, sans tenir compte des accents ni des majuscules ; <strong>#203</strong> retrouve une carte par son numéro. La recherche s'ajoute aux filtres et ne s'enregistre nulle part : Échap l'efface.</li>
+        <li><strong>🔍 Rechercher</strong> (en haut) : garde les cartes qui contiennent tous les mots tapés, dans n'importe quelle colonne, sans tenir compte des accents ni des majuscules ; <strong>#203</strong> retrouve une carte par son numéro. Elle porte sur toutes les cartes du projet : celles que la vue masque apparaissent en pointillés, avec la raison. Elle ne s'enregistre nulle part : Échap l'efface.</li>
         <li><strong>Cartes</strong> : glissez une carte dans une autre colonne pour changer son statut ; cliquez dessus pour ouvrir sa fiche. Dans la fiche, la bande <strong>⛔ Bloquée par / ➡️ Bloque</strong> relie la carte à celles qu'elle attend ou qu'elle retient ; dans la description, <strong>Ctrl + V</strong> (ou un glisser-déposer) ajoute une image, rangée dans la table « Images » (voir ⚙ ⑤).</li>
         <li><strong>⚠️ Deux « Enregistrer »</strong> : <strong>💾 Enregistrer</strong> garde les réglages dans la vue ; pour une vue 👥 partagée, le bouton <strong>Enregistrer</strong> de Grist, en haut à droite, l'inscrit ensuite dans le document, pour tous. Sans ce dernier clic, elle est perdue au rechargement de la page, comme les réglages de ⚙. Les vues 🔒 personnelles, les cartes, l'onglet actif et votre nom sont gardés aussitôt.</li>
       </ol>
@@ -1758,7 +1784,10 @@ function getOrderedStatuts(statutList, view) {
 /* ── Colonne DOM ─────────────────────────────────────────────── */
 function buildColumn(statut, cards, palette, totalFiltered, view) {
   const col = document.createElement('div');
-  col.className      = 'column';
+  // Colonne absente de la vue, montrée le temps d'une recherche (#350)
+  const ajoutee = view.preferredOrder.length > 0 && !view.preferredOrder.includes(statut);
+  col.className      = 'column' + (ajoutee ? ' hors-vue' : '');
+  if (ajoutee) col.title = 'Colonne masquée par la vue, affichée le temps de la recherche';
   col.dataset.statut = statut;
   col.style.background   = palette.bg;
   col.style.borderColor  = palette.accent + '60';
@@ -1766,7 +1795,8 @@ function buildColumn(statut, cards, palette, totalFiltered, view) {
   // Header
   const header = document.createElement('div');
   header.className = 'column-header';
-  header.draggable = true;
+  // Pas de déplacement pendant une recherche : les colonnes affichées ne sont pas celles de la vue
+  header.draggable = !rechercheActive();
 
   const pct = totalFiltered > 0 ? Math.round((cards.length / totalFiltered) * 100) : 0;
 
@@ -1895,6 +1925,7 @@ function buildCard(record, palette) {
   footer.appendChild(numero);
 
   card.appendChild(footer);
+  if (rechercheActive()) Filtres.marquerHorsVue(card, raisonsHorsVue(record));   // #350
 
   card.addEventListener('dragstart', onDragStart);
   card.addEventListener('dragend',   onDragEnd);

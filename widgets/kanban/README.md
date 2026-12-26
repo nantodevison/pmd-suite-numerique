@@ -362,10 +362,19 @@ trouve « Sécurité des widgets ».
   et cases à cocher sont ignorés (« 2 » trouverait sinon presque tout).
 - **#numéro** : un mot comme `#203` est cherché dans le numéro affiché en bas
   des cartes, en début de numéro : `#20` trouve #20 et #200 à #209, pas #120.
-- **Passagère** : la recherche s'ajoute aux filtres de la vue, mais n'est
+- **Dans tout le projet** (#350) : une vue affiche un ensemble de cartes, la
+  recherche retrouve une carte où qu'elle soit. Une carte que la vue masque
+  apparaît en pointillés, avec la raison (« Hors de la vue (EPIC) ») ; si la
+  vue n'affiche pas la colonne de son statut, cette colonne s'ajoute le temps
+  de la recherche. Une ligne au-dessus du tableau fait le compte : « 5 cartes
+  trouvées, dont 3 hors de la vue « Mes tâches » ». Une carte écartée par un
+  filtre de Grist ou par « Sélectionner par » n'arrive pas au widget : la
+  recherche ne peut pas la trouver.
+- **Passagère** : la recherche ne change pas la vue et n'est
   enregistrée nulle part (« Enregistrer » de Grist ne s'allume pas). Elle reste
   quand on change d'onglet ; **Échap** (dans le champ) ou la croix du champ
-  l'efface. Pendant une recherche, les colonnes vides sont masquées.
+  l'efface. Pendant une recherche, les colonnes vides sont
+  masquées et les colonnes ne se déplacent pas.
 - La même règle (tous les mots, accents ignorés) sert aux recherches des
   panneaux (filtre, équipe projet, Qui suis-je ?, liens Bloque / Bloquée
   par) et à la Galerie : elle est écrite une seule fois, dans

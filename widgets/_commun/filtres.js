@@ -428,6 +428,55 @@
     zone.hidden = !preremplies.length && !masqueePar.length;
   }
 
+  /* ── 2 ter. Recherche au-delà de la vue (#350) ─────────────────
+     Une vue affiche un ensemble de cartes ; la recherche 🔍, elle, retrouve
+     une carte où qu'elle soit. Elle cherche donc dans toutes les cartes, et
+     celles que la vue masque sont affichées avec les autres, en pointillés,
+     avec la raison. Commun au Kanban, à la Galerie et à la Liste. */
+
+  /**
+   * Libellés des colonnes dont les filtres écartent `ligne` (ex. ['EPIC']),
+   * ou [] si elle est dans la vue.
+   * @param {(colId: string) => string} libelleDe - libellé affiché d'une colonne
+   */
+  function colonnesQuiMasquent(ligne, filtres, libelleDe, remplacer = (v) => v) {
+    const masquent = (filtres || []).filter(f => !ligneRespecte(ligne, f, remplacer));
+    // « Chef de projet ou Contributeurs » pour un filtre sur plusieurs colonnes (#281)
+    return [...new Set(masquent.map(f => colonnesDe(f).map(libelleDe).join(' ou ')))];
+  }
+
+  /**
+   * Signale qu'une carte trouvée est hors de la vue : pointillés, et la raison
+   * en petit (« Hors de la vue (EPIC) »). Ne fait rien si `raisons` est vide.
+   * @param {HTMLElement} [zone] - où écrire la raison (par défaut, en bas de l'élément)
+   */
+  function marquerHorsVue(element, raisons, zone = element) {
+    if (!raisons.length) return;
+    element.classList.add('hors-vue');
+    zone.append(el('span', { className: 'hors-vue-raison', textContent: `${HORS_VUE} (${raisons.join(', ')})` }));
+  }
+
+  /**
+   * Écrit dans `zone` le bilan d'une recherche : « 🔍 5 cartes trouvées, dont
+   * 3 hors de la vue « Mes tâches » ». Zone masquée sans recherche.
+   * @param {{ active: boolean, trouvees: number, hors: number, vue: string, nom?: string }} bilan
+   *   nom : ce qu'on cherche, au singulier et au féminin (« carte », « ligne »)
+   */
+  function dessinerBilanRecherche(zone, { active, trouvees, hors, vue, nom = 'carte' }) {
+    zone.hidden = !active;
+    let texte = '';
+    if (active) {
+      const s = trouvees > 1 ? 's' : '';
+      texte = trouvees ? `🔍 ${trouvees} ${nom}${s} trouvée${s}` : `🔍 Aucune ${nom} trouvée`;
+      if (hors) {
+        const combien = hors < trouvees ? `dont ${hors} ` : trouvees > 1 ? 'toutes ' : '';
+        texte += `, ${combien}hors de la vue « ${vue} »`;
+      }
+    }
+    // textContent : le nom de la vue est saisi par l'utilisateur
+    zone.textContent = texte;
+  }
+
   /* ── 3. Le panneau des filtres (interface) ─────────────────── */
 
   /** Petit raccourci : crée un élément HTML avec ses propriétés (jamais de innerHTML). */
@@ -854,6 +903,7 @@
     valeursCellule, colonnesDe, natureColonne, ligneRespecte, valeursProposees, valeursAbsentes, copier, signature,
     texteAttribut, morceauxParValeur, texteMorceaux, memoireAttributs,
     valeursAPreremplir, valeurDansLaVue, filtresNonRespectes, rangerSelonVue, dessinerAvisVue, HORS_VUE,
+    colonnesQuiMasquent, marquerHorsVue, dessinerBilanRecherche,
     creerPanneau,
   };
 })();

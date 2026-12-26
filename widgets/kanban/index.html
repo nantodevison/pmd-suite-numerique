@@ -547,7 +547,7 @@ textarea.edit-control { resize: vertical; min-height: 90px; line-height: 1.5; }
       <button id="btn-config" class="btn-icon" title="Configurer">⚙</button>
     </div>
     <div class="toolbar-right">
-      <!-- Recherche passagère (#209) : s'ajoute aux filtres, jamais enregistrée -->
+      <!-- Recherche passagère (#209) : dans tout le projet, même hors de la vue (#350), jamais enregistrée -->
       <input type="search" id="recherche" class="recherche" placeholder="🔍 Rechercher… ou #numéro"
              title="Tous les mots, dans n'importe quelle colonne (accents ignorés) ; #203 : carte n° 203" autocomplete="off" />
       <!-- « Qui suis-je ? » (#202) : nom de la personne, retenu par le navigateur -->
@@ -590,6 +590,8 @@ textarea.edit-control { resize: vertical; min-height: 90px; line-height: 1.5; }
          une liaison « Sélectionner par » sur un autre projet ; texte écrit
          par kanban.js (majAvisProjet) -->
     <p id="avis-projet" class="avis-projet" hidden></p>
+    <!-- Bilan d'une recherche (#350), écrit par ../_commun/filtres.js -->
+    <p id="bilan-recherche" class="bilan-recherche" role="status" hidden></p>
     <div id="board" class="board">
       <div class="empty-state">
         <div class="empty-icon">📌</div>
