@@ -60,6 +60,14 @@ const STATE = {
   // Vrai une fois les vues lues à l'ouverture (voir grist.onOptions)
   optionsChargees: false,
 
+  // Vrai quand le tableau peut être dessiné sans se tromper : vues, projets et
+  // identité lus (#369). Avant, on affiche « Chargement… » : sans la liste des
+  // projets, on montrerait les cartes de TOUS les projets.
+  pret: false,
+  vuesLues: false,
+  // Vrai si la liste des projets n'a pas pu être lue (voir assurerReferences)
+  projetIllisible: false,
+
   drag: { cardId: null, fromStatut: null, placeholder: null },
   colDrag: { statut: null },
 
@@ -302,14 +310,32 @@ grist.onOptions(async (options) => {
     // Vues partagées (options du widget), puis vues perso de ce navigateur
     VUES.charger(options && options.vues, options && options.activeView);
     chargerFiltresDeLaVue();
+    STATE.vuesLues = true;
   }
-  renderBoard();
-  // Les noms des projets et des EPICs sont nécessaires pour filtrer les cartes :
-  // on les charge, puis on redessine le tableau.
-  // L'identité (« Qui suis-je ? ») se relit ensuite : elle dépend de la table des personnes.
-  assurerReferences().then(chargerColonnesFiltrables).then(chargerMoi).then(renderBoard)
-    .then(ouvrirAideSiPremiereVisite);
+  renderBoard();   // « Chargement… » à l'ouverture (#369), le tableau ensuite
+  await chargerPuisDessiner();
+  if (STATE.pret) ouvrirAideSiPremiereVisite();
 });
+
+/**
+ * Lit les noms des projets et des EPICs, nécessaires pour filtrer les cartes,
+ * puis l'identité (« Qui suis-je ? », qui dépend de la table des personnes),
+ * et dessine le tableau. Sert à l'ouverture et au bouton « Réessayer ».
+ */
+async function chargerPuisDessiner() {
+  try {
+    await assurerReferences();
+    await chargerColonnesFiltrables();
+    await chargerMoi();
+  } catch (err) {
+    // On dessine quand même : mieux vaut un tableau incomplet que « Chargement… » sans fin
+    console.error('Kanban – chargement incomplet :', err);
+  }
+  // onOptions peut être rappelé pendant que le premier appel attend encore
+  // les vues : dans ce cas, c'est le premier appel qui dessinera.
+  if (STATE.vuesLues) STATE.pret = true;
+  renderBoard();
+}
 
 /* ══════════════════════════════════════════════════════════════
    2. CONFIG
@@ -1139,10 +1165,17 @@ function deplacerColonne(index, sens) {
 /* ✅ Projet du Kanban : une carte appartient-elle au projet choisi ?
    Grist envoie le NOM affiché du projet de la carte : on le compare au nom
    du projet choisi. Si aucun projet n'est choisi (ou pas de colonne Projet),
-   toutes les cartes sont gardées. */
+   toutes les cartes sont gardées. Si la liste des projets est illisible, aucune
+   ne l'est : on ne montre pas les cartes d'autres projets (#369). */
 function estDuProjet(record) {
+  if (projetInconnu()) return false;
   if (!STATE.projetKanban || !STATE.mapping.projet || !REFS.projet) return true;
   return String(getField(record, 'projet') ?? '') === nomAffiche('projet', STATE.projetKanban);
+}
+
+/** Un projet est choisi dans ⚙, mais la liste des projets n'a pas pu être lue (#369). */
+function projetInconnu() {
+  return Boolean(STATE.projetKanban && STATE.mapping.projet && STATE.projetIllisible);
 }
 
 /** Les cartes du projet du Kanban (toutes, si aucun projet n'est choisi). */
@@ -1533,6 +1566,11 @@ function changerRecherche(texte) {
 
 function renderBoard() {
   const board = document.getElementById('board');
+  // Ouverture : ni cartes ni onglets tant que le projet et la vue ne sont pas connus (#369)
+  if (!STATE.pret) {
+    board.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div><p>Chargement…</p></div>`;
+    return;
+  }
   renderFilterChips();
   renderVueTabs();
   majBarreProjet();
@@ -1542,6 +1580,11 @@ function renderBoard() {
 
   if (!STATE.mapping.titre || !STATE.mapping.statut) {
     board.innerHTML = `<div class="empty-state"><div class="empty-icon">⚙️</div><p>Configuration requise</p><p class="empty-hint">Cliquez sur ⚙ pour associer les colonnes.</p></div>`;
+    return;
+  }
+  if (projetInconnu()) {
+    board.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><p>Projet impossible à lire</p><p class="empty-hint">La liste des projets n'a pas pu être lue dans Grist : les cartes sont masquées pour ne pas mélanger les projets.</p><button id="projet-reessayer" class="btn-primary">Réessayer</button></div>`;
+    document.getElementById('projet-reessayer').addEventListener('click', chargerPuisDessiner);
     return;
   }
   if (STATE.records.length === 0) {
@@ -2698,38 +2741,47 @@ function onColumnDrop(e) {
 
 /**
  * (Re)lit la structure du document, puis REFS pour les champs EPIC, Assigné à et Projet.
+ * Les anciennes références restent en place pendant la lecture, et si elle
+ * échoue : vidées, le tableau ne saurait plus filtrer par projet et montrerait
+ * les cartes de tous les projets (#369).
  * @param {Object} [doc] - structure déjà lue (structureAJour, #234) : pas de nouvelle lecture
  */
 async function assurerReferences(doc = null) {
   await _tableNamePret; // le nom réel de la table doit être connu
-  REFS.epic = REFS.assigne = REFS.projet = null;
+  let lu = doc;
   try {
-    DOC = doc || await Colonnes.lireDocument();
+    lu = lu || await Colonnes.lireDocument();
   } catch (err) {
-    // En cas d'échec, le widget garde le comportement de la version d'origine
-    DOC = null;
     console.error('Kanban – lecture de la structure du document impossible:', err);
-    return;
+    lu = DOC;   // la dernière structure connue
+    if (!lu) { STATE.projetIllisible = true; return; }   // jamais lue : rien à relire
   }
+  // Préparées à part, puis mises en place toutes ensemble, plus bas
+  const nouvelles = { epic: null, assigne: null, projet: null };
+  let projetIllisible = false;
   for (const key of ['epic', 'assigne', 'projet']) {
     const col = STATE.mapping[key];
     if (!col) continue;
     try {
-      REFS[key] = await Colonnes.lireReference(DOC, getTableName(), col);
+      const ref = await Colonnes.lireReference(lu, getTableName(), col);
+      if (ref) nouvelles[key] = { ...ref, colonne: col };
     } catch (err) {
       console.error(`Kanban – lecture de la référence « ${col} » impossible:`, err);
+      // On garde l'ancienne, si elle concerne toujours la même colonne
+      if (REFS[key] && REFS[key].colonne === col) nouvelles[key] = REFS[key];
+      else if (key === 'projet') projetIllisible = true;
     }
   }
 
   // ✅ Projet du Kanban : pour chaque EPIC, retenir le numéro de son projet,
   // en cherchant dans la table des EPICs la colonne qui vise la table des projets.
   // La table des EPICs, déjà lue pour REFS.epic, n'est pas relue (lireLignes).
-  if (REFS.epic && REFS.projet) {
+  if (nouvelles.epic && nouvelles.projet) {
     try {
-      const colProjet = DOC.colonneQuiVise(REFS.epic.tableVisee, REFS.projet.tableVisee);
+      const colProjet = lu.colonneQuiVise(nouvelles.epic.tableVisee, nouvelles.projet.tableVisee);
       if (colProjet) {
-        const lignes = await Colonnes.lireLignes(DOC, REFS.epic.tableVisee);
-        REFS.epic.options.forEach(o => {
+        const lignes = await Colonnes.lireLignes(lu, nouvelles.epic.tableVisee);
+        nouvelles.epic.options.forEach(o => {
           const i = lignes.id.indexOf(o.id);
           o.projetId = i !== -1 ? lignes[colProjet][i] : 0;
         });
@@ -2738,6 +2790,10 @@ async function assurerReferences(doc = null) {
       console.error('Kanban – lien EPIC → projet introuvable:', err);
     }
   }
+
+  DOC = lu;
+  Object.assign(REFS, nouvelles);
+  STATE.projetIllisible = projetIllisible;
 }
 
 /**

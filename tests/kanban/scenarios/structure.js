@@ -128,8 +128,10 @@ Banc.lancer(async () => {
   FAUX_GRIST.structureIllisible = true;
   await assurerReferences();
   await chargerColonnesFiltrables();
-  ok('échec : aucune référence', REFS.epic === null && REFS.assigne === null && REFS.projet === null);
-  ok('échec : ni tri ni filtres par colonne', STATE.colonnesTriables.length === 0 && STATE.colonnesFiltrables.length === 0);
+  // Depuis #369, les dernières références connues restent : sans elles, les
+  // cartes de tous les projets s'afficheraient
+  ok('échec : dernières références gardées', nomAffiche('epic', 2) === 'Préparer la démonstration' && nomAffiche('projet', 15) === 'Kanban');
+  ok('échec : tri et filtres par colonne gardés', STATE.colonnesTriables.length > 0 && STATE.colonnesFiltrables.length > 0);
   renderBoard();
   ok('échec : les cartes restent affichées', Banc.cartes().length === 4, Banc.cartes().join());
   FAUX_GRIST.structureIllisible = false;
