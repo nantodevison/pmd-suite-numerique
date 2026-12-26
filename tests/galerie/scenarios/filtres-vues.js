@@ -18,10 +18,7 @@ Banc.lancer(async () => {
   // ── Mise en place ──
   ok('toutes les colonnes demandées à Grist (includeColumns)', FAUX_GRIST.optionsRecords?.includeColumns === 'normal',
     JSON.stringify(FAUX_GRIST.optionsRecords));
-  // (sur un widget étroit, le sélecteur ▾ remplace les onglets : voir plus bas)
-  ok('barre : « Toutes les cartes » (ou le sélecteur), « ＋ Vue », « 🔽 Filtres »',
-    (selecteur() ? selecteur().querySelector('.vue-selecteur-nom').textContent === 'Toutes les cartes'
-                 : onglets().join('|') === 'Toutes les cartes')
+  ok('barre sans aucune vue : pas d\'onglet, « ＋ Vue », « 🔽 Filtres »', onglets().length === 0
     && $('#view-tabs #vue-ajouter') && $('#resumes-vue').firstElementChild?.textContent === '🔽 Filtres', onglets().join('|'));
   const filtrables = ETAT.colonnesFiltrables.map(c => c.label).join('|');
   ok('colonnes filtrables : Choix et Références de la table, par libellé', filtrables === 'Priorité|Projet|Rédacteurs|Tâches|Thèmes|Version|Voir aussi', filtrables);
@@ -58,7 +55,7 @@ Banc.lancer(async () => {
   ok('compteur de la fenêtre « 1 carte sur 4 »', $('#fv-compteur').textContent === '1 carte sur 4', $('#fv-compteur').textContent);
   ok('fenêtre marquée modifiée', dialogue().classList.contains('modifiee'));
 
-  // ── 💾 depuis « Toutes les cartes » : nouvelle vue perso ──
+  // ── 💾 sans vue active : nouvelle vue perso ──
   $('#fv-nom').value = 'Vitrine';
   AFFICHAGE.ui.enregistrerFenetre();
   await attendre(50);
@@ -68,16 +65,17 @@ Banc.lancer(async () => {
     JSON.stringify(vueVitrine));
   ok('vue perso retenue par le navigateur', (localStorage.getItem('galerie.vuesPerso.doc-invente.EPICs') || '').includes('Vitrine'));
   ok('vue perso : rien d\'écrit dans le document', !FAUX_GRIST.options.vues);
-  ok('onglets : « Toutes les cartes », « 🔒 Vitrine » (ou sélecteur sur « 🔒 Vitrine » si la place manque)', selecteur()
+  ok('onglets : « 🔒 Vitrine » (ou sélecteur sur « 🔒 Vitrine » si la place manque)', selecteur()
     ? selecteur().querySelector('.vue-selecteur-nom').textContent === '🔒 Vitrine'
-    : onglets().join('|') === 'Toutes les cartes|🔒 Vitrine', onglets().join('|'));
+    : onglets().join('|') === '🔒 Vitrine', onglets().join('|'));
   ok('« 🔽 1 filtre »', $('#filtres-bouton').textContent === '🔽 1 filtre', $('#filtres-bouton').textContent);
 
   // ── Changer de vue ──
-  allerSur(0);
+  AFFICHAGE.ui.afficher(Vues.DEFAUT);
   await attendre(50);
-  ok('« Toutes les cartes » : quatre cartes, aucun filtre', cartes() === '1,2,3,4' && ETAT.filtres.length === 0);
-  allerSur(1);
+  ok('sans vue active : écran de choix, aucun filtre', !!$('#grille .choix-vue') && cartes() === '' && ETAT.filtres.length === 0);
+  ok('sélecteur (widget étroit) : « Choisir une vue »', !selecteur() || selecteur().querySelector('.vue-selecteur-nom').textContent === 'Choisir une vue');
+  allerSur(0);
   await attendre(50);
   ok('retour sur « Vitrine » : ses filtres rechargés', cartes() === '3', cartes());
   ok('vue active retenue par le navigateur', localStorage.getItem('galerie.vueActive.doc-invente.EPICs') === vueVitrine.id);

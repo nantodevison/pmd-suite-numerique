@@ -1,6 +1,6 @@
 /* ══════════════════════════════════════════════════════════════
    KANBAN GRIST — kanban.js v4
-   • Vue « Toutes les cartes », puis les vues enregistrées (#196, #214)
+   • Vues enregistrées (#196, #214) ; sans vue active, écran « Choisissez une vue » (#350)
    • Mode d'emploi derrière le bouton « ? », ouvert à la première visite (#214)
    • Filtres combinables sur les colonnes Choix et Référence (#195), avec
      les attributs de la référence affichables dans le panneau (#223)
@@ -161,8 +161,7 @@ function getPrioRank(val) {
    mêmes qu'avant #231 : personne ne perd ses vues perso), son contexte (le
    projet du Kanban) et le champ propre à ses vues : `colonnes`, la liste
    ordonnée des statuts affichés, ou null pour tous les statuts présents.
-   « Toutes les cartes » (VUE_DEFAUT) est fabriquée par le registre : sans
-   filtre ni tri, toujours là, jamais enregistrée, elle ne se modifie pas. */
+   VUE_DEFAUT est l'état « sans vue » (#350) : ni filtre ni tri, pas d'onglet. */
 const VUES = Vues.creer({
   cle: (nom) => cleMemoire(nom),
   contexte: () => STATE.projetKanban,
@@ -302,7 +301,7 @@ grist.onOptions(async (options) => {
     STATE.optionsChargees = true;
     // Onglet d'ouverture (#202) : celui mémorisé par ce navigateur, sinon
     // l'ancien réglage commun du document (options.activeView, qui n'est plus
-    // écrit), sinon « Toutes les cartes ». Une vue supprimée entre-temps, ou un ancien
+    // écrit), sinon aucun. Une vue supprimée entre-temps, ou un ancien
     // onglet codé en dur (taches, standardiser, lineariser, retirés en #197),
     // est ignorée. La clé de mémoire dépend du document et de la table : on
     // attend de les connaître.
@@ -509,7 +508,7 @@ async function saveConfig() {
   await chargerMoi();        // … et avec elle la table des personnes
   await chargerLiens();      // … et les colonnes de liens (badges ⛔ / ➡️)
   // Les vues personnelles sont propres au projet : on relit celles du projet choisi
-  if (VUES.relirePerso()) chargerFiltresDeLaVue();   // vue active disparue : « Toutes les cartes »
+  if (VUES.relirePerso()) chargerFiltresDeLaVue();   // vue active disparue
   renderBoard();
   // Rien n'est encore dans le document : les options du widget n'y sont
   // gardées qu'après « Enregistrer » de Grist (même message que les autres widgets, #249)
@@ -719,7 +718,7 @@ function vueDuProjet(vue) {
   return VUES.visible(vue);
 }
 
-/** La vue visible d'identifiant `id` (« Toutes les cartes » comprise), ou undefined. */
+/** La vue visible d'identifiant `id` (ou l'état « sans vue »), ou undefined. */
 function vueEnregistree(id) {
   return VUES.trouver(id);
 }
@@ -921,7 +920,6 @@ function creerInterfaceVues() {
       return { colonnes: colonnes.length ? [...colonnes] : null };
     },
     decrireContenu:   'les filtres, le tri et les colonnes',
-    aideDefaut:       'Toutes les cartes du projet',
     onglets: [
       { id: 'tri',      libelle: 'Tri',      contenu: section('fv-tri') },
       { id: 'colonnes', libelle: 'Colonnes', contenu: section('fv-colonnes') },
@@ -936,7 +934,7 @@ function creerInterfaceVues() {
   fenetreVue = UI_VUES.fenetre;
 }
 
-/** « Toutes les cartes », puis les vues partagées et les personnelles, par ordre alphabétique dans chaque groupe. */
+/** Les vues partagées puis les personnelles, par ordre alphabétique dans chaque groupe. */
 function vuesRangees() {
   return VUES.rangees();
 }
@@ -1615,6 +1613,8 @@ function renderBoard() {
     board.innerHTML = `<div class="empty-state"><div class="empty-icon">📌</div><p>Aucune donnée</p></div>`;
     return;
   }
+  // Des vues, mais aucune active : on demande laquelle afficher (#350)
+  if (!rechercheActive() && UI_VUES && UI_VUES.dessinerChoix(board)) return;
 
   const view = vueCourante();
   const filteredRecords = getFilteredRecords();
@@ -1629,11 +1629,11 @@ function renderBoard() {
     // ✨ Vue restreinte : uniquement les colonnes de preferredOrder
     view.preferredOrder.forEach(s => allStatuts.add(s));
   } else {
-    // Vue sans liste de colonnes : on collecte tous les statuts présents
-    STATE.records.forEach(r => {
-      const s = getField(r, 'statut') ?? 'Sans statut';
-      allStatuts.add(String(s));
-    });
+    // Pas de liste de colonnes : les statuts des cartes du projet (#350). Projet
+    // encore sans carte : ceux de toutes les cartes, sinon il n'y aurait aucune
+    // colonne, donc aucun bouton « Ajouter une carte ».
+    const duProjet = recordsDuProjet();
+    (duProjet.length ? duProjet : STATE.records).forEach(r => allStatuts.add(statutDe(r)));
   }
 
   // Grouper
@@ -1733,7 +1733,7 @@ function majBarreProjet() {
  * Texte fixe (aucune donnée de Grist), d'où l'usage d'innerHTML.
  */
 function remplirAide() {
-  const premiere = vuesRangees().length === 1;   // seulement « Toutes les cartes »
+  const premiere = vuesRangees().length === 0;
   // Bouton « Mes tâches » (#202) : seulement si « Assigné à » est une référence
   const mesTaches = (STATE.mapping.assigne && REFS.assigne)
     ? `<button id="aide-mes-taches" class="btn-primary">👤 ${vueMesTaches() ? 'Ouvrir' : 'Créer'} ma vue Mes tâches</button>`
@@ -1742,8 +1742,8 @@ function remplirAide() {
     <div class="aide">
       <h2>Bienvenue dans le Kanban</h2>
       <p class="aide-intro">Les cartes s'affichent dans des <strong>vues</strong>, chacune avec ses filtres,
-        son tri et ses colonnes. <strong>Toutes les cartes</strong> montre tout le projet ; créez vos vues
-        pour retrouver d'un clic ce qui vous intéresse.</p>
+        son tri et ses colonnes. Tant qu'il n'y a aucune vue, tout le projet est
+        affiché ; créez vos vues pour retrouver d'un clic ce qui vous intéresse.</p>
       <div class="aide-boutons">
         ${mesTaches}
         <button id="aide-creer" class="${mesTaches ? 'btn-ghost' : 'btn-primary'}">＋ ${premiere ? 'Créer ma première vue' : 'Créer une vue'}</button>
@@ -1753,7 +1753,7 @@ function remplirAide() {
         <li><strong>Lier le Kanban à une Page</strong> (« Sélectionner par » de Grist) : c'est toujours le projet choisi dans ⚙ qui commande. La liaison ne fait que réduire les cartes envoyées au Kanban ; si elle désigne un autre projet, le Kanban reste vide. Pour suivre un autre projet, ajoutez un autre Kanban.</li>
         <li><strong>＋ Vue</strong> : crée une vue à partir de l'affichage actuel, <strong>🔒 pour vous</strong> (par défaut : gardée aussitôt dans votre navigateur) ou <strong>👥 pour tous</strong> (puis cliquez sur <strong>Enregistrer</strong> de Grist pour la garder). Le menu <strong>⋯</strong> de l'onglet actif permet de la renommer, de la supprimer, ou de copier une vue partagée en vue perso pour l'adapter sans gêner les autres.</li>
         <li><strong>👤 Qui suis-je ?</strong> (en haut à droite) : indiquez votre nom, une fois (rien à enregistrer). Le filtre sur la colonne « Assigné à » propose alors <strong>👤 Moi</strong>, qui montre vos propres cartes ; dans une vue partagée, il montre à chacun les siennes.</li>
-        <li><strong>🔽 Filtres</strong>, <strong>⇅ Trier</strong> et <strong>▦ Colonnes</strong> : ces boutons résument la vue et ouvrent <strong>Gérer la vue</strong>, qui règle son nom, ses filtres (« EPIC est … », « Assigné n'est pas … »), son tri et ses colonnes. <strong>💾 Enregistrer</strong> garde tout, <strong>Annuler</strong> ne change rien. Sur <strong>Toutes les cartes</strong>, 💾 crée une nouvelle vue. Dans le filtre d'une référence, et dans les menus EPIC ou Assigné à de la fiche et de la création, le bouton <strong>Afficher ▾</strong> montre des attributs de chaque valeur (la priorité d'un EPIC…), si la table a une colonne ajoutée « depuis la référence ».</li>
+        <li><strong>🔽 Filtres</strong>, <strong>⇅ Trier</strong> et <strong>▦ Colonnes</strong> : ces boutons résument la vue et ouvrent <strong>Gérer la vue</strong>, qui règle son nom, ses filtres (« EPIC est … », « Assigné n'est pas … »), son tri et ses colonnes. <strong>💾 Enregistrer</strong> garde tout, <strong>Annuler</strong> ne change rien. Sans vue active, 💾 en crée une nouvelle. Dans le filtre d'une référence, et dans les menus EPIC ou Assigné à de la fiche et de la création, le bouton <strong>Afficher ▾</strong> montre des attributs de chaque valeur (la priorité d'un EPIC…), si la table a une colonne ajoutée « depuis la référence ».</li>
         <li><strong>Tri</strong> : range les cartes de chaque colonne selon n'importe quelle colonne (échéance, priorité, titre, # numéro…), puis selon une deuxième à égalité. Les cartes sans valeur restent en bas.</li>
         <li><strong>🔍 Rechercher</strong> (en haut) : garde les cartes qui contiennent tous les mots tapés, dans n'importe quelle colonne, sans tenir compte des accents ni des majuscules ; <strong>#203</strong> retrouve une carte par son numéro. Elle porte sur toutes les cartes du projet : celles que la vue masque apparaissent en pointillés, avec la raison. Elle ne s'enregistre nulle part : Échap l'efface.</li>
         <li><strong>Cartes</strong> : glissez une carte dans une autre colonne pour changer son statut ; cliquez dessus pour ouvrir sa fiche. Dans la fiche, la bande <strong>⛔ Bloquée par / ➡️ Bloque</strong> relie la carte à celles qu'elle attend ou qu'elle retient ; dans la description, <strong>Ctrl + V</strong> (ou un glisser-déposer) ajoute une image, rangée dans la table « Images » (voir ⚙ ⑤).</li>

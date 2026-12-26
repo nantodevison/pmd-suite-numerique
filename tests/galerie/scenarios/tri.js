@@ -91,7 +91,7 @@ Banc.lancer(async () => {
   ok('tri enregistré dans la vue', vue && JSON.stringify(vue.tri) === '[{"col":"Projet","sens":"desc"}]', JSON.stringify(vue?.tri));
   AFFICHAGE.ui.afficher(Vues.DEFAUT);
   await attendre(50);
-  ok('« Toutes les cartes » : pas de tri, ordre de Grist', ETAT.tri.length === 0 && cartes() === '1,2,3,4', cartes());
+  ok('sans vue active : pas de tri, écran de choix', ETAT.tri.length === 0 && !!$('.choix-vue'), cartes());
   ok('bouton revenu à « ⇅ Trier »', $('#tri-bouton').textContent === '⇅ Trier', $('#tri-bouton').textContent);
   AFFICHAGE.ui.afficher(vue.id);
   await attendre(50);

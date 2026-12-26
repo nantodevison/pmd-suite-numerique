@@ -6,11 +6,11 @@ Banc.lancer(async () => {
 
   await Banc.demarrer();
 
-  // ── Vue par défaut ──
-  ok('vue active au départ : « Toutes les cartes »', STATE.activeView === DEFAUT);
+  // ── Sans aucune vue ──
+  ok('aucune vue active au départ', STATE.activeView === DEFAUT);
   ok('les 4 cartes du projet sont affichées', Banc.cartes().length === 4, Banc.cartes().join(','));
 
-  // ── Créer une vue partagée depuis « Toutes les cartes » ──
+  // ── Créer une vue partagée, sans vue active ──
   ouvrirFenetreVue('filtres');
   STATE.filters.push({ col: 'statut', op: 'est', valeurs: [aFaire] });
   renderBoard();
@@ -31,7 +31,7 @@ Banc.lancer(async () => {
 
   // ── Changer de vue ──
   switchView(DEFAUT);
-  ok('retour à « Toutes les cartes » : 4 cartes, aucun filtre', Banc.cartes().length === 4 && STATE.filters.length === 0);
+  ok('sans vue active : écran de choix, aucun filtre', !!$('.choix-vue') && Banc.cartes().length === 0 && STATE.filters.length === 0);
   switchView(partagee.id);
   ok('retour à la vue : ses filtres reviennent', Banc.cartes().join(',') === '1,4', Banc.cartes().join(','));
 
@@ -75,7 +75,7 @@ Banc.lancer(async () => {
 
   // ── Supprimer la vue perso ──
   supprimerVue();
-  ok('vue perso supprimée, retour à « Toutes les cartes »', !STATE.vues.includes(perso) && STATE.activeView === DEFAUT);
+  ok('vue perso supprimée, plus de vue active', !STATE.vues.includes(perso) && STATE.activeView === DEFAUT);
   const memoireApres = Object.keys(localStorage).filter(k => k.startsWith('kanban.vuesPerso.')).map(k => localStorage.getItem(k)).join('');
   ok('vue perso retirée de la mémoire du navigateur', !memoireApres.includes('"Perso"'));
   ok('vue partagée toujours là', STATE.vues.includes(partagee));

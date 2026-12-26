@@ -78,7 +78,7 @@ Banc.lancer(async () => {
 
   // ── On repart de zéro sous le nouveau nom ──
   ok('vue perso de l\'ancien nom absente, vue partagée gardée', nomsVues() === 'Équipe', nomsVues());
-  ok('vue active : « Toutes les cartes »', VUES.activeId() === Vues.DEFAUT, VUES.activeId());
+  ok('aucune vue active : écran de choix', VUES.activeId() === Vues.DEFAUT && !!$('.choix-vue'), VUES.activeId());
   ok('taille : moyenne par défaut', $('#grille').dataset.taille === 'moyenne', $('#grille').dataset.taille);
   ok('modèle inchangé (rien écrit d\'autre que le nom et le modèle)', FAUX_GRIST.options.modele === '');
   ok('l\'ancienne mémoire n\'est pas effacée', (localStorage.getItem(ANCIENNE('vuesPerso')) || '').includes('Vitrine')

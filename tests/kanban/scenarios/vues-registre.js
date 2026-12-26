@@ -35,7 +35,7 @@ Banc.lancer(async () => {
   ok('vue active : celle retenue par le navigateur passe avant', R.activeId() === 'm1', R.activeId());
   localStorage.setItem('banc.vueActive', 'p2');
   R.charger(partagees);
-  ok('vue d\'un autre projet retenue : « Toutes les cartes »', R.activeId() === Vues.DEFAUT, R.activeId());
+  ok('vue d\'un autre projet retenue : aucune vue active', R.activeId() === Vues.DEFAUT, R.activeId());
   R.charger('pas une liste');
   ok('options illisibles : aucune vue partagée, sans planter', R.toutes().map(v => v.id).join() === 'm1');
   R.charger(partagees);
@@ -43,12 +43,12 @@ Banc.lancer(async () => {
   // ── Contexte ──
   ok('vue d\'un autre projet : introuvable', R.trouver('p2') === undefined);
   ok('… mais gardée dans le registre', R.toutes().some(v => v.id === 'p2'));
-  ok('« Toutes les cartes » : fixe, avec les champs du widget',
-    R.trouver(Vues.DEFAUT)?.defaut === true && R.trouver(Vues.DEFAUT).colonnes === null && R.trouver(Vues.DEFAUT).nom === 'Toutes les cartes');
-  ok('rangées : défaut, partagées de A à Z, puis perso',
-    R.rangees().map(v => v.id).join() === 'defaut,p3,p1,m1', R.rangees().map(v => v.id).join());
+  ok('état « sans vue » : avec les champs du widget',
+    R.trouver(Vues.DEFAUT)?.defaut === true && R.trouver(Vues.DEFAUT).colonnes === null && R.trouver(Vues.DEFAUT).filtres.length === 0);
+  ok('rangées : partagées de A à Z, puis perso',
+    R.rangees().map(v => v.id).join() === 'p3,p1,m1', R.rangees().map(v => v.id).join());
   ctx = null;
-  ok('sans contexte : toutes les partagées visibles', R.rangees().map(v => v.id).join() === 'defaut,p3,p2,p1,m1', R.rangees().map(v => v.id).join());
+  ok('sans contexte : toutes les partagées visibles', R.rangees().map(v => v.id).join() === 'p3,p2,p1,m1', R.rangees().map(v => v.id).join());
   ctx = 15;
 
   // ── Construire et ajouter ──
@@ -74,13 +74,13 @@ Banc.lancer(async () => {
   R.renommer(perso, 'À moi seul');
   ok('renommer : mémorisé', localStorage.getItem('banc.vuesPerso').includes('À moi seul'));
   R.supprimer(perso);
-  ok('supprimer la vue active : « Toutes les cartes »', R.activeId() === Vues.DEFAUT && !R.toutes().includes(perso));
+  ok('supprimer la vue active : plus de vue active', R.activeId() === Vues.DEFAUT && !R.toutes().includes(perso));
   ok('supprimer : retirée de la mémoire', !localStorage.getItem('banc.vuesPerso').includes('À moi'));
   R.activer('p1');
   R.supprimer(nouvelle);
   ok('supprimer une autre vue : la vue active ne change pas', R.activeId() === 'p1');
   R.activer('p2');
-  ok('activer une vue invisible : « Toutes les cartes »', R.activeId() === Vues.DEFAUT);
+  ok('activer une vue invisible : aucune vue active', R.activeId() === Vues.DEFAUT);
 
   // ── Autre contexte : vues perso relues ──
   localStorage.setItem('banc2.vuesPerso', JSON.stringify([{ id: 'm9', nom: 'Ailleurs', filtres: [], tri: [] }]));
@@ -118,7 +118,7 @@ Banc.lancer(async () => {
   // Vues proposées (onglets ou liste ▾, selon la largeur)
   const onglets = vuesRangees().map(v => (v.perso ? '🔒 ' : '') + v.nom);
   ok('vues proposées : partagée du projet et perso, pas celle du projet 7',
-    onglets.join('|') === 'Toutes les cartes|Partagée|🔒 Ma vue', onglets.join('|'));
+    onglets.join('|') === 'Partagée|🔒 Ma vue', onglets.join('|'));
   switchView('vue-part1');
   ok('changer de vue : retenu sous la même clé', localStorage.getItem(cleKanban('vueActive')) === 'vue-part1');
   renommerVue('Partagée bis');

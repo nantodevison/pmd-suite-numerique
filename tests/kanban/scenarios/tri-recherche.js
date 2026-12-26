@@ -36,7 +36,7 @@ Banc.lancer(async () => {
   const triee = STATE.vues.find(v => v.nom === 'Triée');
   ok('tri enregistré dans la vue', triee && JSON.stringify(triee.tri) === '[{"col":"Nom","sens":"desc"}]', JSON.stringify(triee?.tri));
   switchView(DEFAUT);
-  ok('« Toutes les cartes » : pas de tri', STATE.tri.length === 0 && Banc.cartes(aFaire).join(',') === '1,4');
+  ok('sans vue active : pas de tri, écran de choix', STATE.tri.length === 0 && !!Banc.$('.choix-vue'));
 
   // ── Recherche ──
   ok('« fichiers » : la carte #3', await chercher('fichiers') === '3');
@@ -48,5 +48,7 @@ Banc.lancer(async () => {
   ok('nom d\'une personne assignée : « durand »', await chercher('durand') === '1');
   ok('nom d\'un EPIC : « démonstration »', await chercher('démonstration') === '2');
   ok('colonne masquée dans le widget (qui__Equipe) : « terrain »', await chercher('terrain') === '1');
-  ok('recherche vidée : les 4 cartes', (await chercher('')).split(',').length === 4);
+  ok('recherche vidée : l\'écran de choix revient', await chercher('') === '' && !!Banc.$('.choix-vue'));
+  switchView(triee.id);
+  ok('vue choisie : les 4 cartes', Banc.cartes().length === 4);
 });

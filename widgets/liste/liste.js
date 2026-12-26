@@ -75,6 +75,7 @@ const ETAT = {
   // clés de mémoire du navigateur (voir cleMemoire)
   nomListe:  '',
   optionsChargees: false,   // vues lues à l'ouverture seulement (voir onOptions)
+  vuesLues:  false,  // … et prêtes : avant, « Chargement… » (#350)
   recherche: '',     // texte saisi dans la recherche (jamais enregistré)
   selection: null,   // numéro de la ligne sélectionnée dans Grist
   // Fiche affichée : état du moteur commun, en lecture seule (section 4)
@@ -99,7 +100,6 @@ const AFFICHAGE = BarreVues.creer({
   cle: cleMemoire,
   info: (colId) => info(colId),
   prevenir: (message, duree) => Messages.toast(message, duree),
-  nomDefaut: 'Toutes les lignes',
 });
 
 /* ══════════════════════════════════════════════════════════════
@@ -182,6 +182,7 @@ grist.onOptions(async (options) => {
   await _identitePrete;           // les clés de mémoire en dépendent
   AFFICHAGE.vues.charger(options && options.vues);
   AFFICHAGE.appliquerVue();
+  ETAT.vuesLues = true;
   afficher();
 });
 
@@ -273,6 +274,8 @@ const contenu = () => document.getElementById('contenu');
 
 /** Dessine la liste, ou un message s'il n'y a rien à afficher. */
 function afficher() {
+  // Vue pas encore connue : montrer toutes les lignes un instant dérouterait (#350)
+  if (!ETAT.vuesLues) { afficherMessage('Chargement…'); return; }
   AFFICHAGE.majBarre();   // onglets des vues, étiquettes des filtres
   if (ETAT.lignes === null) return;   // Grist n'a encore rien envoyé
   majTitre();
@@ -294,6 +297,8 @@ function afficher() {
     vue:      AFFICHAGE.vues.active().nom,
     nom:      'ligne',
   });
+  // Des vues, mais aucune active : on demande laquelle afficher (#350)
+  if (!rechercheActive() && AFFICHAGE.ui && AFFICHAGE.ui.dessinerChoix(contenu())) return;
   if (!visibles.length) {
     afficherMessage(!ETAT.lignes.length ? 'Aucune ligne à afficher.'
       : rechercheActive() ? 'Aucune ligne ne correspond à la recherche.'
@@ -637,7 +642,6 @@ AFFICHAGE.construire({
   texteVide:  'Aucun tri choisi : les lignes sont rangées par titre.',
   aide:       'Les lignes sans valeur restent en bas ; à égalité, le titre départage.',
   bulleVide:  'Trier les lignes (par défaut : par titre)',
-  aideDefaut: 'Toutes les lignes que Grist envoie à la Liste',
 });
 
 document.getElementById('recherche').addEventListener('input', (e) => {

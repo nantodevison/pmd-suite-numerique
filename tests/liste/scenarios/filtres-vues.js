@@ -16,8 +16,8 @@ Banc.lancer(async () => {
   const valeur = (texte) => $$('#filtre-valeurs .filtre-valeur').find(v => v.querySelector('.filtre-valeur-nom')?.textContent === texte);
 
   // ── 1. Mise en place ──
-  ok('barre des vues : « Toutes les lignes », « ＋ Vue », « 🔽 Filtres », « ⇅ Trier »',
-    vueAffichee() === 'Toutes les lignes' && $('#view-tabs #vue-ajouter')
+  ok('barre sans aucune vue : pas d\'onglet, « ＋ Vue », « 🔽 Filtres », « ⇅ Trier »',
+    vueAffichee() === '' && $('#view-tabs #vue-ajouter')
     && $('#resumes-vue').firstElementChild?.textContent === '🔽 Filtres' && $('#tri-bouton').textContent === '⇅ Trier', vueAffichee());
   ok('barre des vues visible sous la barre du haut', $('#barre-vues').getBoundingClientRect().top >= $('.barre').getBoundingClientRect().bottom - 1);
   const ligne6 = ETAT.lignes.find(l => l.id === 6);
@@ -57,7 +57,7 @@ Banc.lancer(async () => {
   // ── 4. Valeurs possibles sans ligne (#302) : « Observatoire » proposé à 0 ──
   AFFICHAGE.ui.afficher(Vues.DEFAUT);
   await attendre(50);
-  ok('« Toutes les lignes » : sept lignes, aucun filtre', ids() === '7,4,3,1,6,2,5' && ETAT.filtres.length === 0, ids());
+  ok('sans vue active : écran de choix, aucun filtre', !!$('#contenu .choix-vue') && ETAT.filtres.length === 0, ids());
   AFFICHAGE.ui.ouvrirFenetre('filtres');
   $('#filtre-ajouter').click();
   colonne.value = 'Projets';
@@ -144,8 +144,8 @@ Banc.lancer(async () => {
   ok('nouvelles clés : la vue perso « Validés » n\'est plus proposée',
     !AFFICHAGE.vues.toutes().some(v => v.nom === 'Validés'));
   ok('… la vue partagée reste', AFFICHAGE.vues.toutes().some(v => v.nom === 'En service'));
-  ok('… et l\'on revient sur « Toutes les lignes » : sept lignes, par titre',
-    AFFICHAGE.vues.activeId() === Vues.DEFAUT && ids() === '7,4,3,1,6,2,5', ids());
+  ok('… et plus de vue active : écran de choix',
+    AFFICHAGE.vues.activeId() === Vues.DEFAUT && !!$('#contenu .choix-vue'), ids());
   ETAT.filtres = [{ col: 'Type', op: 'est', valeurs: ['Thématique'] }];
   afficher();
   $('#vue-ajouter').click();

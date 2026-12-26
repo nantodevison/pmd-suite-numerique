@@ -49,9 +49,10 @@ Banc.lancer(async () => {
   const onglets = () => [...zoneVues.querySelectorAll('.vue-enregistree')].map(o => o.textContent.replace('⋯', '').trim());
 
   // ── Barre ──
-  ok('mini : « Toutes les cartes » seule, puis « ＋ Vue »', onglets().join('|') === 'Toutes les cartes' && dans('#vue-ajouter'), onglets().join('|'));
+  ok('mini : aucune vue, aucun onglet, « ＋ Vue »', onglets().length === 0 && dans('#vue-ajouter'), onglets().join('|'));
   ok('mini : « 🔽 Filtres » en tête des résumés', zoneResumes.firstElementChild?.textContent === '🔽 Filtres');
-  ok('mini : bulle d\'aide de « Toutes les cartes » par défaut', zoneVues.querySelector('.vue-enregistree').title === 'Toutes les cartes');
+  const zoneChoix = document.createElement('div');
+  ok('mini : aucune vue : pas d\'écran de choix', UI.dessinerChoix(zoneChoix) === false && !zoneChoix.children.length);
 
   // ── Créer une vue partagée par « ＋ Vue » ──
   etat.filtres = [{ col: 'P', op: 'est', valeurs: ['a'] }];
@@ -69,7 +70,7 @@ Banc.lancer(async () => {
   ok('mini : écrite comme vue partagée', journal.ecrites.at(-1)?.some(v => v.nom === 'Les a'));
   ok('mini : le widget a appliqué la vue et redessiné', journal.appliquees > 0 && journal.redessins > 0);
   ok('mini : message de création', journal.messages.some(m => m.includes('« Les a » créée')), journal.messages.join(' / '));
-  ok('mini : onglet actif avec ⋯', onglets().join('|') === 'Toutes les cartes|Les a' && zoneVues.querySelector('.active .vue-menu-btn'), onglets().join('|'));
+  ok('mini : onglet actif avec ⋯', onglets().join('|') === 'Les a' && zoneVues.querySelector('.active .vue-menu-btn'), onglets().join('|'));
   ok('mini : « 🔽 1 filtre »', zoneResumes.firstElementChild.textContent === '🔽 1 filtre', zoneResumes.firstElementChild.textContent);
 
   // ── Fenêtre : photographie, Annuler ──
@@ -93,11 +94,14 @@ Banc.lancer(async () => {
   ok('mini : 💾 écrit nom et tri dans la vue', lesA.nom === 'Les a, triées' && lesA.tri[0]?.sens === 'desc');
   ok('mini : fenêtre fermée, rien restauré', !dialogue.open && journal.restaurees.length === 1);
 
-  // ── Depuis « Toutes les cartes » : 💾 crée une vue perso ──
+  // ── Sans vue active : 💾 crée une vue perso ──
   UI.afficher(Vues.DEFAUT);
-  ok('mini : retour à « Toutes les cartes », sans filtre', R.activeId() === Vues.DEFAUT && etat.filtres.length === 0);
+  ok('mini : sans vue active, sans filtre', R.activeId() === Vues.DEFAUT && etat.filtres.length === 0);
+  ok('mini : écran de choix, avec la vue et ses filtres', UI.dessinerChoix(zoneChoix) === true
+    && zoneChoix.querySelector('.choix-vue-nom').textContent === 'Les a, triées' && zoneChoix.querySelector('.choix-vue-detail').textContent === 'P : a',
+    zoneChoix.textContent);
   UI.ouvrirFenetre();
-  ok('mini : « Toutes les cartes » : bouton « comme nouvelle vue »',
+  ok('mini : sans vue active : bouton « comme nouvelle vue »',
     dialogue.querySelector('.fenetre-pied .btn-primary').textContent === '💾 Enregistrer comme nouvelle vue');
   etat.filtres = [{ col: 'P', op: 'est', valeurs: ['b'] }];
   dialogue.querySelector('#fv-nom').value = 'Les b';
@@ -114,16 +118,15 @@ Banc.lancer(async () => {
   menu.querySelector('#vue-menu-supprimer').click();
   ok('mini : premier clic : confirmation demandée', R.toutes().includes(lesB) && /confirmer/.test(menu.querySelector('#vue-menu-supprimer').textContent));
   menu.querySelector('#vue-menu-supprimer').click();
-  ok('mini : second clic : vue supprimée, « Toutes les cartes »', !R.toutes().includes(lesB) && R.activeId() === Vues.DEFAUT);
+  ok('mini : second clic : vue supprimée, plus de vue active', !R.toutes().includes(lesB) && R.activeId() === Vues.DEFAUT);
 
   // ── Le Kanban n'a pas été touché ──
-  ok('Kanban : toujours sur « Toutes les cartes », ses 4 cartes', STATE.activeView === DEFAUT && Banc.cartes().length === 4);
+  ok('Kanban : toujours sans vue, ses 4 cartes', STATE.activeView === DEFAUT && Banc.cartes().length === 4);
   ok('Kanban : aucune vue créée par le mini-widget', STATE.vues.length === 0);
 
   // ── Dans le Kanban : construit par le module ──
   ok('Kanban : barre construite par vues.js', $('#view-tabs #vues-enregistrees') && $('#view-tabs #vue-ajouter')
     && $('#resumes-vue').firstElementChild.id === 'filtres-bouton');
-  ok('Kanban : bulle d\'aide propre au Kanban', $('#vues-enregistrees .vue-enregistree').title === 'Toutes les cartes du projet');
   ouvrirFenetreVue();
   const libelles = [...fenetreVue.element.querySelectorAll('.fenetre-onglet')].map(b => b.textContent.replace(/[✓⚠️ℹ️]/gu, '').trim());
   ok('Kanban : onglets Vue, Filtres, puis Tri et Colonnes du Kanban',

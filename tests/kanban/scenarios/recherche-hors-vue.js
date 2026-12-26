@@ -56,7 +56,7 @@ Banc.lancer(async () => {
   ok('autre projet : #2 n\'est pas trouvée', trouvees() === '1', trouvees());
   changerRecherche('');
 
-  // ── « Toutes les cartes » : jamais de carte hors de la vue ──
+  // ── Sans vue active : la recherche marche depuis l'écran de choix, rien « hors de la vue » ──
   switchView(DEFAUT);
   changerRecherche('#3');
   ok('sans filtre : trouvée, sans pointillés', trouvees() === '3' && !$('.hors-vue') && bilan().textContent === '🔍 1 carte trouvée', bilan().textContent);

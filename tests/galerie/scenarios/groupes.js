@@ -76,7 +76,7 @@ Banc.lancer(async () => {
   ETAT.filtres = [];
   ETAT.tri = [];
 
-  // ── 💾 depuis « Toutes les cartes » : nouvelle vue regroupée ──
+  // ── 💾 sans vue active : nouvelle vue regroupée ──
   $('#fv-nom').value = 'Par projet';
   AFFICHAGE.ui.enregistrerFenetre();
   await attendre(50);
@@ -104,7 +104,7 @@ Banc.lancer(async () => {
   // ── Changer de vue ──
   AFFICHAGE.ui.afficher(Vues.DEFAUT);
   await attendre(50);
-  ok('« Toutes les cartes » : pas de zone', $$('#grille .groupe').length === 0 && ETAT.groupe === null);
+  ok('sans vue active : pas de zone', $$('#grille .groupe').length === 0 && ETAT.groupe === null);
   ok('bouton revenu à « ▤ Regrouper »', $('#groupe-bouton').textContent === '▤ Regrouper');
   AFFICHAGE.ui.afficher(vue.id);
   await attendre(50);

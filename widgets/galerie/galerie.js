@@ -70,6 +70,7 @@ const ETAT = {
   colonnesFiltrables: [],
   colonnesGroupables: [],
   optionsChargees: false,   // vues lues à l'ouverture seulement (voir onOptions)
+  vuesLues:        false,   // … et prêtes : avant, « Chargement… » (#350)
   // Table des images collées dans le texte (#330, ../_commun/images.js) :
   // null (rien de réglé : la table « Images » sert d'office), false (« Aucune »
   // choisi dans ⚙) ou { table, colContenu, colSource }
@@ -237,6 +238,7 @@ grist.onOptions(async (options) => {
   await chargerMoi();             // sans effet si la structure n'est pas encore lue
   VUES.charger(options && options.vues);
   appliquerVue();
+  ETAT.vuesLues = true;
   afficherGrille();
 });
 
@@ -409,9 +411,11 @@ function majTitre() {
 }
 
 function afficherGrille() {
+  const grille = document.getElementById('grille');
+  // Vue pas encore connue : montrer toutes les cartes un instant dérouterait (#350)
+  if (!ETAT.vuesLues) { grille.replaceChildren(message('Chargement…')); return; }
   // Barre des vues (onglets, « 🔽 Filtres ») et bas de « Gérer la vue »
   majBarreVues();
-  const grille = document.getElementById('grille');
   grille.innerHTML = '';
   majTitre();
   // Taille des cartes (#237) : la grille la porte, le CSS règle la largeur
@@ -440,6 +444,8 @@ function afficherGrille() {
   });
   document.getElementById('compte').textContent = visibles.length === ETAT.lignes.length
     ? String(ETAT.lignes.length) : `${visibles.length} / ${ETAT.lignes.length}`;
+  // Des vues, mais aucune active : on demande laquelle afficher (#350)
+  if (!rechercheActive() && AFFICHAGE.ui && AFFICHAGE.ui.dessinerChoix(grille)) return;
 
   if (!visibles.length) {
     grille.appendChild(message(!ETAT.lignes.length ? 'Aucune ligne à afficher.'
@@ -1121,7 +1127,6 @@ function creerInterfaceVues() {
     restaurer:        (groupe) => { ETAT.groupe = groupe; },
     modifiee:         (groupe) => ETAT.groupe !== groupe,
     decrireContenu:   'les filtres, le tri et le regroupement',
-    aideDefaut:       'Toutes les lignes que Grist envoie à la Galerie',
   });
 }
 
@@ -1815,7 +1820,7 @@ function nettoyerNomGalerie(nom) {
 /**
  * Le nom de la Galerie a changé (#264) : les clés de mémoire du navigateur
  * aussi. On relit tout sous les nouvelles clés, comme à l'ouverture : vues
- * perso et vue active (à défaut, « Toutes les cartes »), zones repliées,
+ * perso et vue active (à défaut, aucune), zones repliées,
  * taille des cartes ; les attributs affichés se relisent d'eux-mêmes
  * (Filtres.memoireAttributs suit la clé). Rien n'est repris de l'ancien
  * nom : on repart de zéro (choix du 2026-11-19). Les vues 👥 partagées,
