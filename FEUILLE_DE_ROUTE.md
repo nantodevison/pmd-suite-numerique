@@ -8,19 +8,14 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-24 02:00_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-26 02:19_
 
 ### 🖐️ À faire
 - [ ] #349 [Liste] : Ramener le widget Interaction dans Liste (Haute, EPIC « Fusionner `Interactions` dans `Listes` »)
 - [ ] #350 Rendre la vue "toute les cartes" supprimable (Haute, EPIC « Améliorer l'interface du kanban »)
-- [ ] #356 Agrandir la carte lors de sa création (Haute, EPIC « Améliorer l'interface du kanban »)
-- [ ] #357 AJouter les fonctionalité de markdown et image dans la description des cartes Kanban (Haute, EPIC « Améliorer l'interface du kanban »)
 - [ ] #348 Modifier la nature privéee/publique d'une vue (Moyenne, EPIC « Améliorer l'Ux générale »)
 - [ ] #300 Galerie : modifier un objet lié depuis sa fiche de consultation (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #311 AJouter un vue de "causalité" traduisant les bloque et bloqué par (Basse, EPIC « Améliorer l'interface du kanban »)
-
-### ♻️ En cours
-- [ ] #247 Structurer les pages Grist dédiées à Andrea (Moyenne, EPIC « Créer un MVP pour Andrea »)
 
 <!-- fin kanban -->
 
@@ -29,6 +24,7 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 - [ ] Prévenir la personne pilote du MVP des changements de #249 : ⚙ de la Galerie en deux onglets avec « ✓ Appliquer » (puis « Enregistrer » de Grist), « ? » et ⚙ à gauche, titre « 🖼️ Galerie · … », questions « … Les abandonner ? », barre du haut d'Interactions et fiche qui y reste ouverte après « Sauvegarder »
 - [ ] Prévenir la personne pilote du MVP et l'équipe de l'Observatoire des changements du champ Markdown (#278 : onglets « Aperçu / Modifier / ⓘ Markdown », aide-mémoire, souligné `<u>`, fiche centrée du Kanban plus large ; dans la Page, titres hiérarchisés et grande zone de saisie) et de la description courte des Interactions (#280 : modifiable dans la fiche, en gris dans la liste)
 - [ ] Prévenir l'équipe de l'Observatoire des nouveautés du Kanban : recherche dans les menus EPIC / Assigné à au-delà de 12 valeurs (#227), référence en erreur rangée sous « ⚠️ invalide » dans les filtres (#303), couleurs, choix et libellés relus sans recharger la page, au plus toutes les 10 s (#234), saisie gardée si l'on reclique sur la carte ouverte (#335)
+- [ ] Prévenir l'équipe de l'Observatoire de la nouvelle création de carte du Kanban : la fiche elle-même, vide et en grand, avec Markdown et images collées ; « ✓ Créer la carte » (ou Ctrl + Entrée), « Créer et en ajouter une autre » (#356, #357)
 - [ ] Interactions : vérifier dans Grist que la colonne Description reste associée (libellé devenu « Description courte (aide-mémoire) », #280)
 - [ ] Essayer taches.py voir sur un vrai projet Notion (testé sur faux serveur seulement)
 - [ ] MVP (#247) : structurer les pages Grist du MVP avec la Page et les Interactions (par URL) ; la Page peut servir de source « Sélectionner par » pour la Galerie ; passer Page et Interactions « en test » au catalogue une fois branchées ; donner un nom spécifique à chaque Galerie dans ⚙ (#264), y compris sur les pages dupliquées, puis « Enregistrer » ; retirer la pastille `identifiant` des Galeries d'EPICs (doublon du numéro, #244)
@@ -55,9 +51,6 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 <!-- Une ligne par décision : date — décision — raison en quelques mots.
 Au moins les 10 plus récentes, par journées entières ; les plus anciennes
 sont déplacées par la clôture de séance à la fin de DECISIONS.md. -->
-- 2026-12-12 — anciennes décisions archivées dans DECISIONS.md (non lu par l'état des lieux) ; la feuille de route en garde au moins 10, par journées entières, et la clôture fait la bascule — environ 7 000 tokens de moins à chaque état des lieux
-- 2026-12-12 — prénoms réels remplacés par des rôles dans la documentation ; crédit d'auteur du Kanban (README) conservé — dépôt public, attribution voulue
-- 2026-12-12 — widget Liste validé à l'usage : le clic ouvre le lien (la fiche s'il n'y en a pas), ✏️ ouvre la fiche ; passé « en test » au catalogue — essai concluant dans le document réel (#319)
 - 2026-12-13 — #243 (préremplir d'après « Sélectionner par »), #228 (attributs façon Notion) et #200 (filtrer toute colonne) annulées — besoin couvert par le préremplissage d'après les filtres et la recherche 🔍, ou trop lourd pour le gain ; à rouvrir si la demande revient
 - 2026-12-13 — recherche des menus de références ajoutée au menu de choix commun (option `recherche` de Fiche.menuChoix) plutôt que par Fiche.menuRecherche ; seuil commun Fiche.SEUIL_RECHERCHE = 12, repris par edition.js — garder « Afficher ▾ » et les séparateurs, un seul seuil pour tous les widgets (#227)
 - 2026-12-13 — filtres : une cellule en erreur est rangée sous « ⚠️ invalide » (libellé de sa pastille), filtrable, jamais préremplie dans une nouvelle carte — plus de fausses valeurs « E », « InvalidTypedValue »… (#303)
@@ -67,3 +60,6 @@ sont déplacées par la clôture de séance à la fin de DECISIONS.md. -->
 - 2026-12-24 — guides de gestion des droits placés dans une page Grist (widget Page) plutôt que dans Docs : un pour tous, un pour l'administrateur — l'aide est là où les utilisateurs la cherchent (#368)
 - 2026-12-24 — encadrés en couleur : une citation commençant par 💡, ⚠️, ✅ ou ⛔, classe posée par fiche.js, liste blanche inchangée — rien de nouveau à apprendre, et un texte ne peut toujours écrire ni classe ni style (#368)
 - 2026-12-24 — tables d'accès (`Acces`, `Cle_…`) sous des noms génériques dans grist_schema.py — leurs vrais noms désignent des personnes et des projets, et le dépôt est public (#360)
+- 2026-12-26 — la « Nouvelle carte » du Kanban est la fiche elle-même, vide et au centre, et non une fenêtre à part ; « Créer et en ajouter une autre » garde statut, EPIC et personnes — un seul dessin à maintenir, et des cartes souvent créées par 2 ou 3 (#356, #357)
+- 2026-12-26 — moteur de fiche commun au Kanban, à la Galerie et à la Liste (_commun/moteur-fiche.js), chaque widget gardant son dessin ; ce qui diffère passe par des options — mêmes comportements partout, sans « si Kanban… si Galerie… » dans le code commun
+- 2026-12-26 — association des colonnes du Kanban laissée dans ⚙, pas de passage au panneau de Grist — aucun cas concret de pastille ou de contexte manquant
