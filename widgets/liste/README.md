@@ -5,14 +5,14 @@ description courte en gris, pastilles. Un **clic ouvre le lien** de la ligne
 dans un nouvel onglet ; **✏️** ouvre sa fiche. Premier usage : la **liste des
 documents d'un projet** (Box, Docs…), pour ne plus les chercher dans Box (EPIC
 « Documents »). Second usage : le **journal des interactions** d'un projet
-(rendez-vous, appels…), à la place du widget [Interactions](../interactions/)
+(rendez-vous, appels…), à la place de l'ancien widget Interactions, retiré
 (#349, voir plus bas).
 
-Statut : **en développement** (étape 3 sur 4, #316 et #319).
+Statut : **en service** (étape 3 sur 4, #316, #319 et #349).
 
 **L'idée** (décision du 2026-12-10) : on cherche la simplicité dans une liste,
 le détail dans une galerie. La Liste ressemble donc à la Galerie pour
-l'affichage (vues, filtres, tri, pastilles), et à Interactions une fois la
+l'affichage (vues, filtres, tri, pastilles), et reste simple une fois la
 fiche ouverte (« libellé : valeur », colonnes associées seulement). Qui veut
 plus de détails ouvre une Galerie sur la même table.
 
@@ -43,7 +43,7 @@ servent.
 | [`../_commun/filtres.js`](../_commun/filtres.js), [`filtres.css`](../_commun/filtres.css) | Règle et panneau des filtres |
 | [`../_commun/tri.js`](../_commun/tri.js), [`tri.css`](../_commun/tri.css) | Comparaison selon le type Grist, panneau du tri |
 | [`../_commun/recherche.js`](../_commun/recherche.js) | Règle de recherche, commune avec le Kanban et la Galerie |
-| [`../_commun/fiche.js`](../_commun/fiche.js), [`fiche.css`](../_commun/fiche.css) | Panneau de la fiche (côté / centre), titre, champ Markdown, règle « lien sûr » (commune avec Interactions) |
+| [`../_commun/fiche.js`](../_commun/fiche.js), [`fiche.css`](../_commun/fiche.css) | Panneau de la fiche (côté / centre), titre, champ Markdown, règle « lien sûr » |
 | [`../_commun/champs.js`](../_commun/champs.js), [`champs.css`](../_commun/champs.css) | Présentation « libellé : valeur » de la fiche, champs du lien et de la date |
 | [`../_commun/dates.js`](../_commun/dates.js) | Dates de Grist : affichage, saisie, « maintenant », dans le fuseau de la colonne |
 | [`../_commun/images.js`](../_commun/images.js) | Images collées dans la description : réduction, table des images, affichage, onglet « Images » de ⚙ |
@@ -162,7 +162,7 @@ porte (un projet sans document) est quand même proposée, grisée.
     vrai lien : Ctrl + clic, clic molette et « Copier l'adresse » fonctionnent ;
   - pas de ↗ : la ligne n'a pas d'adresse utilisable, le clic ouvre sa fiche.
   Par sécurité, seule une adresse qui commence par `https://` ou `http://`
-  est suivie (règle commune avec Interactions).
+  est suivie.
 - **✏️** : ouvre toujours la fiche.
 - **Vues liées** : la ligne cliquée devient la ligne courante de Grist. Une
   ligne sélectionnée dans Grist est surlignée dans la liste.

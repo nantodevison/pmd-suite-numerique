@@ -30,7 +30,7 @@ combinables, recherche, tri sur n'importe quelle colonne, vues enregistrées
 | [`../_commun/vues.js`](../_commun/vues.js), [`vues.css`](../_commun/vues.css) | Vues (#231) : registre (vues partagées et perso, vue active, rangement par projet) et interface (onglets ou sélecteur, écran « Choisissez une vue », menu ⋯, « ＋ Vue », fenêtre « Gérer la vue » : onglets Vue et Filtres) ; les onglets Tri et Colonnes, leurs boutons-résumés et « Mes tâches » restent propres au Kanban |
 | [`../_commun/tri.js`](../_commun/tri.js), [`tri.css`](../_commun/tri.css) | Comparaison de deux valeurs selon le type de leur colonne, et panneau du tri ⇅ (onglet Tri de « Gérer la vue »), communs avec la Galerie (#232) |
 | [`../_commun/fenetre.js`](../_commun/fenetre.js), [`fenetre.css`](../_commun/fenetre.css) | Fenêtre à onglets de ⚙ (étapes, états ✓ / ⚠️ / ℹ️, barre « Appliquer » toujours visible) |
-| [`../_commun/images.js`](../_commun/images.js) | Images collées (Ctrl + V) ou glissées dans la description (#330) : réduction, enregistrement dans la table des images, affichage des renvois, onglet ⚙ « ⑤ Images » ; taille réglée au clic sur l'image dans l'Aperçu (¼ · ½ · ¾ · Pleine, #332, code dans `fiche.js`) ; communes avec la Page, la Galerie et les Interactions |
+| [`../_commun/images.js`](../_commun/images.js) | Images collées (Ctrl + V) ou glissées dans la description (#330) : réduction, enregistrement dans la table des images, affichage des renvois, onglet ⚙ « ⑤ Images » ; taille réglée au clic sur l'image dans l'Aperçu (¼ · ½ · ¾ · Pleine, #332, code dans `fiche.js`) ; communes avec la Page, la Galerie et la Liste |
 | [`../_commun/messages.js`](../_commun/messages.js), [`messages.css`](../_commun/messages.css) | Petit message (toast) et questions d'abandon « … Les abandonner ? », communs aux widgets (#249) |
 
 Le Kanban dépend du dossier `_commun/` : il ne fonctionne donc qu'**en mode
@@ -110,7 +110,7 @@ Tant qu'aucun projet n'est choisi, le Kanban affiche toutes les tâches, signale
 On peut relier le Kanban à un autre widget de la **même page Grist**, par
 exemple une Page qui montre un projet, avec « Sélectionner par ». La liaison
 de Grist ne relie que des widgets d'une même page : un Kanban placé sur une
-sous-page, comme dans le MVP de la Page et des Interactions, n'est pas concerné.
+sous-page, comme dans le MVP de la Page, n'est pas concerné.
 
 **C'est toujours le projet choisi dans ⚙ qui commande.** La liaison ne fait
 que réduire les cartes que Grist envoie au Kanban. Le projet de ⚙ sert à bien

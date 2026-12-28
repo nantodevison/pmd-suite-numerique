@@ -391,7 +391,7 @@ async function ecrireCellule(ligne, colId, valeur) {
 
 /**
  * Titre de la barre : le type de widget, « 🖼️ Galerie », comme « 📌 Kanban »
- * et « 🤝 Interactions » (#249). Suivi en gris du nom de la Galerie s'il est
+ * et « 📋 Liste » (#249). Suivi en gris du nom de la Galerie s'il est
  * réglé (#264 : une page dupliquée qui porte encore le nom du modèle se
  * repère d'un coup d'œil), sinon du nom de la table ; la table reste lisible
  * au survol. textContent : le nom est saisi par l'utilisateur, il ne doit
@@ -1851,7 +1851,7 @@ function fenetreAide() {
 }
 
 /* Fenêtre ⚙ : la brique commune ../_commun/fenetre.js, comme le Kanban, la
-   Page et Interactions (#249, étape B). Elle apporte la barre du bas
+   Page et la Liste (#249, étape B). Elle apporte la barre du bas
    « Annuler / ✓ Appliquer » toujours visible, la marque « modifications non
    appliquées » et la confirmation si l'on ferme sans appliquer, Échap, le
    déplacement et le redimensionnement. Créée au premier usage : elle déplace

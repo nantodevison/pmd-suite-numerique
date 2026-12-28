@@ -22,8 +22,6 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 
 ## ⚠️ Prochaine séance
 - [ ] Le 4 janvier 2027 : envoyer aux collègues le message qui présente la page d'aide et ses nouveautés (#370) ; il remplace les six annonces en attente
-- [ ] #349 : développer dans Liste la date, les images collées et le libellé du bouton de création (choix faits, voir la carte)
-- [ ] Interactions : vérifier dans Grist que la colonne Description reste associée (libellé devenu « Description courte (aide-mémoire) », #280)
 - [ ] Essayer taches.py voir sur un vrai projet Notion (testé sur faux serveur seulement)
 - [ ] « 👤 Moi » dans la Galerie (#297, publié) : dans ⚙ de chaque Galerie qui en a besoin, onglet « Qui suis-je ? », choisir la table des personnes, « Appliquer » puis « Enregistrer » dans Grist (Ctrl + F5 d'abord)
 

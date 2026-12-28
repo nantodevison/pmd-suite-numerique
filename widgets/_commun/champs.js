@@ -2,9 +2,8 @@
    CHAMPS — fiche simple, une ligne « libellé : valeur » par champ
    ══════════════════════════════════════════════════════════════
 
-   Utilisé par la Liste (#319, étape 3). Même présentation que la fiche
-   d'Interactions, qui garde pour l'instant son propre code : il rejoindra
-   ce module si Interactions est un jour fusionné dans la Liste.
+   Utilisé par la Liste (#319, étape 3). Présentation reprise de la fiche
+   de l'ancien widget Interactions, remplacé par la Liste (#349).
 
    Ce module ne dessine que des champs : le panneau de la fiche, le titre et
    le texte en Markdown viennent de fiche.js, les pastilles modifiables de
