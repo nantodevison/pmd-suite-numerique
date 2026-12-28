@@ -34,7 +34,7 @@ EPICs, objectifs et résultats clés, projets… Les tâches restent gérées pa
 
 ## La barre du haut
 
-Même disposition que le Kanban et Interactions (#249) : à gauche, **🖼️ Galerie**
+Même disposition que le Kanban et la Liste (#249) : à gauche, **🖼️ Galerie**
 (le type de widget, comme « 📌 Kanban »), suivi en gris du nom de la Galerie
 s'il est réglé, sinon du nom de la table (visible aussi au survol), le nombre de
 cartes affichées, **?** et **⚙** ; à droite, **🔍 Rechercher**,

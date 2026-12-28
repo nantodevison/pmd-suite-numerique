@@ -426,7 +426,7 @@
    * seulement une adresse web http(s) d'un seul tenant, jamais
    * « javascript: » ni « data: », qui exécuteraient du code avec l'accès
    * complet du widget. Renvoie l'adresse nettoyée des espaces, ou null.
-   * Commune aux widgets Interactions et Liste.
+   * Utilisée par la Liste.
    */
   function lienSur(valeur) {
     const s = String(valeur ?? '').trim();

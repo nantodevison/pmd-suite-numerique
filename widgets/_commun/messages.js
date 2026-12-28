@@ -37,7 +37,7 @@
   const REGLAGES_APPLIQUES = '✓ Réglages appliqués — cliquez sur « Enregistrer » dans Grist pour les garder';
 
   // Barres du bas que le toast ne doit jamais cacher : pied de la fiche
-  // (Kanban, Galerie, Page, Interactions), pied d'une fenêtre ouverte,
+  // (Kanban, Galerie, Page, Liste), pied d'une fenêtre ouverte,
   // barre « Texte modifié » de la Page.
   const PIEDS = '.fiche-panneau-pied, .fenetre[open] .fenetre-pied, .barre-sauver';
   // Hauteur par défaut (px depuis le bas) et écart au-dessus d'une barre

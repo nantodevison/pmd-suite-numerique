@@ -34,7 +34,7 @@
    utilisé que s'il est bien une image en base64 : un renvoi vers une autre
    cellule (un nom, une adresse…) n'affiche rien.
 
-   RÉGLAGE COMMUN (#330) : la Page, la Galerie et les Interactions gardent
+   RÉGLAGE COMMUN (#330) : la Page, la Galerie, le Kanban et la Liste gardent
    le choix de la table dans leurs options, et se comportent de la même
    façon (table « Images » d'office, « Aucune » retenu, mêmes messages) grâce
    à lireOption, collerPour et creerOnglet (onglet « Images » de ⚙, sections
@@ -359,8 +359,8 @@
    *           si elle existe (c'est le cas ordinaire, sans passer par ⚙) ;
    *   false : « Aucune » choisi exprès dans ⚙ : collage désactivé ;
    *   { table, colContenu, colSource } : la table choisie dans ⚙.
-   * Toute la logique est ici : la Page, la Galerie, les Interactions et le
-   * Kanban se comportent donc de la même façon.
+   * Toute la logique est ici : la Page, la Galerie, le Kanban et la
+   * Liste se comportent donc de la même façon.
    */
 
   // Table des images utilisée d'office quand rien n'est réglé

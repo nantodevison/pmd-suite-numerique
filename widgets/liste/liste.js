@@ -7,7 +7,7 @@
    LIEN dans un nouvel onglet ; ✏️ ouvre sa fiche. Premier usage : la liste
    des documents d'un projet (Box, Docs…) (EPIC « Documents », #316). Second
    usage : le journal des interactions d'un projet (rendez-vous, appels…), à
-   la place du widget Interactions (#349).
+   la place de l'ancien widget Interactions, retiré (#349).
 
    L'IDÉE (décision du 2026-12-10) : proche de la Galerie pour l'affichage
    (vues, filtres, tri, pastilles), mais SIMPLE une fois la fiche ouverte.

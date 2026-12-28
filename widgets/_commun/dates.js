@@ -13,8 +13,7 @@
    onRecords (colonne associée), un nombre de secondes par fetchTable.
    enSecondes() ramène les deux à des secondes.
 
-   Repris d'Interactions pour la Liste (#349). Interactions garde sa propre
-   copie : ce widget sera retiré quand la Liste l'aura remplacé.
+   Repris de l'ancien widget Interactions, remplacé par la Liste (#349).
 
    Ce module ne connaît AUCUN nom de table ni de colonne, et ne lit rien dans
    Grist. `type` est partout le type Grist complet de la colonne.
