@@ -39,6 +39,10 @@
     [6,  1, 'manualSort', 'ManualSortPos',   'manualSort', '', false, '', 0],
     [7,  1, 'gristHelper_Display', 'Any',    'gristHelper_Display', '$Projets.Titre', true, '', 0],
     [8,  1, 'Statut',    'Choice',           'Statut',    '', false, choixStatut, 0],
+    // Dates, associées seulement par le scénario « dates » (#349)
+    [9,  1, 'Quand',     'DateTime:Europe/Paris', 'Quand', '', false, '', 0],
+    [10, 1, 'Jour',      'Date',             'Jour',      '', false, '', 0],
+    [11, 1, 'Jour_calcule', 'Date',          'Jour calculé', '$Jour', true, '', 0],
     [20, 2, 'Titre',     'Text',             'Titre',     '', false, '', 0],
   ];
   const meta = {
@@ -71,7 +75,20 @@
     { id: 7, Statut: 'En cours', Titre: 'Annexe technique', Type: ['Thématique', 'Administratif'], Projets: ['Atelier vélo'],
       url: 'http://exemple.org/annexe', Resume: '' },
   ];
-  let records = LIGNES.map(r => ({ ...r }));
+  // Dates en secondes, comme dans Grist (heure de Paris : UTC+1 l'hiver, UTC+2
+  // l'été). Lignes 1 et 2 : même date, le titre les départage ; 5 à 7 : aucune.
+  const secondes = (iso) => Date.parse(iso) / 1000;
+  const DATES = {
+    1: { Quand: secondes('2026-03-10T09:30:00+01:00'), Jour: secondes('2026-03-10T00:00:00Z') },
+    2: { Quand: secondes('2026-03-10T09:30:00+01:00'), Jour: secondes('2026-03-10T00:00:00Z') },
+    3: { Quand: secondes('2026-07-02T14:00:00+02:00'), Jour: secondes('2026-07-02T00:00:00Z') },
+    4: { Quand: secondes('2025-12-31T23:45:00+01:00'), Jour: secondes('2025-12-31T00:00:00Z') },
+  };
+  const COLONNES_DATE = ['Quand', 'Jour', 'Jour_calcule'];
+  let records = LIGNES.map(r => {
+    const { Quand = null, Jour = null } = DATES[r.id] || {};
+    return { ...r, Quand, Jour, Jour_calcule: Jour };
+  });
 
   // Association des colonnes faite dans le panneau de droite de Grist
   const ASSOCIATION = { Titre: 'Titre', Lien: 'url', Description: 'Resume', Pastilles: ['Type', 'Projets'] };
@@ -93,6 +110,7 @@
       url:        records.map(r => r.url),
       Resume:     records.map(r => r.Resume),
       Statut:     records.map(r => r.Statut),
+      ...Object.fromEntries(COLONNES_DATE.map(c => [c, records.map(r => r[c] ?? null)])),
       manualSort: records.map(r => r.id),
     };
   }
@@ -125,7 +143,9 @@
     const associees = new Set(['id', ...Object.values(association).flat().filter(Boolean)]);
     const envoi = records.map(r => Object.fromEntries(Object.entries(r)
       .filter(([c]) => associees.has(c))
-      .map(([c, v]) => [c, Array.isArray(v) ? [...v] : v])));
+      // Comme Grist : une date associée arrive en objet Date, pas en secondes
+      .map(([c, v]) => [c, Array.isArray(v) ? [...v]
+        : COLONNES_DATE.includes(c) && typeof v === 'number' ? new Date(v * 1000) : v])));
     rappels.records(envoi, association);
   }
 
@@ -135,6 +155,7 @@
     refuser: false, // true : la prochaine écriture échoue (droits insuffisants…)
     options: {},    // options écrites par le widget (grist.setOption)
     meta,
+    avecImages: true,   // table « Images » : ../_commun/faux-images.js (#349)
     get records() { return records; },
   };
   window.grist = {

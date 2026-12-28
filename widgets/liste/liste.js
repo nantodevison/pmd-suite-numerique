@@ -2,10 +2,12 @@
    LISTE GRIST — liste.js
    ══════════════════════════════════════════════════════════════
 
-   Affiche les lignes d'une table en LISTE, une ligne par élément : titre,
-   description courte en gris, pastilles. Un clic sur la ligne ouvre son
+   Affiche les lignes d'une table en LISTE, une ligne par élément : date (si
+   l'on veut), titre, description courte en gris, pastilles. Un clic sur la ligne ouvre son
    LIEN dans un nouvel onglet ; ✏️ ouvre sa fiche. Premier usage : la liste
-   des documents d'un projet (Box, Docs…) (EPIC « Documents », #316).
+   des documents d'un projet (Box, Docs…) (EPIC « Documents », #316). Second
+   usage : le journal des interactions d'un projet (rendez-vous, appels…), à
+   la place du widget Interactions (#349).
 
    L'IDÉE (décision du 2026-12-10) : proche de la Galerie pour l'affichage
    (vues, filtres, tri, pastilles), mais SIMPLE une fois la fiche ouverte.
@@ -15,7 +17,7 @@
      - La TABLE est celle que Grist relie au widget (choisie à son ajout).
      - Les COLONNES s'associent dans le panneau de droite de Grist :
          Titre (obligatoire) ;
-         Lien, Description, Pastilles (plusieurs) : facultatives.
+         Date, Lien, Description, Pastilles (plusieurs) : facultatives.
 
    CONSTRUITE PAR ÉTAPES (plan de #316) :
      1. affichage, recherche, tri par titre ;
@@ -35,7 +37,8 @@
    exemple) et l'on garde ses réglages dans des vues 👥 partagées ou 🔒
    personnelles. Le filtrage se fait ici, pas par « Sélectionner par » de
    Grist (décision du 2026-11-22, #248). Sans tri choisi, les lignes sont
-   rangées par titre.
+   rangées par date, la plus récente en haut, si une colonne Date est
+   associée ; par titre sinon.
 
    Briques communes utilisées (../_commun/) :
      recherche.js  : règle de recherche (tous les mots, accents ignorés, #12) ;
@@ -45,7 +48,9 @@
      barre-vues.js : branchement des trois précédents (comme la Galerie),
                      nom réglé dans ⚙ et clés de mémoire du navigateur ;
      fiche.js      : panneau de la fiche, titre, champ Markdown, « lien sûr » ;
-     champs.js     : fiche « libellé : valeur », champ du lien ;
+     champs.js     : fiche « libellé : valeur », champs du lien et de la date ;
+     dates.js      : dates de Grist, dans le fuseau de leur colonne ;
+     images.js     : images collées dans la description, onglet « Images » de ⚙ ;
      moteur-fiche.js : ouvrir, modifier, créer, sauvegarder une ligne ;
      edition.js    : menus des pastilles, préremplissage d'après la vue ;
      condition.js  : conditions de liste déroulante de Grist ;
@@ -74,6 +79,12 @@ const ETAT = {
   // Nom de cette Liste (réglage ⚙, #264), '' si aucun : il entre dans les
   // clés de mémoire du navigateur (voir cleMemoire)
   nomListe:  '',
+  // Texte du bouton de création (réglage ⚙, #349), '' : « Nouveau »
+  libelleBouton: '',
+  // Table des images collées dans la description (../_commun/images.js) :
+  // null (rien de réglé : la table « Images » sert d'office), false (« Aucune »
+  // choisi dans ⚙) ou { table, colContenu, colSource }
+  images:    null,
   optionsChargees: false,   // vues lues à l'ouverture seulement (voir onOptions)
   vuesLues:  false,  // … et prêtes : avant, « Chargement… » (#350)
   recherche: '',     // texte saisi dans la recherche (jamais enregistré)
@@ -113,6 +124,7 @@ grist.ready({
   requiredAccess: 'full',
   columns: [
     { name: 'Titre',       title: 'Titre', type: 'Text' },
+    { name: 'Date',        title: 'Date (à gauche ; la plus récente en haut)', type: 'Date,DateTime', optional: true },
     { name: 'Lien',        title: 'Lien (adresse https://…)', type: 'Text', optional: true },
     { name: 'Description', title: 'Description courte (en gris)', type: 'Text', optional: true },
     // Une pastille par valeur (une liste de références donne une pastille
@@ -179,6 +191,8 @@ grist.onOptions(async (options) => {
   if (ETAT.optionsChargees) return;
   ETAT.optionsChargees = true;   // tout de suite : onOptions peut revenir pendant l'attente
   ETAT.nomListe = BarreVues.nettoyerNom(options && options.nom);
+  ETAT.libelleBouton = nettoyerLibelle(options && options.libelleBouton);
+  ETAT.images = Images.lireOption(options && options.images);
   await _identitePrete;           // les clés de mémoire en dépendent
   AFFICHAGE.vues.charger(options && options.vues);
   AFFICHAGE.appliquerVue();
@@ -233,7 +247,8 @@ function colonnesPastilles() {
 
 /**
  * Lignes affichées : celles qui respectent les filtres de la vue ET la
- * recherche, rangées selon le tri de la vue, puis par titre de A à Z.
+ * recherche, rangées selon le tri de la vue (à défaut, par date), puis par
+ * titre de A à Z.
  * Règles communes avec la Galerie et le Kanban :
  *   - filtres (../_commun/filtres.js) : tous les filtres (« et ») ; dans un
  *     filtre, une seule des valeurs cochées suffit (« ou ») ;
@@ -243,14 +258,16 @@ function colonnesPastilles() {
  *     signale celles-ci en pointillés ;
  *   - tri (../_commun/tri.js) : majuscules et accents ignorés, « 2 » avant
  *     « 10 », valeurs vides à la fin.
- * Le titre sert toujours de dernier critère : sans tri choisi, la liste est
- * rangée par titre ; avec un tri, il départage les égalités.
+ * Sans tri choisi, la date passe d'abord si elle est associée : la plus
+ * récente en haut, les lignes sans date à la fin (#349). Le titre sert
+ * toujours de dernier critère : il départage les égalités.
  */
 function lignesVisibles() {
   const titre = col('Titre');
   const visibles = ETAT.lignes.filter(l =>
     rechercheActive() ? Recherche.ligneCorrespond(l, ETAT.recherche) : dansLaVue(l));
-  const criteres = [...ETAT.tri, { col: titre, sens: 'asc' }];
+  const parDefaut = col('Date') ? [{ col: col('Date'), sens: 'desc' }] : [];
+  const criteres = [...(ETAT.tri.length ? ETAT.tri : parDefaut), { col: titre, sens: 'asc' }];
   // Type et choix déclarés de chaque colonne du tri (ordre des choix de Grist…)
   const infos = Object.fromEntries(criteres.map(c => [c.col, info(c.col)]));
   return visibles.sort((a, b) => Tri.comparerLignes(a, b, criteres, infos));
@@ -281,11 +298,13 @@ function afficher() {
   majTitre();
 
   // Sans titre associé, rien à créer : « ＋ Nouveau » reste caché
-  document.getElementById('bouton-nouveau').hidden = !col('Titre');
+  const nouveau = document.getElementById('bouton-nouveau');
+  nouveau.hidden = !col('Titre');
+  nouveau.textContent = `＋ ${ETAT.libelleBouton || LIBELLE_DEFAUT}`;   // texte, jamais lu comme du HTML
   if (!col('Titre')) {
     majCompte(null);
     afficherMessage('Associez au moins la colonne « Titre » dans le panneau de droite de Grist '
-      + '(section « Colonnes » du widget), puis, si vous le souhaitez, le lien, la description et les pastilles.');
+      + '(section « Colonnes » du widget), puis, si vous le souhaitez, la date, le lien, la description et les pastilles.');
     return;
   }
   const visibles = lignesVisibles();
@@ -306,7 +325,9 @@ function afficher() {
     return;
   }
   const liste = document.createElement('section');
-  liste.className = 'liste';
+  // Largeur de la colonne des dates : la même pour toutes les lignes
+  liste.className = 'liste' + (!col('Date') ? ''
+    : Dates.avecHeure(info(col('Date')).type) ? ' avec-date avec-heure' : ' avec-date');
   visibles.forEach(l => liste.appendChild(construireElement(l)));
   contenu().replaceChildren(liste);
 }
@@ -350,7 +371,8 @@ function afficherMessage(texte) {
 
 /**
  * Un élément de la liste :
- *   Titre ↗  description courte…  | pastilles | ✏️
+ *   date | Titre ↗  description courte…  | pastilles | ✏️
+ * (la date seulement si sa colonne est associée)
  *
  * CE QUE FAIT UN CLIC (à l'essai, décision du 2026-12-10) : dans une liste de
  * documents, on cherche le document, pas sa fiche.
@@ -425,6 +447,12 @@ function construireElement(ligne) {
   details.setAttribute('aria-label', `Détails et modification : ${texteTitre || 'Sans titre'}`);
   details.addEventListener('click', () => FICHE.ouvrir(ligne.id));
 
+  if (col('Date')) {
+    const date = document.createElement('span');
+    date.className = 'element-date';
+    date.textContent = Dates.afficher(ligne[col('Date')], info(col('Date')).type) || 'Sans date';
+    el.appendChild(date);
+  }
   el.append(corps, pastilles, details);
   return el;
 }
@@ -449,8 +477,9 @@ function selectionner(id) {
    4. LA FICHE (✏️, et « ＋ Nouveau »)
    Volontairement SIMPLE (décision du 2026-12-10) : le titre, puis une ligne
    « libellé : valeur » par colonne associée, et la description. Ni objets
-   liés, ni contexte, ni modèle, ni images collées : qui veut plus de détails
-   ouvre une Galerie sur la même table.
+   liés, ni contexte, ni modèle : qui veut plus de détails ouvre une Galerie
+   sur la même table. Les images collées dans la description ont été ajoutées
+   avec le journal des interactions, qui en contient (#349).
    Les changements attendent « ✓ Sauvegarder » ; rien n'est créé avant.
    ══════════════════════════════════════════════════════════════ */
 
@@ -482,14 +511,20 @@ const FICHE = MoteurFiche.creer({
 });
 
 /** Fiche vide, préremplie d'après les filtres de la vue : dans une vue filtrée
-    sur un projet, la nouvelle ligne reçoit ce projet (#186). */
+    sur un projet, la nouvelle ligne reçoit ce projet (#186). Sa date est
+    « maintenant » (#349), écrite même si l'on n'y touche pas. */
 async function nouvelleFiche() {
-  FICHE.nouvelle(await EDITION.preparerNouvelle());
+  const vue = await EDITION.preparerNouvelle();
+  const date = col('Date');
+  if (date && info(date).type && !info(date).formule) {
+    vue.ecrites[date] = vue.affichees[date] = Dates.maintenant(info(date).type);
+  }
+  FICHE.nouvelle(vue);
 }
 
 /** Colonnes de pastilles à montrer dans la fiche, sans celles qui y ont déjà leur champ. */
 function colonnesFiche() {
-  const dejaLa = [col('Titre'), col('Lien'), col('Description')];
+  const dejaLa = [col('Titre'), col('Date'), col('Lien'), col('Description')];
   return colonnesPastilles().filter(colId => !dejaLa.includes(colId));
 }
 
@@ -501,7 +536,8 @@ function dessinerFiche(f) {
     Messages.toast('⚠️ Cette ligne n\'est plus dans la liste', 3000);
     return;
   }
-  document.getElementById('fiche-libelle').textContent = f.nouvelle ? 'Nouvelle ligne' : `Détails · #${ligne.id}`;
+  document.getElementById('fiche-libelle').textContent = !f.nouvelle ? `Détails · #${ligne.id}`
+    : ETAT.libelleBouton ? `Nouveau : ${ETAT.libelleBouton}` : 'Nouvelle ligne';
   const corps = document.getElementById('fiche-corps');
   corps.replaceChildren();
 
@@ -513,6 +549,15 @@ function dessinerFiche(f) {
   if (info(titre).formule) corps.appendChild(Champs.aide(Champs.NOTE_CALCULEE));
 
   const grille = Champs.grille();
+  if (col('Date')) {
+    const colId = col('Date');
+    const champ = Champs.date(ligne[colId], {
+      type: info(colId).type, lectureSeule: info(colId).formule,
+      surChangement: (secondes) => FICHE.noter(colId, secondes),
+    });
+    champ[0].id = 'fiche-date';
+    Champs.ajouter(grille, info(colId).libelle, ...champ);
+  }
   if (col('Lien')) {
     const champ = Champs.lien(ligne[col('Lien')], {
       lectureSeule: info(col('Lien')).formule,
@@ -551,7 +596,7 @@ function dessinerValeur(zone, colId, ligne) {
 /** Avis d'une nouvelle ligne, à jour des choix faits dans la fiche. */
 function majAvis() {
   const zone = document.getElementById('fiche-avis-vue');
-  if (zone) FICHE.dessinerAvis(zone, colonnesFiche(), 'la ligne');
+  if (zone) FICHE.dessinerAvis(zone, [col('Date'), ...colonnesFiche()], 'la ligne');
 }
 
 /** Description : champ Markdown commun, ou simple rendu si la colonne est calculée. */
@@ -567,9 +612,15 @@ function blocDescription(ligne) {
     const rendu = document.createElement('div');
     rendu.className = 'fiche-md-rendu';
     rendu.innerHTML = Fiche.markdownVersHtml(String(ligne[colId] ?? ''));   // HTML nettoyé par DOMPurify
+    Images.remplir(rendu);   // images collées (image:Table/Colonne/N)
     bloc.append(rendu, Champs.aide(Champs.NOTE_CALCULEE));
   } else {
-    bloc.appendChild(Fiche.champMarkdown(String(ligne[colId] ?? ''), (texte) => FICHE.noter(colId, texte)));
+    // Une image collée ou glissée va dans la table des images ; sa source dit
+    // de quelle ligne elle vient.
+    const source = `${ETAT.table} ${ligne.id === null ? '(nouvelle ligne)' : '#' + ligne.id}`;
+    bloc.appendChild(Fiche.champMarkdown(String(ligne[colId] ?? ''), (texte) => FICHE.noter(colId, texte), {
+      images: (fichier) => Images.collerPour(fichier, ETAT.images, ETAT.doc, source),
+    }));
   }
   return bloc;
 }
@@ -577,20 +628,36 @@ function blocDescription(ligne) {
 document.getElementById('bouton-nouveau').addEventListener('click', nouvelleFiche);
 
 /* ══════════════════════════════════════════════════════════════
-   5. RÉGLAGES (bouton ⚙) : NOM DE LA LISTE (#264)
+   5. RÉGLAGES (bouton ⚙) : NOM DE LA LISTE (#264), BOUTON DE CRÉATION ET
+   TABLE DES IMAGES (#349)
    Fenêtre commune ../_commun/fenetre.js (barre du bas « Annuler /
    ✓ Appliquer », confirmation si l'on ferme sans appliquer, Échap).
    ══════════════════════════════════════════════════════════════ */
 
+const LIBELLE_DEFAUT = 'Nouveau';
+
+/** Libellé du bouton de création : texte court, sans espaces autour ('' si aucun). */
+function nettoyerLibelle(v) {
+  return typeof v === 'string' ? v.trim().slice(0, 40) : '';
+}
+
+// Onglet « Images » : commun aux widgets, ../_commun/images.js
+const ONGLET_IMAGES = Images.creerOnglet({
+  doc: () => ETAT.doc,
+  surChangement: () => FENETRE_REGLAGES.majEtats(),
+});
+
 const FENETRE_REGLAGES = Fenetre.creer({
   titre: '⚙️ Réglages de la Liste',
   onglets: [
-    { id: 'nom', libelle: 'Nom de la Liste', contenu: document.getElementById('reglages-onglet-nom'),
+    { id: 'nom', libelle: 'Nom et bouton', contenu: document.getElementById('reglages-onglet-nom'),
       // Sans nom, la mémoire du navigateur est partagée avec les autres
       // Listes sans nom de la même table : à savoir, pas une erreur
       etat: () => (BarreVues.nettoyerNom(document.getElementById('reglages-nom').value)
         ? { etat: 'ok', aide: 'Nom donné' }
         : { etat: 'info', aide: 'Sans nom : réglages du navigateur partagés avec les autres Listes sans nom de cette table' }) },
+    // Facultatif : sans table des images, on ne peut pas coller d'image
+    { id: 'images', libelle: 'Images', contenu: ONGLET_IMAGES.contenu, etat: ONGLET_IMAGES.etat },
   ],
   actions: [
     { libelle: 'Annuler', classe: 'btn-ghost', fermer: true },
@@ -602,17 +669,30 @@ FENETRE_REGLAGES.element.id = 'reglages';   // repère pour le banc d'essai
 
 function ouvrirReglages() {
   document.getElementById('reglages-nom').value = ETAT.nomListe;
+  document.getElementById('reglages-bouton').value = ETAT.libelleBouton;
+  ONGLET_IMAGES.charger(ETAT.images);
   FENETRE_REGLAGES.ouvrir('nom');
 }
 
 /**
- * Enregistre le nom dans les options du widget. Un nom changé change les
+ * Enregistre dans les options du widget ce qui a changé. Un nom changé change les
  * clés de mémoire : vues perso et vue active sont relues sous les nouvelles
  * (rien n'est repris de l'ancien nom) ; les vues 👥 partagées ne changent pas.
  */
 async function enregistrerReglages() {
   const nom = BarreVues.nettoyerNom(document.getElementById('reglages-nom').value);
+  const libelle = nettoyerLibelle(document.getElementById('reglages-bouton').value);
+  const images = ONGLET_IMAGES.valeur();
   try {
+    if (libelle !== ETAT.libelleBouton) {
+      await grist.setOption('libelleBouton', libelle);
+      ETAT.libelleBouton = libelle;
+      afficher();
+    }
+    if (JSON.stringify(images) !== JSON.stringify(ETAT.images)) {
+      await grist.setOption('images', images);
+      ETAT.images = images;
+    }
     if (nom !== ETAT.nomListe) {
       await grist.setOption('nom', nom);
       ETAT.nomListe = nom;
@@ -639,9 +719,9 @@ AFFICHAGE.construire({
                        total: ETAT.lignes ? ETAT.lignes.length : 0 }),
   // « ＋ Ajouter un critère » propose d'abord une colonne de pastilles, puis le titre
   preferees:  () => [...colonnesPastilles(), col('Titre')].filter(Boolean),
-  texteVide:  'Aucun tri choisi : les lignes sont rangées par titre.',
+  texteVide:  'Aucun tri choisi : les lignes sont rangées par titre, ou par date (la plus récente en haut) si une colonne Date est associée.',
   aide:       'Les lignes sans valeur restent en bas ; à égalité, le titre départage.',
-  bulleVide:  'Trier les lignes (par défaut : par titre)',
+  bulleVide:  'Trier les lignes (par défaut : par date si elle est associée, sinon par titre)',
 });
 
 document.getElementById('recherche').addEventListener('input', (e) => {

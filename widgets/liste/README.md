@@ -4,7 +4,9 @@ Affiche les lignes d'une table **en liste**, une ligne par élément : titre,
 description courte en gris, pastilles. Un **clic ouvre le lien** de la ligne
 dans un nouvel onglet ; **✏️** ouvre sa fiche. Premier usage : la **liste des
 documents d'un projet** (Box, Docs…), pour ne plus les chercher dans Box (EPIC
-« Documents »).
+« Documents »). Second usage : le **journal des interactions** d'un projet
+(rendez-vous, appels…), à la place du widget [Interactions](../interactions/)
+(#349, voir plus bas).
 
 Statut : **en développement** (étape 3 sur 4, #316 et #319).
 
@@ -27,6 +29,7 @@ servent.
 | 1 | Affichage : lignes, 🔗, description, pastilles, recherche, tri par titre | ✅ |
 | 2 | Filtres, vues enregistrées, tri au choix, nom de la liste dans ⚙ | ✅ |
 | 3 | Clic qui ouvre le lien (à l'essai), fiche ✏️, création « ＋ Nouveau » préremplie d'après la vue | ✅ |
+| #349 | Date facultative, images collées dans la description, libellé du bouton de création : ce qui manquait pour remplacer Interactions | ✅ |
 | 4 | Regroupement en zones (par type…), si l'usage le demande | plus tard |
 
 ## Fichiers
@@ -41,7 +44,9 @@ servent.
 | [`../_commun/tri.js`](../_commun/tri.js), [`tri.css`](../_commun/tri.css) | Comparaison selon le type Grist, panneau du tri |
 | [`../_commun/recherche.js`](../_commun/recherche.js) | Règle de recherche, commune avec le Kanban et la Galerie |
 | [`../_commun/fiche.js`](../_commun/fiche.js), [`fiche.css`](../_commun/fiche.css) | Panneau de la fiche (côté / centre), titre, champ Markdown, règle « lien sûr » (commune avec Interactions) |
-| [`../_commun/champs.js`](../_commun/champs.js), [`champs.css`](../_commun/champs.css) | Présentation « libellé : valeur » de la fiche, champ du lien |
+| [`../_commun/champs.js`](../_commun/champs.js), [`champs.css`](../_commun/champs.css) | Présentation « libellé : valeur » de la fiche, champs du lien et de la date |
+| [`../_commun/dates.js`](../_commun/dates.js) | Dates de Grist : affichage, saisie, « maintenant », dans le fuseau de la colonne |
+| [`../_commun/images.js`](../_commun/images.js) | Images collées dans la description : réduction, table des images, affichage, onglet « Images » de ⚙ |
 | [`../_commun/edition.js`](../_commun/edition.js) | Menus des pastilles et préremplissage d'après la vue, communs avec la Galerie |
 | [`../_commun/moteur-fiche.js`](../_commun/moteur-fiche.js) | Ce qui se passe dans la fiche : ouvrir, modifier, créer, sauvegarder, question avant d'abandonner une saisie ; commun avec le Kanban et la Galerie |
 | [`../_commun/condition.js`](../_commun/condition.js) | Conditions de liste déroulante de Grist (#238) |
@@ -83,6 +88,7 @@ widget :
 | Champ | Obligatoire | Types | Rôle | Exemple (`Documents`) |
 |---|---|---|---|---|
 | **Titre** | oui | Texte | titre de la ligne ; sert au tri | `Titre` |
+| **Date** | non | Date, date et heure | affichée à gauche ; sans tri choisi, la plus récente est en haut | — |
 | **Lien** | non | Texte | adresse ouverte par un clic sur la ligne | `url` |
 | **Description** | non | Texte | description courte, en gris à la suite du titre, coupée par « … » (Markdown retiré) | — |
 | **Pastilles** | non | Texte, nombre, date, choix, choix multiple, référence, liste de références… (plusieurs colonnes) | une pastille par valeur, aux couleurs des choix de Grist ; une ligne de la fiche par colonne | `Type`, `Projet` |
@@ -102,6 +108,26 @@ page par projet, par exemple) : il s'affiche dans la barre du haut, et chaque
 nom a sa propre mémoire du navigateur (vue active, vues 🔒 perso). Sans nom,
 les Listes de la même table partagent cette mémoire. Après « Appliquer »,
 cliquer sur **Enregistrer** dans Grist.
+
+### 5. Le bouton de création et les images (⚙)
+
+- **Libellé du bouton** : « ＋ Nouveau » d'office ; « Rendez-vous » donne
+  « ＋ Rendez-vous ».
+- **Images** : table où sont rangées les images collées dans la description. La
+  table `Images` du document sert d'office si elle existe ; « Aucune » désactive
+  le collage. Réglage commun avec la Page, la Galerie et le Kanban.
+
+### Exemple : le journal des interactions d'un projet
+
+1. Ajouter la Liste sur la table des interactions, et associer Titre, Date, Lien,
+   Description, et le type et les personnes en Pastilles.
+2. Dans ⚙ : un nom propre à la page (« Interactions Atelier vélo ») et le libellé
+   « Rendez-vous ».
+3. Créer une vue 👥 filtrée sur le projet : les nouvelles lignes reçoivent ce
+   projet, et la date du moment.
+
+**Page dupliquée pour un autre projet** : changer le filtre de la vue **et** le
+nom dans ⚙. Sinon, les deux pages partagent la vue active et les vues 🔒.
 
 ## La barre du haut
 
@@ -123,11 +149,12 @@ porte (un projet sans document) est quand même proposée, grisée.
 
 ## La liste
 
-- **Ordre** : sans tri choisi, par titre, de A à Z, avec la règle commune
+- **Ordre** : sans tri choisi, par date si une colonne Date est associée (la plus
+  récente en haut, les lignes « Sans date » à la fin) ; sinon par titre, de A à Z, avec la règle commune
   du tri (majuscules et accents ignorés, « n° 2 » avant « n° 10 », titres
   vides à la fin). Avec un tri choisi (« ⇅ Trier »), le titre départage les
   égalités.
-- **Une ligne** : titre, description courte en gris sur la même ligne,
+- **Une ligne** : date (si elle est associée), titre, description courte en gris sur la même ligne,
   pastilles à droite, puis ✏️. Textes complets au survol. Sur un widget
   étroit, la description et les pastilles passent sous le titre.
 - **Clic sur la ligne** (ou Entrée au clavier), **à l'essai** :
@@ -154,6 +181,10 @@ description, en Markdown.
 
 - **Lien** : l'adresse se colle dans son champ ; « 🔗 Ouvrir » la vérifie. Une
   adresse sans `https://` est signalée.
+- **Date** : avec l'heure si la colonne la garde. Une date tapée à moitié est
+  signalée et n'efface pas l'ancienne.
+- **Description** : une image s'y colle (Ctrl + V) ou s'y glisse ; elle est réduite
+  et rangée dans la table des images, le texte ne garde qu'un renvoi.
 - **Pastilles** : un clic ouvre le menu qui convient au type de la colonne
   (choix, cases à cocher, référence avec recherche, date…), le même que dans
   la Galerie. Les conditions de liste déroulante de Grist sont respectées. Une
@@ -162,7 +193,7 @@ description, en Markdown.
   colonnes modifiées le sont. La fiche reste ouverte ensuite. Fermer une fiche
   modifiée (✕, Annuler, Échap) demande confirmation.
 
-**＋ Nouveau** ouvre une fiche vide. Un filtre « est » à une seule valeur
+**＋ Nouveau** ouvre une fiche vide, à la date du moment. Un filtre « est » à une seule valeur
 préremplit sa colonne : dans la vue d'un projet, le nouveau document reçoit ce
 projet (#186). Une valeur reprise d'un filtre sur une colonne absente de la
 fiche est annoncée (« ℹ️ D'après la vue : … »), et un avertissement prévient si
@@ -173,7 +204,9 @@ avant « ✓ Sauvegarder ».
 
 - Les colonnes Texte, Nombre, Date et heure associées comme pastilles se
   lisent dans la fiche, mais ne s'y modifient pas.
-- Pas d'images collées dans la description : choix de simplicité.
+- Une image collée puis abandonnée (fiche fermée sans sauvegarder) reste dans la
+  table des images, comme dans les autres widgets.
+- La recherche ne porte pas sur les dates (règle commune).
 - Pas de suppression de ligne : elle se fait dans Grist.
 - Pas de « 👤 Moi » dans les filtres (la Galerie et le Kanban l'ont) : à
   ajouter si l'usage le demande.
