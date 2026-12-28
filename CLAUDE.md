@@ -80,12 +80,15 @@ Les widgets `parcours-doc`, `questions` et `echanges` servaient la plateforme de
 <!-- Lu par les compétences etat-des-lieux et cloture-session -->
 Claude lit et écrit les tâches avec `py "%USERPROFILE%\.claude\outils\taches.py"` (`config`, `lire`, `voir --id N`, `epics`, `creer`, `modifier` ; `--simulation` pour ne rien écrire), **y compris hors de ces deux compétences** : il n'y a pas de connecteur Grist, la clé `GRIST_API_KEY` est dans le `.env`.
 
+**Page d'aide des utilisateurs** (#370) : son texte ne vit que dans Grist. Quand un changement de widget modifie ce que voient les utilisateurs, Claude propose sa mise à jour : `py "%USERPROFILE%\.claude\outils\page_aide.py" lire`, puis `modifier` (simulation), et `--ecrire` seulement après accord sur le texte affiché. Jamais de copie de ce texte dans le dépôt, qui est public.
+
 `py` est le lanceur Python de Windows ; `python` seul n'est sûr que dans un venv activé. À vérifier sur chaque poste : `py --version` doit répondre (3.13.3 sur le poste vérifié le 2026-12-26).
 
 source: grist                      # grist | fichier | aucune
 serveur: https://grist.numerique.gouv.fr
 document: env:GRIST_KANBAN_DOC_ID  # identifiant gardé dans le .env (dépôt public)
 table: Taches
+page_aide: Info/15/Texte           # page d'aide des utilisateurs (table/ligne/colonne), lue par page_aide.py
 projet: 15                         # Kanban
 qui_par_defaut: 20                 # responsable du dépôt
 statuts_ouverts: 🖐️ À faire, ♻️ En cours

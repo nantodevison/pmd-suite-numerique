@@ -8,14 +8,14 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-26 19:42_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-28 02:05_
 
 ### 🖐️ À faire
+- [ ] #371 Améliorer l'affichage de "moi" (Moyenne, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #300 Galerie : modifier un objet lié depuis sa fiche de consultation (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #311 AJouter un vue de "causalité" traduisant les bloque et bloqué par (Basse, EPIC « Améliorer l'interface du kanban »)
 
 ### ♻️ En cours
-- [ ] #349 [Liste] : Ramener le widget Interaction dans Liste (Haute, EPIC « Fusionner `Interactions` dans `Listes` »)
 - [ ] #370 Page « Usages et nouveautés » et sections repliables (Haute, EPIC « Améliorer l'Ux générale »)
 
 <!-- fin kanban -->
@@ -23,15 +23,12 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 ## ⚠️ Prochaine séance
 - [ ] Le 4 janvier 2027 : envoyer aux collègues le message qui présente la page d'aide et ses nouveautés (#370) ; il remplace les six annonces en attente
 - [ ] Essayer taches.py voir sur un vrai projet Notion (testé sur faux serveur seulement)
-- [ ] « 👤 Moi » dans la Galerie (#297, publié) : dans ⚙ de chaque Galerie qui en a besoin, onglet « Qui suis-je ? », choisir la table des personnes, « Appliquer » puis « Enregistrer » dans Grist (Ctrl + F5 d'abord)
 
 ## En cours
 - [ ] Refaire le modèle ⚙ de la Galerie dans le document réel
 
 ## Prochaines étapes
 (Les étapes du projet sont désormais suivies dans Grist : voir « Kanban (Grist) » ci-dessus.)
-- [ ] Réparer les cellules EPIC / `qui_` invalides du document réel (en cours, par le responsable du dépôt)
-- [ ] Valider la fiche type d'écoute client (Docs) avec la personne référente de l'écoute client — à suivre dans le projet Grist « Fiche écoute client »
 
 ## Plus tard / idées
 (suggestions de Claude, à valider)
@@ -57,3 +54,6 @@ sont déplacées par la clôture de séance à la fin de DECISIONS.md. -->
 - 2026-12-26 — une seule page d'aide dans Grist, rangée par usages (« Je veux… »), nouveautés repliées en haut, droits d'accès côté utilisateurs compris ; le guide de l'administrateur reste une page à part ; le texte ne vit que dans Grist — une seule adresse à retenir, pas deux versions à tenir (#370)
 - 2026-12-26 — fusion d'Interactions dans Liste : le clic ouvre la note, ✏️ la fiche ; date et images collées ajoutées à Liste, facultatives ; bascule page par page après le 4 janvier 2027 — un seul comportement partout, et Liste couvre déjà l'essentiel (#349)
 - 2026-12-26 — Liste : le projet se choisit par les vues (vue 👥 filtrée, écran « Choisissez une vue »), pas de réglage « Projet » dans ⚙ comme dans Interactions — un seul système de filtre (#349)
+- 2026-12-28 — Liste avec une colonne Date : sans tri choisi, la plus récente en haut ; nouvelle ligne à la date du moment ; libellé du bouton de création dans ⚙ — de quoi remplacer Interactions sans changer les Listes existantes (#349)
+- 2026-12-28 — widget Interactions retiré du dépôt, code gardé au tag archive-widget-interactions ; bascule faite dans tous les projets sans attendre le 4 janvier 2027 — même règle que pour les widgets du GT CBS : un widget inutilisé ne reste pas en ligne (#349)
+- 2026-12-28 — page d'aide mise à jour par un petit outil (page_aide.py), limité à sa seule cellule Grist, simulation par défaut ; pas d'agent dédié — la séance qui change un widget sait déjà ce qui change pour les utilisateurs (#370)
