@@ -10,7 +10,8 @@
    le texte en Markdown viennent de fiche.js, les pastilles modifiables de
    edition.js. Il ne lit et n'écrit rien dans Grist.
 
-   Script avant celui-ci : fiche.js (règle « lien sûr »). Styles : champs.css.
+   Scripts avant celui-ci : fiche.js (règle « lien sûr ») et dates.js (champ
+   de date). Styles : champs.css.
 
    UTILISATION (exemple)
      const grille = Champs.grille();
@@ -90,6 +91,28 @@
     return [saisie, note];
   }
 
+  /**
+   * Champ d'une date, avec l'heure si la colonne la garde. Renvoie [saisie, aide].
+   *   type          : type Grist de la colonne (« Date », « DateTime:Europe/Paris »)
+   *   surChangement : appelée avec la date en secondes, ou null si on l'efface
+   *   lectureSeule  : true pour une colonne calculée par une formule
+   */
+  function date(valeur, { type, surChangement, lectureSeule = false }) {
+    const saisie = el('input', 'champ-saisie champ-date');
+    saisie.type = Dates.avecHeure(type) ? 'datetime-local' : 'date';
+    saisie.value = Dates.versSaisie(valeur, type);
+    saisie.disabled = lectureSeule;
+    const note = aide(lectureSeule ? NOTE_CALCULEE : '');
+    saisie.addEventListener('input', () => {
+      // Date tapée à moitié : le navigateur la donne comme vide. On ne la prend
+      // pas pour un effacement, qui ferait perdre l'ancienne sans prévenir.
+      const incomplete = saisie.validity.badInput;
+      note.textContent = incomplete ? '⚠️ Date incomplète : elle ne sera pas enregistrée' : '';
+      if (!incomplete) surChangement(Dates.depuisSaisie(saisie.value, type));
+    });
+    return [saisie, note];
+  }
+
   // Seul objet rendu visible au reste de la page.
-  window.Champs = { grille, ajouter, aide, vide, lien, NOTE_CALCULEE };
+  window.Champs = { grille, ajouter, aide, vide, lien, date, NOTE_CALCULEE };
 })();
