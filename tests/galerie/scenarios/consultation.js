@@ -35,21 +35,21 @@ Banc.lancer(async () => {
   ok('barre : « · Tâches #1 »', $('#fiche-libelle .fiche-numero')?.textContent === '· Tâches #1', $('#fiche-libelle .fiche-numero')?.textContent);
   ok('titre : la colonne qu\'affiche la référence (Nom)', $('#fiche-corps .consultation-titre')?.textContent === 'Rédiger le guide'
     && visible($('#fiche-corps .consultation-titre')));
-  ok('pastilles dans l\'ordre de Grist : statut, échéance, responsable, pilote, %',
-    textes('#fiche-corps .consultation-pastilles .pastille') === 'Fait|01/01/2026|Personne 02|Personne 03|50 %',
+  ok('pastilles : choix et références seulement (statut, responsable, pilote)',
+    textes('#fiche-corps .consultation-pastilles .pastille') === 'Fait|Personne 02|Personne 03',
     textes('#fiche-corps .consultation-pastilles .pastille'));
   const fait = $$('#fiche-corps .consultation-pastilles .pastille').find(p => p.textContent === 'Fait');
   ok('« Fait » aux couleurs de Grist', fait?.style.background === 'rgb(198, 246, 213)', fait?.style.background);
   ok('pastille : bulle « libellé : valeur »', fait?.title === 'Statut : Fait', fait?.title);
-  ok('paires : « Durée (jours) : 3 » seulement (titre, pièce jointe et colonnes internes omis)',
-    textes('#fiche-corps .consultation-paires .fiche-contexte-paire') === 'Durée (jours)3',
+  ok('paires avec leur libellé : date, %, nombre (#300 ; titre, pièce jointe et colonnes internes omis)',
+    textes('#fiche-corps .consultation-paires .fiche-contexte-paire') === 'Échéance01/01/2026|Avancement50 %|Durée (jours)3',
     textes('#fiche-corps .consultation-paires .fiche-contexte-paire'));
   ok('texte : libellé « Note » puis Markdown rendu',
     $('#fiche-corps .consultation-texte .fiche-libelle-texte')?.textContent === 'Note'
     && $('#fiche-corps .consultation-texte .fiche-md-rendu strong')?.textContent === 'Plan'
     && !!$('#fiche-corps .consultation-texte .fiche-md-rendu input[type="checkbox"]'));
   ok('prévu pour #300 : chaque valeur porte sa colonne (data-col)',
-    $$('#fiche-corps .consultation [data-col]').map(e => e.dataset.col).join() === 'Nom,statut,Echeance,Responsable,Pilote,Avancement,Duree,Note',
+    $$('#fiche-corps .consultation [data-col]').map(e => e.dataset.col).join() === 'Nom,statut,Responsable,Pilote,Echeance,Avancement,Duree,Note',
     $$('#fiche-corps .consultation [data-col]').map(e => e.dataset.col).join());
   ok('pied « Sauvegarder / Annuler » masqué', !visible(piedFiche()));
   ok('rien d\'écrit dans Grist', FAUX_GRIST.actions.length === 0);
@@ -125,5 +125,51 @@ Banc.lancer(async () => {
   await attendre(100);
   ok('fiche rouverte : carte normale, pied visible', !ETAT.fiche.consultation && visible(piedFiche())
     && !$('#fiche-libelle').classList.contains('en-consultation'));
+
+  // ── G. ⚙ « Objets liés » : colonnes masquées par table visée (#300) ──
+  const boutonReglages = (texte) => $$('#reglages .fenetre-pied button').find(b => b.textContent.trim() === texte);
+  const cases = () => $$('#reglages .reglage-colonne input');
+  const decocher = (col) => cases().find(c => c.dataset.col === col).click();
+  tache('Rédiger le guide').click();
+  await attendre(200);
+  ouvrirReglages();
+  await attendre(50);
+  ok('⚙ : une seule table, « Tâches (table Taches) »', textes('#reglages .reglage-colonnes-table legend') === 'Tâches (table Taches)',
+    textes('#reglages .reglage-colonnes-table legend'));
+  ok('⚙ : toutes les colonnes affichables, cochées (ni titre, ni pièce jointe, ni colonne interne)',
+    cases().map(c => c.dataset.col).join() === 'statut,Note,Echeance,Responsable,Pilote,Avancement,Duree' && cases().every(c => c.checked),
+    cases().map(c => c.dataset.col).join());
+  decocher('Duree');
+  decocher('Pilote');
+  await attendre(50);
+  const onglet = $$('#reglages .fenetre-onglet').find(o => o.textContent.includes('Objets liés'));
+  ok('⚙ : onglet en ✓ et fenêtre marquée modifiée', onglet?.dataset.etat === 'ok' && $('#reglages').classList.contains('modifiee'));
+  Banc.repondre(true);
+  boutonReglages('Annuler').click();
+  await attendre(100);
+  ok('Annuler : rien d\'enregistré', !('colonnesMasquees' in FAUX_GRIST.options) && !Object.keys(ETAT.masquees).length);
+  ouvrirReglages();
+  await attendre(50);
+  ok('⚙ rouvert : tout est de nouveau coché', cases().every(c => c.checked));
+  decocher('Duree');
+  decocher('Pilote');
+  boutonReglages('✓ Appliquer').click();
+  await attendre(300);
+  ok('Appliquer : réglage enregistré dans le document',
+    JSON.stringify(FAUX_GRIST.options.colonnesMasquees) === '{"Taches":["Duree","Pilote"]}', JSON.stringify(FAUX_GRIST.options.colonnesMasquees));
+  ok('objet affiché redessiné sans ces colonnes', ETAT.fiche.consultation?.id === 1
+    && $$('#fiche-corps .consultation [data-col]').map(e => e.dataset.col).join() === 'Nom,statut,Responsable,Echeance,Avancement,Note',
+    $$('#fiche-corps .consultation [data-col]').map(e => e.dataset.col).join());
+  ouvrirReglages();
+  await attendre(50);
+  ok('⚙ rouvert : les deux colonnes décochées', cases().filter(c => !c.checked).map(c => c.dataset.col).join() === 'Pilote,Duree');
+  decocher('Duree');   // un clic la recoche
+  decocher('Pilote');
+  boutonReglages('✓ Appliquer').click();
+  await attendre(300);
+  ok('tout recoché : réglage vide, colonnes revenues', JSON.stringify(FAUX_GRIST.options.colonnesMasquees) === '{}'
+    && !!$('#fiche-corps [data-col="Duree"]') && !!$('#fiche-corps [data-col="Pilote"]'));
+  ok('option mal formée : ignorée', JSON.stringify([null, 'x', ['a'], { T: 'x', U: [1, 'ID'], V: [] }].map(Consultation.lireOption))
+    === '[{},{},{},{"U":["ID"]}]');
   fermerFiche(true);
 });

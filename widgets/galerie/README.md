@@ -374,9 +374,12 @@ Associer une colonne **pièce jointe** (par exemple `Image`) au champ
     dans la fiche, **en lecture seule** (#240) : « ← Retour à « … » » (ou
     Échap) ramène à la carte, avec demande de confirmation si la carte a
     des modifications non sauvegardées. Tout est déduit de la structure de
-    sa table, rien n'est à régler : titre (la colonne qu'affiche la
-    référence), pastilles (choix, références, cases à cocher, dates, %),
-    « libellé : valeur » pour le reste, textes en Markdown. Colonnes vides,
+    sa table, sans réglage obligatoire : titre (la colonne qu'affiche la
+    référence), pastilles (choix et références), « libellé : valeur » pour
+    le reste (dates, cases à cocher, nombres…), textes en Markdown. Les
+    colonnes techniques (identifiants, couleurs…) se décochent dans **⚙**,
+    onglet **« Objets liés »** (#300), table par table ; une colonne ajoutée
+    ensuite dans Grist est affichée d'office. Colonnes vides,
     pièces jointes et colonnes internes ne sont pas affichées ; la ligne
     est relue à chaque clic. Dessin commun dans `_commun/consultation.js` ;
     la modification depuis cette fiche est prévue (#300).
@@ -406,11 +409,12 @@ Associer une colonne **pièce jointe** (par exemple `Image`) au champ
   principal prérempli avec le modèle. Rien n'est créé dans Grist avant
   « ✓ Sauvegarder » (un titre est alors exigé) ; fermer la fiche ne laisse
   aucune ligne vide. La fiche reste ensuite ouverte sur la carte créée.
-- **⚙** : fenêtre commune aux widgets (`fenetre.js`, #249), en trois onglets,
+- **⚙** : fenêtre commune aux widgets (`fenetre.js`, #249), en cinq onglets,
   « Nom de la Galerie » (voir plus haut ; ℹ️ tant qu'il est vide),
   « Modèle de texte » des nouvelles cartes, en Markdown, enregistré dans
   le document Grist (chaque Galerie a le sien ; rien dans le dépôt), et
-  « Qui suis-je ? » (table des personnes, voir plus haut).
+  « Qui suis-je ? » (table des personnes, voir plus haut), « Images » et
+  « Objets liés » (colonnes montrées en consultation, voir plus haut).
   « Reprendre le texte de … » copie le texte de la carte ouverte ou
   sélectionnée, pour en faire un squelette. « ✓ Appliquer », puis
   « Enregistrer » dans Grist ; fermer sans appliquer demande confirmation.
