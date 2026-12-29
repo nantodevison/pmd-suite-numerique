@@ -24,6 +24,8 @@
   <link rel="stylesheet" href="../_commun/filtres.css" />
   <link rel="stylesheet" href="../_commun/vues.css" />
   <link rel="stylesheet" href="../_commun/tri.css" />
+  <!-- Bouton 👤 et panneau « Qui suis-je ? », communs avec la Galerie (#371) -->
+  <link rel="stylesheet" href="../_commun/moi.css" />
   <style>
 /* ══════════════════════════════════════════════════════════════
    KANBAN GRIST — styles v3
@@ -134,17 +136,13 @@ html, body { height: 100%; font-family: var(--font); font-size: 13px; color: var
 .colonne-fleche:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .colonne-fleche:disabled { opacity: .3; cursor: default; }
 
-/* ── « Qui suis-je ? » (#202) ── */
+/* ── « Qui suis-je ? » (#202) : forme du bouton, le reste est dans ../_commun/moi.css ── */
 .btn-moi {
-  flex-shrink: 0; max-width: 200px; padding: 4px 10px;
+  flex-shrink: 0; padding: 4px 10px;
   font-size: 12px; font-family: var(--font); color: var(--text);
   border: 1.5px solid var(--border); border-radius: 999px; background: none; cursor: pointer;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .btn-moi:hover { background: var(--col-bg); }
-.btn-moi.hidden { display: none; }
-/* Filtre « Moi » actif sans personne déclarée */
-.btn-moi.a-declarer { border-color: var(--danger); color: var(--danger); }
 .filtre-lien:disabled { opacity: .4; cursor: default; text-decoration: none; }
 
 /* ── Boutons ── */
@@ -551,7 +549,7 @@ textarea.edit-control { resize: vertical; min-height: 90px; line-height: 1.5; }
       <input type="search" id="recherche" class="recherche" placeholder="🔍 Rechercher… ou #numéro"
              title="Tous les mots, dans n'importe quelle colonne (accents ignorés) ; #203 : carte n° 203" autocomplete="off" />
       <!-- « Qui suis-je ? » (#202) : nom de la personne, retenu par le navigateur -->
-      <button id="btn-moi" class="btn-moi hidden">👤 Qui suis-je ?</button>
+      <button id="btn-moi" class="btn-moi" hidden>👤 Qui suis-je ?</button>
       <span id="toolbar-table-name" class="toolbar-table-name"></span>
     </div>
   </header>
@@ -571,16 +569,6 @@ textarea.edit-control { resize: vertical; min-height: 90px; line-height: 1.5; }
     <div class="resumes-vue" id="resumes-vue">
       <button id="tri-bouton" class="filtre-ajouter resume-vue">⇅ Trier</button>
       <button id="colonnes-bouton" class="filtre-ajouter resume-vue">▦ Colonnes</button>
-    </div>
-  </div>
-
-  <!-- « Qui suis-je ? » (#202) : choix de son nom parmi les personnes de « Assigné à » -->
-  <div id="moi-popover" class="filtre-popover hidden">
-    <p class="vue-aide">Votre nom, retenu par ce navigateur seulement. Il sert au filtre « Assigné à est 👤 Moi ».</p>
-    <input id="moi-recherche" class="filtre-recherche" type="search" placeholder="Rechercher…" autocomplete="off" />
-    <div id="moi-liste" class="filtre-valeurs"></div>
-    <div class="filtre-pied">
-      <button id="moi-oublier" class="filtre-lien">Oublier mon nom</button>
     </div>
   </div>
 

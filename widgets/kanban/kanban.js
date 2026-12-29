@@ -813,12 +813,9 @@ async function chargerMoi() {
 /** Retient l'identité (numéro de ligne, ou null pour l'oublier), puis redessine. */
 function choisirMoi(id) {
   STATE.moi = id;
-  if (!Moi.retenir(_docName, tablePersonnes(), id)) {
-    showToast('⚠️ Ce navigateur ne peut pas retenir votre nom : il sera oublié au rechargement.', 3500);
-  }
-  fermerPopovers();
+  const retenu = Moi.retenir(_docName, tablePersonnes(), id);
   renderBoard();
-  showToast(id ? `✓ Vous êtes ${nomAffiche('assigne', id)}` : '✓ Nom oublié');
+  Moi.annoncer(retenu, nomMoi());
 }
 
 /** Nom de la personne déclarée, nettoyé comme les valeurs des cellules ('' si personne). */
@@ -831,58 +828,28 @@ function filtreMoiActif() {
   return STATE.filters.some(f => f.valeurs.includes(MOI));
 }
 
-/** Bouton 👤 de la barre du haut : nom déclaré, ou invitation à se déclarer. */
-function majBoutonMoi() {
-  const btn = document.getElementById('btn-moi');
-  if (!btn) return;
-  // Sans colonne Référence pour « Assigné à », il n'y a personne à choisir
-  btn.classList.toggle('hidden', !REFS.assigne);
-  const nom = STATE.moi ? nomAffiche('assigne', STATE.moi) : '';
-  // Une fois déclaré, le bouton se réduit pour laisser la place à la barre (#214)
-  btn.textContent = nom ? '👤' : '👤 Qui suis-je ?';
-  btn.title = nom
-    ? `Utilisateur déclaré : ${nom}. Retenu par ce navigateur, cliquer pour changer.`
-    : 'Indiquez qui vous êtes pour utiliser le filtre « 👤 Moi »';
-  // Un filtre « Moi » est actif mais personne n'est déclaré : on attire l'œil
-  btn.classList.toggle('a-declarer', !STATE.moi && filtreMoiActif());
-}
+/* Bouton 👤 et panneau « Qui suis-je ? » : communs avec la Galerie
+   (../_commun/moi.js, #371). Ici, les personnes de « Assigné à ». */
+let UI_MOI = null;   // créée au chargement de la page
 
-/** Ouvre le panneau « Qui suis-je ? » sous le bouton 👤. */
-function ouvrirMoi(ancre) {
-  fermerPopovers();
-  document.getElementById('moi-recherche').value = '';
-  remplirMoi();
-  placerSous(document.getElementById('moi-popover'), ancre);
-  document.getElementById('moi-recherche').focus();
-}
-
-/** Liste des personnes (équipe projet, ou toute la table), par nom, selon la recherche. */
-function remplirMoi() {
-  const liste = document.getElementById('moi-liste');
-  const saisie = document.getElementById('moi-recherche').value;
-  const personnes = optionsProposees('assigne', STATE.moi ? [STATE.moi] : [])
-    .filter(o => Recherche.correspond(saisie, pourRecherche(o.nom || '')))
-    .sort((a, b) => (a.nom || '').localeCompare(b.nom || '', 'fr'));
-  liste.innerHTML = '';
-  personnes.forEach(o => {
-    const ligne = document.createElement('label');
-    ligne.className = 'filtre-valeur';
-    const choix = document.createElement('input');
-    choix.type = 'radio';
-    choix.name = 'moi';
-    choix.checked = o.id === STATE.moi;
-    choix.addEventListener('change', () => choisirMoi(o.id));
-    const nom = document.createElement('span');
-    nom.className = 'filtre-valeur-nom';
-    nom.textContent = o.nom || `(ligne ${o.id})`;
-    ligne.append(choix, nom);
-    liste.appendChild(ligne);
+function creerInterfaceMoi() {
+  UI_MOI = Moi.creerInterface({
+    bouton:         document.getElementById('btn-moi'),
+    // Sans colonne Référence pour « Assigné à », il n'y a personne à choisir
+    disponible:     () => !!REFS.assigne,
+    idActuel:       () => STATE.moi,
+    nomActuel:      nomMoi,
+    filtreActif:    filtreMoiActif,
+    colonne:        () => 'Assigné à',
+    // L'équipe projet de ⚙, ou toute la table si aucune n'est choisie
+    personnes:      () => optionsProposees('assigne', STATE.moi ? [STATE.moi] : []),
+    choisir:        choisirMoi,
+    avantOuverture: fermerPopovers,
   });
-  if (personnes.length === 0) {
-    liste.innerHTML = '<div class="filtre-aucune">Aucune personne ne correspond.</div>';
-  }
-  document.getElementById('moi-oublier').disabled = !STATE.moi;
 }
+
+/** Met à jour le bouton 👤 (sans effet avant la création de l'interface). */
+function majBoutonMoi() { if (UI_MOI) UI_MOI.majBouton(); }
 
 /* ── Interface des vues (../_commun/vues.js, #231) ──────────────
    La barre (onglets ou sélecteur ▾, ⋯, « ＋ Vue », « 🔽 Filtres »), les
@@ -982,7 +949,7 @@ function ouvrirMesTaches() {
   if (STATE.moi) {
     showToast('✓ Vue « Mes tâches » créée. Masquez les statuts inutiles avec ▦ Colonnes', 4500);
   } else {
-    ouvrirMoi(document.getElementById('btn-moi'));
+    UI_MOI.ouvrir();
     showToast('✓ Vue « Mes tâches » créée : indiquez qui vous êtes pour y voir vos cartes', 4500);
   }
 }
@@ -1054,7 +1021,7 @@ function placerSous(pop, ancre) {
 /** Ferme tous les panneaux ouverts : ceux des vues, l'éditeur de filtre, « Qui suis-je ? ». */
 function fermerPopovers() {
   if (UI_VUES) UI_VUES.fermerMenus(); else fermerFiltre();
-  document.getElementById('moi-popover')?.classList.add('hidden');
+  if (UI_MOI) UI_MOI.fermer();
 }
 
 /* ── Éditeur de colonnes ── */
@@ -3187,9 +3154,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('colonnes-toutes')?.addEventListener('change', (e) => basculerToutesColonnes(e.target.checked));
 
   // « Qui suis-je ? » (#202)
-  document.getElementById('btn-moi')     ?.addEventListener('click', (e) => ouvrirMoi(e.currentTarget));
-  document.getElementById('moi-recherche')?.addEventListener('input', remplirMoi);
-  document.getElementById('moi-oublier') ?.addEventListener('click', () => choisirMoi(null));
+  creerInterfaceMoi();
+  majBoutonMoi();   // Grist a pu envoyer ses données avant
 
   // Un clic ailleurs ferme les panneaux (sauf sur ce qui en ouvre un)
   document.addEventListener('mousedown', (e) => {

@@ -18,8 +18,10 @@ Banc.lancer(async () => {
       .find(b => b.textContent.trim() === '✓ Appliquer').click();
     await attendre(200);
   };
-  const items = () => $$('.fiche-menu .fiche-menu-item');
-  const saisie = () => $('.fiche-menu .fiche-menu-saisie');
+  // Panneau « Qui suis-je ? » commun avec le Kanban (#371)
+  const ouvert = () => !$('#moi-popover').classList.contains('hidden');
+  const lignes = () => $$('#moi-liste .filtre-valeur');
+  const nomsPanneau = () => lignes().map(l => l.textContent);
 
   // ── A. Sans table des personnes ──
   ok('sans table réglée : bouton 👤 caché', bouton().hidden);
@@ -73,24 +75,47 @@ Banc.lancer(async () => {
     $('#filtres-actifs .filtre-chip')?.textContent);
   AFFICHAGE.ui.fenetre.fermer({ forcer: true });
 
-  // ── D. Changer de nom, puis l'oublier (14 personnes > 12 : menu avec recherche) ──
+  // ── D. Panneau 👤 : qui est « moi », changer de nom, puis l'oublier ──
   ETAT.filtres = [{ col: 'Redacteurs', op: 'est', valeurs: [Moi.VALEUR] }];
   afficherGrille();
   bouton().click();
   await attendre(150);
-  ok('menu 👤 : champ de recherche', !!saisie());
-  ok('menu 👤 : « oublier mon nom » en tête', items()[0]?.textContent === '— oublier mon nom —', items()[0]?.textContent);
-  saisie().value = '01';
-  saisie().dispatchEvent(new Event('input'));
-  await attendre(50);
-  items().find(i => i.textContent === 'Personne 01').click();
+  ok('panneau 👤 : ouvert, dans la fenêtre', ouvert()
+    && $('#moi-popover').getBoundingClientRect().right <= window.innerWidth);
+  ok('panneau 👤 : « Vous êtes : Personne 03 »', $('#moi-actuel').textContent === 'Vous êtes : Personne 03', $('#moi-actuel').textContent);
+  ok('panneau 👤 : la colonne citée en exemple', $('#moi-aide').textContent.includes('« Rédacteurs est 👤 Moi »'), $('#moi-aide').textContent);
+  ok('panneau 👤 : soi-même en tête et seul coché', nomsPanneau()[0] === 'Personne 03'
+    && $$('#moi-liste input:checked').length === 1 && lignes()[0].querySelector('input').checked, nomsPanneau().join('|'));
+  ok('panneau 👤 : toute la table, le reste de A à Z', lignes().length > 12
+    && nomsPanneau().slice(1).join() === nomsPanneau().slice(1).sort((a, b) => a.localeCompare(b, 'fr')).join(), nomsPanneau().join('|'));
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  ok('Échap ferme le panneau', !ouvert());
+  bouton().click();
+  await attendre(150);
+  bouton().click();
+  await attendre(150);
+  ok('un second clic sur 👤 le referme', !ouvert());
+  bouton().click();
+  await attendre(150);
+  document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  ok('un clic ailleurs le ferme', !ouvert());
+
+  bouton().click();
+  await attendre(150);
+  $('#moi-recherche').value = 'zzz';
+  $('#moi-recherche').dispatchEvent(new Event('input'));
+  ok('recherche sans résultat : message', /Aucune personne/.test($('#moi-liste').textContent), $('#moi-liste').textContent);
+  $('#moi-recherche').value = '01';
+  $('#moi-recherche').dispatchEvent(new Event('input'));
+  lignes().find(l => l.textContent === 'Personne 01').querySelector('input').click();
   await attendre(100);
+  ok('choix fait : panneau fermé', !ouvert());
   ok('Personne 01 retenue (clé commune)', localStorage.getItem(CLE) === '1', localStorage.getItem(CLE));
   ok('toujours la carte 3', cartes() === '3', cartes());
 
   bouton().click();
   await attendre(150);
-  items()[0].click();   // — oublier mon nom —
+  $('#moi-oublier').click();
   await attendre(100);
   ok('nom oublié : clé effacée', localStorage.getItem(CLE) === null);
   ok('sans déclaration : aucune carte', cartes() === '', cartes());
@@ -98,6 +123,12 @@ Banc.lancer(async () => {
     $('#grille .message')?.textContent);
   ok('bouton 👤 en rouge, « Qui suis-je ? »', bouton().classList.contains('a-declarer')
     && bouton().textContent === '👤 Qui suis-je ?', bouton().className);
+
+  bouton().click();
+  await attendre(150);
+  ok('sans nom : le panneau le dit, rien à oublier, rien de coché', /pas encore indiqué/.test($('#moi-actuel').textContent)
+    && getComputedStyle($('#moi-oublier')).display === 'none' && !$('#moi-liste input:checked'), $('#moi-actuel').textContent);
+  document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
 
   // ── E. Nouvelle carte : « Moi » prérempli par le nom déclaré ──
   choisirMoi(5);

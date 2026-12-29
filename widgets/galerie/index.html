@@ -27,6 +27,8 @@
   <link rel="stylesheet" href="../_commun/vues.css" />
   <!-- Panneau du tri, commun avec le Kanban (#232) -->
   <link rel="stylesheet" href="../_commun/tri.css" />
+  <!-- Bouton 👤 et panneau « Qui suis-je ? », communs avec le Kanban (#371) -->
+  <link rel="stylesheet" href="../_commun/moi.css" />
   <style>
 /* ══════════════════════════════════════════════════════════════
    GALERIE GRIST — styles (même palette que le Kanban)
@@ -74,11 +76,6 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 /* « ? » et ⚙ : petits boutons carrés, en gris comme dans le Kanban */
 .bouton-icone { padding: 5px 10px; font-size: 14px; line-height: 1; color: var(--text-muted); }
 .bouton-icone:hover { color: var(--text); }
-/* 👤 « Qui suis-je ? » (#297), comme dans le Kanban : rouge si un filtre
-   « 👤 Moi » est actif sans personne déclarée */
-.bouton-moi { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bouton-moi[hidden] { display: none; }
-.bouton-moi.a-declarer { border-color: var(--danger); color: var(--danger); }
 .bouton-nouvelle { border: none; background: var(--accent); color: #fff; font-weight: 600; }
 
 /* Barre des vues (#204) : onglets, « ＋ Vue » et « 🔽 Filtres » sont
@@ -329,7 +326,7 @@ button.fiche-lie-ouvrable:hover, button.fiche-lie-ouvrable:focus-visible { borde
     <input type="search" class="recherche" id="recherche" placeholder="🔍 Rechercher… ou #numéro"
            title="Tous les mots, dans n'importe quelle colonne (accents ignorés) ; #12 : ligne n° 12" />
     <!-- « Qui suis-je ? » (#297) : caché tant qu'aucune table des personnes n'est réglée dans ⚙ -->
-    <button type="button" class="bouton-barre bouton-moi" id="btn-moi" hidden>👤 Qui suis-je ?</button>
+    <button type="button" class="bouton-barre btn-moi" id="btn-moi" hidden>👤 Qui suis-je ?</button>
     <button type="button" class="bouton-barre bouton-nouvelle" id="btn-nouvelle">+ Nouvelle carte</button>
   </header>
 
