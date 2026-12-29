@@ -19,7 +19,7 @@ _Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-1
 (rien de prévu)
 
 ## En cours
-- [ ] Refaire le modèle ⚙ de la Galerie dans le document réel
+(rien en cours)
 
 ## Prochaines étapes
 (Les étapes du projet sont désormais suivies dans Grist : voir « Kanban (Grist) » ci-dessus.)
