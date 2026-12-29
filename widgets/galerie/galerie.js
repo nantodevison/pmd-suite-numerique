@@ -1730,62 +1730,49 @@ function aideMoiNonDeclare() {
       + 'dans ⚙ (onglet « Qui suis-je ? »), puis indiquez qui vous êtes avec le bouton 👤.';
 }
 
-/** Bouton 👤 de la barre : caché sans table des personnes ; nom déclaré, ou invitation à se déclarer. */
-function majBoutonMoi() {
-  const btn = document.getElementById('btn-moi');
-  btn.hidden = !ETAT.refMoi;
-  const nom = nomMoi();
-  // Une fois déclaré, le bouton se réduit pour laisser la place à la barre (comme le Kanban)
-  btn.textContent = nom ? '👤' : '👤 Qui suis-je ?';
-  btn.title = nom
-    ? `Vous êtes ${nom} (retenu par ce navigateur). Cliquer pour changer.`
-    : 'Indiquez qui vous êtes pour utiliser le filtre « 👤 Moi »';
-  // Un filtre « Moi » est actif mais personne n'est déclaré : on attire l'œil
-  btn.classList.toggle('a-declarer', !nom && filtreMoiActif());
+/* Bouton 👤 et panneau « Qui suis-je ? » : communs avec le Kanban
+   (../_commun/moi.js, #371). Ici, les lignes de la table des personnes. */
+let UI_MOI = null;   // créée au chargement de la page
+
+function creerInterfaceMoi() {
+  UI_MOI = Moi.creerInterface({
+    bouton:         document.getElementById('btn-moi'),
+    disponible:     () => !!ETAT.refMoi,
+    idActuel:       () => ETAT.moi,
+    nomActuel:      nomMoi,
+    filtreActif:    filtreMoiActif,
+    colonne:        () => libelleFiltre(colonnesPersonnes()[0]),
+    personnes:      relirePersonnes,
+    choisir:        choisirMoi,
+    avantOuverture: () => AFFICHAGE.ui.fermerMenus(),
+  });
 }
 
+/** Met à jour le bouton 👤 (sans effet avant la création de l'interface). */
+function majBoutonMoi() { if (UI_MOI) UI_MOI.majBouton(); }
+
 /**
- * Menu « Qui suis-je ? » sous le bouton 👤 : les personnes de la table, de
- * A à Z (avec un champ de recherche au-delà de Edition.SEUIL_RECHERCHE), et
- * « — oublier mon nom — » si l'on est déclaré. La table est relue à chaque
- * ouverture : une personne ajoutée entre-temps doit être proposée.
+ * Personnes du panneau. La table est relue à chaque ouverture : une personne
+ * ajoutée entre-temps doit être proposée. null si elle est illisible.
  */
-async function ouvrirMoi(ancre) {
+async function relirePersonnes() {
   let ref = null;
   try {
     ref = await lireReferenceMoi(await Colonnes.lireDocument());
   } catch (err) {
     console.error('Galerie – lecture de la table des personnes impossible :', err);
   }
-  if (!ref) { afficherToast('⚠️ Impossible de lire la liste des personnes', 3000); return; }
+  if (!ref) { afficherToast('⚠️ Impossible de lire la liste des personnes', 3000); return null; }
   ETAT.refMoi = ref;
-  if (!ancre.isConnected) return;
-  const options = ref.options
-    .map(o => ({ valeur: o.id, libelle: o.nom || `n° ${o.id}` }))
-    .sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
-  const oublier = '— oublier mon nom —';
-  if (options.length > Edition.SEUIL_RECHERCHE) {
-    Fiche.menuRecherche(ancre, {
-      options: ETAT.moi ? [{ valeur: 0, libelle: oublier }, ...options] : options,
-      placeholder: 'Qui êtes-vous ? (rechercher)',
-      surChoix: choisirMoi,
-    });
-  } else {
-    Fiche.menuChoix(ancre, {
-      options, selection: [ETAT.moi],
-      vide: ETAT.moi ? oublier : undefined, valeurVide: 0,
-      surChoix: choisirMoi,
-    });
-  }
+  return ref.options;
 }
 
-/** Retient l'identité (numéro de ligne, ou 0 pour l'oublier), puis redessine. */
+/** Retient l'identité (numéro de ligne, ou null pour l'oublier), puis redessine. */
 function choisirMoi(id) {
-  ETAT.moi = Number(id) || null;
-  const retenu = Moi.retenir(ETAT.docNom, ETAT.personnes, ETAT.moi);
+  ETAT.moi = id;
+  const retenu = Moi.retenir(ETAT.docNom, ETAT.personnes, id);
   afficherGrille();
-  afficherToast(!retenu ? '⚠️ Ce navigateur ne peut pas retenir votre nom : il sera oublié au rechargement.'
-    : ETAT.moi ? `✓ Vous êtes ${nomMoi()}` : '✓ Nom oublié', retenu ? 2200 : 3500);
+  Moi.annoncer(retenu, nomMoi());
 }
 
 /**
@@ -2078,7 +2065,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-nouvelle').addEventListener('click', ouvrirNouvelleFiche);
   document.getElementById('btn-reglages').addEventListener('click', ouvrirReglages);
   document.getElementById('btn-aide').addEventListener('click', () => fenetreAide().ouvrir());
-  document.getElementById('btn-moi').addEventListener('click', (e) => ouvrirMoi(e.currentTarget));
+  creerInterfaceMoi();
+  majBoutonMoi();   // Grist a pu envoyer ses données avant
   document.getElementById('reglages-reprendre').addEventListener('click', reprendreTexteCarte);
   document.getElementById('bandeau-notepad-bouton').addEventListener('click', () =>
     convertirNotepad().catch(err => afficherToast(`⚠️ Erreur : ${err.message || err}`, 4000)));
@@ -2091,8 +2079,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Réglages, mode d'emploi ou « Gérer la vue » ouverts : Échap ne concerne
     // qu'eux (fenetre.js les ferme elle-même, avec confirmation si besoin).
     if (fenetreReglages().estOuverte() || fenetreAide().estOuverte() || AFFICHAGE.ui.fenetre.estOuverte()) return;
-    // Un panneau des vues ou un filtre ouvert : on le ferme, lui seul
-    if (panneauOuvert()) { AFFICHAGE.ui.fermerMenus(); return; }
+    // Un panneau des vues, un filtre ou « Qui suis-je ? » ouvert : on le ferme, lui seul
+    if (panneauOuvert()) { AFFICHAGE.ui.fermerMenus(); UI_MOI.fermer(); return; }
     // Consultation d'un objet lié (#240) : Échap ramène à la carte
     if (ETAT.fiche.consultation) { FICHE.finConsultation(); return; }
     if (ETAT.fiche.ouverte) fermerFiche();

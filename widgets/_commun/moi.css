@@ -1,0 +1,18 @@
+/* ══════════════════════════════════════════════════════════════
+   MOI — bouton 👤 et panneau « Qui suis-je ? » (moi.js, Moi.creerInterface)
+   ══════════════════════════════════════════════════════════════
+   Communs au Kanban et à la Galerie (#371). Le panneau reprend les classes
+   du panneau des filtres : à charger APRÈS filtres.css et vues.css. La forme
+   du bouton (arrondi, taille) reste celle de la barre de chaque widget.
+   ══════════════════════════════════════════════════════════════ */
+
+.btn-moi { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-moi[hidden] { display: none; }
+/* Filtre « 👤 Moi » actif sans personne déclarée : on attire l'œil */
+.btn-moi.a-declarer { border-color: var(--danger); color: var(--danger); }
+
+/* « Vous êtes : … », en haut du panneau */
+.moi-actuel { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+/* La personne déclarée, cochée et en tête de liste */
+.filtre-valeur.moi-choisi .filtre-valeur-nom { font-weight: 600; }
+#moi-oublier[hidden] { display: none; }
