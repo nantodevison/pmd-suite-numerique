@@ -8,21 +8,17 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-28 02:05_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-29 01:24_
 
 ### 🖐️ À faire
 - [ ] #371 Améliorer l'affichage de "moi" (Moyenne, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #300 Galerie : modifier un objet lié depuis sa fiche de consultation (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #311 AJouter un vue de "causalité" traduisant les bloque et bloqué par (Basse, EPIC « Améliorer l'interface du kanban »)
 
-### ♻️ En cours
-- [ ] #370 Page « Usages et nouveautés » et sections repliables (Haute, EPIC « Améliorer l'Ux générale »)
-
 <!-- fin kanban -->
 
 ## ⚠️ Prochaine séance
-- [ ] Le 4 janvier 2027 : envoyer aux collègues le message qui présente la page d'aide et ses nouveautés (#370) ; il remplace les six annonces en attente
-- [ ] Essayer taches.py voir sur un vrai projet Notion (testé sur faux serveur seulement)
+- [ ] Essayer taches.py sur un vrai projet Notion : d'abord lire et voir, puis un ajout de description sur une tâche sans enjeu (nouvelle version de l'API, testée sur faux serveur seulement)
 
 ## En cours
 - [ ] Refaire le modèle ⚙ de la Galerie dans le document réel
@@ -57,3 +53,4 @@ sont déplacées par la clôture de séance à la fin de DECISIONS.md. -->
 - 2026-12-28 — Liste avec une colonne Date : sans tri choisi, la plus récente en haut ; nouvelle ligne à la date du moment ; libellé du bouton de création dans ⚙ — de quoi remplacer Interactions sans changer les Listes existantes (#349)
 - 2026-12-28 — widget Interactions retiré du dépôt, code gardé au tag archive-widget-interactions ; bascule faite dans tous les projets sans attendre le 4 janvier 2027 — même règle que pour les widgets du GT CBS : un widget inutilisé ne reste pas en ligne (#349)
 - 2026-12-28 — page d'aide mise à jour par un petit outil (page_aide.py), limité à sa seule cellule Grist, simulation par défaut ; pas d'agent dédié — la séance qui change un widget sait déjà ce qui change pour les utilisateurs (#370)
+- 2026-12-28 — taches.py ajoute le nouveau texte d'une description en haut, dans Grist comme dans Notion ; les commentaires restent à la suite, et les cartes déjà remplies ne sont pas réordonnées — lire le plus récent d'abord, l'historique en descendant
