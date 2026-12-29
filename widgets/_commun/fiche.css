@@ -193,6 +193,16 @@ body .fiche-centre .fiche-contexte { grid-template-columns: max-content 1fr max-
 .fiche-contexte.consultation-paires { display: flex; flex-wrap: wrap; gap: 7px 22px; }
 .consultation-paires .fiche-contexte-paire { display: flex; align-items: baseline; gap: 8px; min-width: 0; max-width: 100%; }
 .consultation-texte { display: flex; flex-direction: column; gap: 6px; }
+/* Onglet « Objets liés » de ⚙ : une case par colonne, sur plusieurs colonnes si la place le permet (#300) */
+.reglage-colonnes { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.reglage-colonnes-table {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 14px;
+  margin: 0; padding: 8px 12px 10px; min-width: 0;
+  border: 1px solid var(--border, #e2e8f0); border-radius: 8px;
+}
+.reglage-colonnes-table legend { padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--text-muted, #718096); }
+.reglage-colonne { display: flex; align-items: baseline; gap: 7px; min-width: 0; font-size: 13px; cursor: pointer; }
+.reglage-colonne span { min-width: 0; overflow-wrap: anywhere; }
 .consultation-vide { font-size: 12.5px; color: var(--text-muted, #718096); }
 /* « ← Retour à « … » », dans la barre de la fiche : un lien, pas un gros bouton */
 .fiche-retour {

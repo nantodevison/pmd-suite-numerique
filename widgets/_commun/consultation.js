@@ -10,12 +10,16 @@
    (../_commun/colonnes.js) :
      - titre    : la colonne passée par le widget (celle qu'affiche la
                   référence cliquée), sinon « #numéro » ;
-     - pastilles : colonnes Choix, Choix multiple, Référence, Liste de
-                  références, Case à cocher, Date, et nombres affichés en %
-                  (dessinées par ../_commun/pastilles.js) ;
+     - pastilles : colonnes Choix, Choix multiple, Référence et Liste de
+                  références (dessinées par ../_commun/pastilles.js) ;
      - textes   : colonnes Texte, en Markdown nettoyé (Fiche.markdownVersHtml),
                   sous leur libellé ;
-     - le reste : « libellé : valeur » (nombres, formules…).
+     - le reste : « libellé : valeur » (dates, cases à cocher, nombres,
+                  formules…) : « ✓ oui » ou une date seule ne disent pas de
+                  quoi il s'agit (#300).
+   Les colonnes techniques (« ID », « COULEUR_STATUT »…) ne se reconnaissent
+   pas à coup sûr : elles se décochent dans ⚙, onglet « Objets liés »
+   (creerOnglet, plus bas).
    Les colonnes vides, les pièces jointes et les colonnes internes de Grist
    ne sont pas affichées. L'ordre est celui des colonnes dans Grist.
 
@@ -32,14 +36,14 @@
 
    UTILISATION (exemple)
      const objet = await Consultation.lire(doc, 'Taches', 12);   // null si la ligne n'existe plus
-     Consultation.dessiner(zone, doc, 'Taches', objet, { colTitre: 'Nom' });
+     Consultation.dessiner(zone, doc, 'Taches', objet, { colTitre: 'Nom', masquees: ['ID'] });
    ══════════════════════════════════════════════════════════════ */
 
 (function () {
   'use strict';
 
-  /** Types dessinés en pastilles (le nombre en % est traité à part). */
-  const TYPES_PASTILLES = ['Choice', 'ChoiceList', 'Ref', 'RefList', 'Bool', 'Date', 'DateTime'];
+  /** Types dessinés en pastilles : leur valeur se comprend sans son libellé. */
+  const TYPES_PASTILLES = ['Choice', 'ChoiceList', 'Ref', 'RefList'];
   /** Types jamais affichés : pièces jointes, ordre manuel des lignes. */
   const TYPES_IGNORES = ['Attachments', 'ManualSortPos'];
 
@@ -71,7 +75,7 @@
   /** Comment montrer une colonne : 'pastille', 'texte', 'paire' ou null (jamais). */
   function rangement(colonne) {
     if (TYPES_IGNORES.includes(colonne.typeBase)) return null;
-    if (TYPES_PASTILLES.includes(colonne.typeBase) || colonne.pourcentage) return 'pastille';
+    if (TYPES_PASTILLES.includes(colonne.typeBase)) return 'pastille';
     if (colonne.typeBase === 'Text') return 'texte';
     return 'paire';
   }
@@ -88,10 +92,12 @@
    * Dessine dans `zone` la ligne `ligne` (format de lire) de la table `tableId`.
    * @param {object} [o]
    * @param {string} [o.colTitre] - colonne du titre (celle qu'affiche la référence)
+   * @param {string[]} [o.masquees] - colonnes à ne pas montrer (réglage de ⚙) ; le titre reste
    * @returns {{ titre: string }} le titre affiché (pour la barre de la fiche, par exemple)
    */
   function dessiner(zone, doc, tableId, ligne, o = {}) {
     zone.replaceChildren();
+    const masquees = o.masquees || [];
     const racine = el('div', 'consultation');
     const colTitre = o.colTitre && doc.colonne(tableId, o.colTitre) ? o.colTitre : null;
     const titre = (colTitre && Pastilles.elements(doc.colonne(tableId, colTitre), ligne[colTitre]).join(', '))
@@ -104,7 +110,7 @@
     const paires = el('dl', 'fiche-contexte consultation-paires');
     const textes = el('div', 'consultation-textes');
     doc.colonnes(tableId).forEach(c => {
-      if (c.colId === colTitre) return;
+      if (c.colId === colTitre || masquees.includes(c.colId)) return;
       const maniere = rangement(c);
       const valeur = ligne[c.colId];
       if (!maniere || estVide(c, valeur)) return;
@@ -133,6 +139,88 @@
     return { titre };
   }
 
+  /* ── Onglet « Objets liés » de ⚙ (#300) ────────────────────────
+     Pour chaque table visée, une case par colonne : décochée, la colonne
+     n'apparaît plus dans la consultation. On retient les colonnes MASQUÉES,
+     pas les affichées : une colonne ajoutée plus tard dans Grist se voit.
+     Réglage : { table: [colId, …] }, ex. { Taches: ['ID'] }. */
+
+  /** Option lue dans le document → réglage bien formé ({} si rien de réglé). */
+  function lireOption(r) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return {};
+    return Object.fromEntries(Object.entries(r)
+      .filter(([, cols]) => Array.isArray(cols))
+      .map(([table, cols]) => [table, cols.filter(c => typeof c === 'string')])
+      .filter(([, cols]) => cols.length));
+  }
+
+  /**
+   * Contenu de l'onglet, à ranger dans la fenêtre ⚙ du widget.
+   * @param {object}   o
+   * @param {function} o.doc    - () → structure du document (colonnes.js)
+   * @param {function} o.tables - () → [{ table, libelles, titres }] : tables visées,
+   *                              libellés des colonnes qui y mènent, colonnes du titre
+   * @returns {{ contenu, charger, valeur, etat }} valeur() → le réglage à enregistrer
+   */
+  function creerOnglet({ doc, tables }) {
+    let brouillon = {};   // réglage en cours de modification
+    const contenu = el('section', 'reglages-consultation');
+    const listes = el('div', 'reglage-colonnes');
+    contenu.append(
+      el('h3', 'config-etape', 'Objets liés'),
+      el('p', 'config-aide', 'Un clic sur un objet lié (une tâche d\'un EPIC…) affiche ses colonnes. '
+        + 'Décochez celles qui n\'intéressent pas le lecteur : identifiants, couleurs, colonnes de calcul… '
+        + 'Le titre est toujours affiché, les colonnes vides jamais.'),
+      listes);
+
+    /** Coche ou décoche une colonne dans le brouillon. */
+    function basculer(table, colId, affichee) {
+      const autres = (brouillon[table] || []).filter(c => c !== colId);
+      brouillon[table] = affichee ? autres : [...autres, colId];
+    }
+
+    function dessinerTable({ table, libelles, titres }) {
+      const groupe = el('fieldset', 'reglage-colonnes-table');
+      groupe.dataset.table = table;
+      groupe.appendChild(el('legend', '', `${libelles.join(', ')} (table ${table})`));
+      doc().colonnes(table)
+        .filter(c => rangement(c) && !titres.every(t => t === c.colId))
+        .forEach(c => {
+          const ligne = el('label', 'reglage-colonne');
+          const case_ = el('input');
+          case_.type = 'checkbox';
+          case_.dataset.col = c.colId;
+          case_.checked = !(brouillon[table] || []).includes(c.colId);
+          case_.addEventListener('change', () => basculer(table, c.colId, case_.checked));
+          ligne.append(case_, el('span', '', c.libelle));
+          ligne.title = c.colId;
+          groupe.appendChild(ligne);
+        });
+      return groupe;
+    }
+
+    /** Remplit l'onglet d'après le réglage enregistré (copié : « Annuler » n'y touche pas). */
+    function charger(reglage) {
+      brouillon = lireOption(reglage);
+      const possibles = doc() ? tables() : [];
+      listes.replaceChildren(...possibles.map(dessinerTable));
+      if (!possibles.length) {
+        listes.appendChild(el('p', 'config-aide', 'Aucune colonne « Objets liés » vers une autre table '
+          + 'n\'est associée à ce widget (panneau de droite de Grist).'));
+      }
+    }
+
+    const valeur = () => lireOption(brouillon);
+
+    function etat() {
+      const n = Object.values(valeur()).flat().length;
+      return n ? { etat: 'ok', aide: `${n} colonne${n > 1 ? 's' : ''} masquée${n > 1 ? 's' : ''}` }
+        : { etat: '', aide: 'Facultatif : colonnes à ne pas montrer dans la fiche d\'un objet lié' };
+    }
+
+    return { contenu, charger, valeur, etat };
+  }
+
   // Seul objet rendu visible au reste de la page.
-  window.Consultation = { lire, dessiner };
+  window.Consultation = { lire, dessiner, lireOption, creerOnglet };
 })();

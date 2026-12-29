@@ -75,6 +75,9 @@ const ETAT = {
   // null (rien de réglé : la table « Images » sert d'office), false (« Aucune »
   // choisi dans ⚙) ou { table, colContenu, colSource }
   images:     null,
+  // Colonnes à ne pas montrer dans la consultation d'un objet lié (#300,
+  // réglage ⚙) : { table: [colId, …] }, voir ../_commun/consultation.js
+  masquees:   {},
   // Structure du document (libellés, types, couleurs des choix…), lue une
   // fois par table affichée : voir ../_commun/colonnes.js
   doc:        null,
@@ -234,6 +237,8 @@ grist.onOptions(async (options) => {
   ETAT.personnes = (options && typeof options.personnes === 'string') ? options.personnes : '';
   // Table des images collées (#330) ; changée ensuite par ⚙ seulement
   ETAT.images = Images.lireOption(options && options.images);
+  // Colonnes masquées des objets liés (#300) ; changées ensuite par ⚙ seulement
+  ETAT.masquees = Consultation.lireOption(options && options.colonnesMasquees);
   await _identitePrete;           // les clés de mémoire en dépendent
   await chargerMoi();             // sans effet si la structure n'est pas encore lue
   VUES.charger(options && options.vues);
@@ -1611,8 +1616,24 @@ async function consulterObjet(idCarte, colId, id) {
 
   // L'objet, avec pour titre la colonne qu'affiche la référence (ex. « Nom »)
   Consultation.dessiner(document.getElementById('fiche-corps'), ETAT.doc, tableVisee, objet,
-    { colTitre: info(colId).colAffichee });
+    { colTitre: info(colId).colAffichee, masquees: ETAT.masquees[tableVisee] });
   document.getElementById('fiche-corps').scrollTop = 0;
+}
+
+/**
+ * Tables qu'un clic sur un objet lié peut afficher en consultation : pour
+ * l'onglet « Objets liés » de ⚙ (#300), qui choisit leurs colonnes.
+ * @returns {Array<{table: string, libelles: string[], titres: string[]}>}
+ */
+function tablesConsultees() {
+  const parTable = new Map();
+  colonnesObjetsLies().map(info).forEach(c => {
+    if (!c.tableVisee || c.tableVisee === ETAT.table) return;   // même table : sa vraie fiche s'ouvre
+    if (!parTable.has(c.tableVisee)) parTable.set(c.tableVisee, { table: c.tableVisee, libelles: [], titres: [] });
+    parTable.get(c.tableVisee).libelles.push(c.libelle);
+    parTable.get(c.tableVisee).titres.push(c.colAffichee);
+  });
+  return [...parTable.values()];
 }
 
 /**
@@ -1844,6 +1865,14 @@ function fenetreAide() {
    déplacement et le redimensionnement. Créée au premier usage : elle déplace
    chez elle les deux onglets écrits dans index.html. */
 let _fenetreReglages = null;
+// Onglet « Objets liés » (#300) : colonnes montrées en consultation, ../_commun/consultation.js
+let _ongletObjetsLies = null;
+function ongletObjetsLies() {
+  if (!_ongletObjetsLies) {
+    _ongletObjetsLies = Consultation.creerOnglet({ doc: () => ETAT.doc, tables: tablesConsultees });
+  }
+  return _ongletObjetsLies;
+}
 // Onglet « Images » (#330) : commun aux widgets, ../_commun/images.js
 let _ongletImages = null;
 function ongletImages() {
@@ -1872,6 +1901,7 @@ function fenetreReglages() {
           ? { etat: 'ok', aide: 'Table des personnes choisie : filtre « 👤 Moi » proposé' }
           : { etat: '', aide: 'Facultatif : table des personnes du filtre « 👤 Moi »' }) },
       { id: 'images', libelle: 'Images', contenu: ongletImages().contenu, etat: () => ongletImages().etat() },
+      { id: 'objets-lies', libelle: 'Objets liés', contenu: ongletObjetsLies().contenu, etat: () => ongletObjetsLies().etat() },
     ],
     actions: [
       { libelle: 'Annuler', classe: 'btn-ghost', fermer: true },
@@ -1903,6 +1933,7 @@ function ouvrirReglages() {
   remplirTablesPersonnes();
   fenetreReglages();               // crée la fenêtre, et l'onglet « Images » avec elle
   ongletImages().charger(ETAT.images);
+  ongletObjetsLies().charger(ETAT.masquees);
   fenetreReglages().ouvrir('nom');
 }
 
@@ -1964,6 +1995,14 @@ async function enregistrerReglages() {
     if (JSON.stringify(images) !== JSON.stringify(ETAT.images)) {
       await grist.setOption('images', images);
       ETAT.images = images;
+    }
+    // Colonnes masquées des objets liés (#300) : l'objet affiché est redessiné
+    const masquees = ongletObjetsLies().valeur();
+    if (JSON.stringify(masquees) !== JSON.stringify(ETAT.masquees)) {
+      await grist.setOption('colonnesMasquees', masquees);
+      ETAT.masquees = masquees;
+      const { id: idCarte, consultation } = ETAT.fiche;
+      if (consultation) await consulterObjet(idCarte, consultation.colId, consultation.id);
     }
     fenetreReglages().fermer({ forcer: true });
     Messages.reglagesAppliques();
