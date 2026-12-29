@@ -8,16 +8,15 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-29 02:12_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-29 19:08_
 
 ### 🖐️ À faire
-- [ ] #300 Galerie : modifier un objet lié depuis sa fiche de consultation (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #311 AJouter un vue de "causalité" traduisant les bloque et bloqué par (Basse, EPIC « Améliorer l'interface du kanban »)
 
 <!-- fin kanban -->
 
 ## ⚠️ Prochaine séance
-- [ ] Essayer taches.py sur un vrai projet Notion : d'abord lire et voir, puis un ajout de description sur une tâche sans enjeu (nouvelle version de l'API, testée sur faux serveur seulement)
+(rien de prévu)
 
 ## En cours
 - [ ] Refaire le modèle ⚙ de la Galerie dans le document réel
@@ -55,3 +54,6 @@ sont déplacées par la clôture de séance à la fin de DECISIONS.md. -->
 - 2026-12-28 — taches.py ajoute le nouveau texte d'une description en haut, dans Grist comme dans Notion ; les commentaires restent à la suite, et les cartes déjà remplies ne sont pas réordonnées — lire le plus récent d'abord, l'historique en descendant
 - 2026-12-29 — bouton 👤 et panneau « Qui suis-je ? » communs au Kanban et à la Galerie (_commun/moi.js) : « Vous êtes : … », nom coché et en tête ; chaque widget garde sa source de personnes — rien ne montrait qui est « moi » dans la Galerie (#371)
 - 2026-12-29 — pas de « Qui suis-je ? » ni de filtre « 👤 Moi » dans la Liste, sauf demande d'un collègue — une vue 🔒 filtrée sur son nom suffit, et le panneau commun rend l'ajout simple plus tard (#371)
+- 2026-12-29 — taches.py : un projet sans dossier sur le poste se décrit dans ~/.claude/outils/projets/<nom>.md, à passer avec --claude ; pas d'option --projet — ce ne serait qu'un raccourci
+- 2026-12-29 — Galerie : les colonnes techniques d'un objet lié se masquent dans ⚙ (« Objets liés »), table par table ; une colonne ajoutée ensuite s'affiche d'office — les deviner d'après leur nom serait fragile (#300)
+- 2026-12-29 — la Galerie écrit dans la table de l'objet lié, même non associée au widget — modifier une tâche sans quitter son EPIC ; les droits d'accès de Grist restent la barrière (#300)
