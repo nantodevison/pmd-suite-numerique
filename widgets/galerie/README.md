@@ -30,7 +30,7 @@ EPICs, objectifs et résultats clés, projets… Les tâches restent gérées pa
 | [`../_commun/moi.js`](../_commun/moi.js) | « Qui suis-je ? » et la valeur « 👤 Moi » des filtres, communs avec le Kanban (#297) |
 | [`../_commun/messages.js`](../_commun/messages.js), [`messages.css`](../_commun/messages.css) | Petit message (toast) et questions d'abandon « … Les abandonner ? », communs aux widgets (#249) |
 | [`../_commun/images.js`](../_commun/images.js) | Images collées dans le texte : réduction, table des images, affichage, onglet « Images » de ⚙ ; communes avec la [Page](../page/) (#312, #330) |
-| [`../_commun/consultation.js`](../_commun/consultation.js) | Fiche de consultation d'un objet lié d'une autre table, en lecture seule (#240) |
+| [`../_commun/consultation.js`](../_commun/consultation.js) | Fiche d'un objet lié d'une autre table, à lire et à modifier (#240, #300) |
 
 ## La barre du haut
 
@@ -371,7 +371,7 @@ Associer une colonne **pièce jointe** (par exemple `Image`) au champ
   - un objet de la **même table** que la Galerie (une carte qui renvoie à
     une autre) s'ouvre d'un clic dans sa fiche ;
   - un objet d'une **autre table** (une tâche d'un EPIC) s'affiche d'un clic
-    dans la fiche, **en lecture seule** (#240) : « ← Retour à « … » » (ou
+    dans la fiche, à la place de la carte (#240) : « ← Retour à « … » » (ou
     Échap) ramène à la carte, avec demande de confirmation si la carte a
     des modifications non sauvegardées. Tout est déduit de la structure de
     sa table, sans réglage obligatoire : titre (la colonne qu'affiche la
@@ -379,10 +379,16 @@ Associer une colonne **pièce jointe** (par exemple `Image`) au champ
     le reste (dates, cases à cocher, nombres…), textes en Markdown. Les
     colonnes techniques (identifiants, couleurs…) se décochent dans **⚙**,
     onglet **« Objets liés »** (#300), table par table ; une colonne ajoutée
-    ensuite dans Grist est affichée d'office. Colonnes vides,
+    ensuite dans Grist est affichée d'office. Nombres vides,
     pièces jointes et colonnes internes ne sont pas affichées ; la ligne
-    est relue à chaque clic. Dessin commun dans `_commun/consultation.js` ;
-    la modification depuis cette fiche est prévue (#300).
+    est relue à chaque clic. Dessin commun dans `_commun/consultation.js`.
+    **Il se modifie comme une carte** (#300) : titre, textes, choix,
+    références, dates et cases à cocher (nombres et colonnes calculées
+    restent en lecture seule). Une colonne vide se remplit par
+    « + Échéance » ou « + Note ». « ✓ Sauvegarder » écrit dans la table de
+    l'objet, et l'on reste sur lui ; « ← Retour », Échap et ✕ demandent
+    confirmation si une saisie est en cours. Les droits d'accès de Grist
+    s'appliquent : en cas de refus, un message s'affiche et la saisie reste.
 - Les **cases à cocher** du texte principal (`- [ ] à faire`) se cochent d'un
   clic dans l'aperçu, puis s'enregistrent avec « ✓ Sauvegarder » ; elles
   restent grisées si la colonne est calculée par une formule.

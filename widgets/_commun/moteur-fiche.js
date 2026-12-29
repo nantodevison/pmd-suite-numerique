@@ -27,8 +27,10 @@
                     preparerNouvelle dans edition.js) ;
      envoi        : écriture en cours ;
      attendue     : ligne créée, que Grist n'a pas encore renvoyée ;
-     consultation : facultatif, le widget montre autre chose à la place de
-                    la ligne (objet lié de la Galerie, #240).
+     consultation : facultatif, le widget montre une ligne d'une AUTRE table à
+                    la place de la sienne (objet lié de la Galerie, #240) :
+                    { table, id, edition, apresSauvegarde }, voir consulter.
+                    Les modifs portent alors sur cette ligne-là (#300).
 
    LA PAGE doit contenir #fiche-corps, #fiche-actions, #fiche-modifie,
    #fiche-fermer, #fiche-sauver et #fiche-annuler (voir galerie/index.html).
@@ -162,8 +164,13 @@
     }
 
     /**
-     * Le widget va montrer autre chose à la place de la ligne `id` (il le
-     * dessine lui-même). Renvoie false si l'utilisateur garde sa saisie.
+     * Le widget va montrer une ligne d'une autre table à la place de la ligne
+     * `id` (il la dessine lui-même). Renvoie false si l'utilisateur garde sa
+     * saisie. « ✓ Sauvegarder » écrit alors dans cette autre ligne (#300).
+     *   consultation : { table, id : la ligne montrée ;
+     *                    edition : menus de ses pastilles (edition.js) ;
+     *                    apresSauvegarde : appelée une fois la ligne écrite,
+     *                    pour la redessiner }, et ce que le widget y ajoute
      */
     function consulter(id, consultation) {
       if (!peutAbandonner()) return false;
@@ -172,10 +179,10 @@
       return true;
     }
 
-    /** Fin de la consultation : la ligne revient, à jour. */
+    /** Fin de la consultation : la ligne revient, à jour, sauf si l'utilisateur garde sa saisie. */
     function finConsultation() {
-      if (!etat.consultation) return;
-      etat.consultation = null;
+      if (!etat.consultation || !peutAbandonner()) return;
+      etat = { ...etatVide(), ouverte: true, id: etat.id };
       redessiner();
     }
 
@@ -215,13 +222,15 @@
      */
     function pastilles(colId, ligne, surChoix) {
       const f = etat;
+      // Objet consulté : ses propres menus, qui lisent les colonnes de sa table (#300)
+      const menus = f.consultation ? f.consultation.edition : edition;
       const valeur = colId in f.apercu ? f.apercu[colId] : ligne[colId];
-      return edition.pastilles(colId, valeur, (ecrite, affichee) => {
+      return menus.pastilles(colId, valeur, (ecrite, affichee) => {
         f.apercu[colId] = affichee;
         noter(colId, ecrite);
         surChoix();
         // Choix en attente compris (les références y sont des numéros)
-        edition.alerteCoherence(ligne, colId, enAttente())
+        menus.alerteCoherence(ligne, colId, enAttente())
           .then(alerte => { if (alerte) Messages.toast(alerte, 8000); });
       }, {
         avecVide: true,
@@ -276,10 +285,17 @@
 
     async function modifierLigne(f, contexte) {
       const envoyees = { ...f.modifs };
-      await grist.docApi.applyUserActions([['UpdateRecord', table(), f.id, valeursAEnvoyer(f)]]);
+      // Objet consulté : c'est lui qu'on écrit, dans sa table, pas la carte (#300)
+      const { consultation } = f;
+      const action = consultation
+        ? ['UpdateRecord', consultation.table, consultation.id, envoyees]
+        : ['UpdateRecord', table(), f.id, valeursAEnvoyer(f)];
+      await grist.docApi.applyUserActions([action]);
       // Ce qui a été retouché pendant l'envoi reste à sauvegarder
       Object.keys(envoyees).forEach(cle => { if (f.modifs[cle] === envoyees[cle]) delete f.modifs[cle]; });
       annoncer(messageSauve(contexte));
+      // Grist ne renvoie au widget que sa table : l'objet, lui, est à relire
+      if (consultation && etat === f) await consultation.apresSauvegarde();
     }
 
     /**
