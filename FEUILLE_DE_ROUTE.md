@@ -8,10 +8,9 @@ Gardez-le court : quelques lignes par section suffisent.
 
 <!-- début kanban : section régénérée par taches.py, ne pas modifier à la main -->
 ## Kanban (Grist)
-_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-29 01:24_
+_Projet « Gestion de projet » — toutes les tâches ouvertes — lu le 2026-12-29 02:12_
 
 ### 🖐️ À faire
-- [ ] #371 Améliorer l'affichage de "moi" (Moyenne, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #300 Galerie : modifier un objet lié depuis sa fiche de consultation (Basse, EPIC « Améliorer l'Ux/Ui de la galerie »)
 - [ ] #311 AJouter un vue de "causalité" traduisant les bloque et bloqué par (Basse, EPIC « Améliorer l'interface du kanban »)
 
@@ -54,3 +53,5 @@ sont déplacées par la clôture de séance à la fin de DECISIONS.md. -->
 - 2026-12-28 — widget Interactions retiré du dépôt, code gardé au tag archive-widget-interactions ; bascule faite dans tous les projets sans attendre le 4 janvier 2027 — même règle que pour les widgets du GT CBS : un widget inutilisé ne reste pas en ligne (#349)
 - 2026-12-28 — page d'aide mise à jour par un petit outil (page_aide.py), limité à sa seule cellule Grist, simulation par défaut ; pas d'agent dédié — la séance qui change un widget sait déjà ce qui change pour les utilisateurs (#370)
 - 2026-12-28 — taches.py ajoute le nouveau texte d'une description en haut, dans Grist comme dans Notion ; les commentaires restent à la suite, et les cartes déjà remplies ne sont pas réordonnées — lire le plus récent d'abord, l'historique en descendant
+- 2026-12-29 — bouton 👤 et panneau « Qui suis-je ? » communs au Kanban et à la Galerie (_commun/moi.js) : « Vous êtes : … », nom coché et en tête ; chaque widget garde sa source de personnes — rien ne montrait qui est « moi » dans la Galerie (#371)
+- 2026-12-29 — pas de « Qui suis-je ? » ni de filtre « 👤 Moi » dans la Liste, sauf demande d'un collègue — une vue 🔒 filtrée sur son nom suffit, et le panneau commun rend l'ajout simple plus tard (#371)
