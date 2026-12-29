@@ -1,6 +1,7 @@
 /* ══════════════════════════════════════════════════════════════
    CONSULTATION — afficher une ligne de n'importe quelle table, en
-   lecture seule, commune aux widgets (Galerie ; Kanban et Page plus tard)
+   lecture seule ou modifiable, commune aux widgets (Galerie ; Kanban et
+   Page plus tard)
    ══════════════════════════════════════════════════════════════
 
    Sert à la fiche d'un objet lié (#240) : dans la fiche d'un EPIC, un clic
@@ -20,13 +21,16 @@
    Les colonnes techniques (« ID », « COULEUR_STATUT »…) ne se reconnaissent
    pas à coup sûr : elles se décochent dans ⚙, onglet « Objets liés »
    (creerOnglet, plus bas).
-   Les colonnes vides, les pièces jointes et les colonnes internes de Grist
+   Les colonnes vides (sauf si elles se modifient, voir plus bas), les pièces jointes et les colonnes internes de Grist
    ne sont pas affichées. L'ordre est celui des colonnes dans Grist.
 
-   PRÉVU POUR LA MODIFICATION (#300) : chaque valeur est dessinée d'après
-   la description de sa colonne, et chaque élément porte data-col (son
-   identifiant) : une étape suivante pourra rendre ces éléments cliquables
-   avec les menus de la fiche, sans changer ce dessin.
+   MODIFICATION (#300) : avec l'option `edition`, le titre et les textes se
+   saisissent, et les choix, références, dates et cases à cocher ouvrent les
+   menus de la fiche. Nombres et colonnes calculées restent en lecture seule.
+   Une colonne modifiable mais vide donne « + Échéance », pour la remplir.
+   Ce module n'ÉCRIT rien : il signale chaque changement au widget, qui
+   sauvegarde (moteur-fiche.js). Chaque élément porte data-col, l'identifiant
+   de sa colonne.
 
    SÉCURITÉ : textes posés par textContent ; Markdown seulement par
    Fiche.markdownVersHtml (liste blanche DOMPurify). Jamais d'innerHTML brut.
@@ -93,6 +97,11 @@
    * @param {object} [o]
    * @param {string} [o.colTitre] - colonne du titre (celle qu'affiche la référence)
    * @param {string[]} [o.masquees] - colonnes à ne pas montrer (réglage de ⚙) ; le titre reste
+   * @param {object} [o.edition] - rend la ligne modifiable (absent : lecture seule) :
+   *     modifiable(colId)                 → un menu existe-t-il pour cette colonne ?
+   *     pastilles(colId, ligne, surChoix) → ses pastilles cliquables (moteur-fiche.js) ;
+   *     noter(colId, texte)               : titre ou texte modifié ;
+   *     images(fichier)                   : image collée dans un texte (images.js)
    * @returns {{ titre: string }} le titre affiché (pour la barre de la fiche, par exemple)
    */
   function dessiner(zone, doc, tableId, ligne, o = {}) {
@@ -102,39 +111,84 @@
     const colTitre = o.colTitre && doc.colonne(tableId, o.colTitre) ? o.colTitre : null;
     const titre = (colTitre && Pastilles.elements(doc.colonne(tableId, colTitre), ligne[colTitre]).join(', '))
       || `#${ligne.id}`;
-    const zoneTitre = el('div', 'fiche-titre consultation-titre', titre);
+    const { edition } = o;
+    /** Texte saisissable : colonne Texte, ni calculée ni en erreur. */
+    const saisissable = (c) => Boolean(edition) && c.typeBase === 'Text' && !c.formule && !Pastilles.estErreur(ligne[c.colId]);
+    const zoneTitre = colTitre && saisissable(doc.colonne(tableId, colTitre))
+      ? Fiche.champTitre(ligne[colTitre], { classe: 'consultation-titre', surChangement: (t) => edition.noter(colTitre, t) })
+      : el('div', 'fiche-titre consultation-titre', titre);
     if (colTitre) zoneTitre.dataset.col = colTitre;
     racine.appendChild(zoneTitre);
 
-    const pastilles = el('div', 'consultation-pastilles');
-    const paires = el('dl', 'fiche-contexte consultation-paires');
+    const colonnes = doc.colonnes(tableId)
+      .filter(c => c.colId !== colTitre && !masquees.includes(c.colId) && rangement(c));
+
+    // Pastilles et paires : redessinées ensemble après chaque choix
+    const entete = el('div', 'consultation-entete');
+    function dessinerEntete() {
+      const pastilles = el('div', 'consultation-pastilles');
+      const paires = el('dl', 'fiche-contexte consultation-paires');
+      colonnes.filter(c => rangement(c) !== 'texte').forEach(c => {
+        const modifiable = Boolean(edition) && edition.modifiable(c.colId);
+        const valeur = ligne[c.colId];
+        if (!modifiable && estVide(c, valeur)) return;
+        const elements = modifiable ? edition.pastilles(c.colId, ligne, dessinerEntete) : Pastilles.creer(c, valeur);
+        // Une colonne vide (« + Échéance ») porte déjà son nom : pas de libellé devant
+        const vide = elements.some(p => p.classList.contains('pastille-vide'));
+        if (rangement(c) === 'pastille' || vide) {
+          elements.forEach(p => { p.dataset.col = c.colId; pastilles.appendChild(p); });
+          return;
+        }
+        const paire = el('div', 'fiche-contexte-paire');
+        paire.dataset.col = c.colId;
+        const dd = el('dd');
+        if (modifiable) dd.append(...elements);
+        else dd.textContent = Pastilles.elements(c, valeur).join(', ');
+        paire.append(el('dt', '', c.libelle), dd);
+        paires.appendChild(paire);
+      });
+      entete.replaceChildren(...[pastilles, paires].filter(bloc => bloc.children.length));
+    }
+    dessinerEntete();
+
+    // Textes, chacun sous son libellé ; les vides en « + Note », tous ensemble à la fin
     const textes = el('div', 'consultation-textes');
-    doc.colonnes(tableId).forEach(c => {
-      if (c.colId === colTitre || masquees.includes(c.colId)) return;
-      const maniere = rangement(c);
+    const ajouts = el('div', 'consultation-pastilles');
+    function ajouterTexte(c, enSaisie) {
       const valeur = ligne[c.colId];
-      if (!maniere || estVide(c, valeur)) return;
-      if (maniere === 'pastille') {
-        Pastilles.creer(c, valeur).forEach(p => { p.dataset.col = c.colId; pastilles.appendChild(p); });
-      } else if (maniere === 'texte') {
-        const bloc = el('div', 'consultation-texte');
-        bloc.dataset.col = c.colId;
-        bloc.appendChild(el('div', 'fiche-libelle-texte', c.libelle));
+      const bloc = el('div', 'consultation-texte');
+      bloc.dataset.col = c.colId;
+      bloc.appendChild(el('div', 'fiche-libelle-texte', c.libelle));
+      if (saisissable(c)) {
+        bloc.appendChild(Fiche.champMarkdown(valeur, (t) => edition.noter(c.colId, t), { images: edition.images, enSaisie }));
+      } else {
         const rendu = el('div', 'fiche-md-rendu');
         rendu.innerHTML = Fiche.markdownVersHtml(String(valeur));   // HTML déjà nettoyé (liste blanche)
         // Images collées (image:Table/Colonne/N), si le widget charge images.js (#330)
         if (window.Images) window.Images.remplir(rendu);
         bloc.appendChild(rendu);
-        textes.appendChild(bloc);
-      } else {
-        const paire = el('div', 'fiche-contexte-paire');
-        paire.dataset.col = c.colId;
-        paire.append(el('dt', '', c.libelle), el('dd', '', Pastilles.elements(c, valeur).join(', ')));
-        paires.appendChild(paire);
       }
+      textes.appendChild(bloc);
+      return bloc;
+    }
+    colonnes.filter(c => rangement(c) === 'texte').forEach(c => {
+      if (!estVide(c, ligne[c.colId])) { ajouterTexte(c, false); return; }
+      if (!saisissable(c)) return;
+      const plus = el('button', 'pastille pastille-vide pastille-modifiable', `+ ${c.libelle}`);
+      plus.type = 'button';
+      plus.title = `${c.libelle} : vide — cliquer pour écrire`;
+      plus.dataset.col = c.colId;
+      plus.addEventListener('click', () => {
+        plus.remove();
+        ajouterTexte(c, true).querySelector('textarea').focus();
+      });
+      ajouts.appendChild(plus);
     });
-    [pastilles, paires, textes].forEach(bloc => { if (bloc.children.length) racine.appendChild(bloc); });
-    if (racine.children.length === 1) racine.appendChild(el('div', 'consultation-vide', 'Aucune autre information.'));
+
+    racine.append(entete, textes, ajouts);
+    if (![entete, textes, ajouts].some(bloc => bloc.children.length)) {
+      racine.appendChild(el('div', 'consultation-vide', 'Aucune autre information.'));
+    }
     zone.appendChild(racine);
     return { titre };
   }
@@ -170,7 +224,7 @@
       el('h3', 'config-etape', 'Objets liés'),
       el('p', 'config-aide', 'Un clic sur un objet lié (une tâche d\'un EPIC…) affiche ses colonnes. '
         + 'Décochez celles qui n\'intéressent pas le lecteur : identifiants, couleurs, colonnes de calcul… '
-        + 'Le titre est toujours affiché, les colonnes vides jamais.'),
+        + 'Le titre est toujours affiché.'),
       listes);
 
     /** Coche ou décoche une colonne dans le brouillon. */

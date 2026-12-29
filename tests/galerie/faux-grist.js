@@ -222,8 +222,31 @@
     }));
   }
 
+  /**
+   * Modifie une tâche (#300), rangée au format de fetchTable, donc d'écriture.
+   * Comme Grist, met à jour ce qui en dépend : le nom affiché du pilote, et
+   * dans les cartes le nom et le statut de la tâche.
+   */
+  function modifierTache(id, champs) {
+    const t = donnees.Taches;
+    const i = t.id.indexOf(id);
+    if (i === -1) throw new Error('tâche inconnue : ' + id);
+    const ancienNom = t.Nom[i];
+    Object.entries(champs).forEach(([col, v]) => {
+      if (!(col in t)) throw new Error('colonne inconnue : ' + col);
+      t[col][i] = v;
+    });
+    if ('Pilote' in champs) t.gristHelper_Display2[i] = donnees.Personnes.Nom[donnees.Personnes.id.indexOf(champs.Pilote)] || '';
+    records = records.map(r => {
+      const Taches = (r.Taches || []).map(n => (n === ancienNom ? t.Nom[i] : n));
+      return { ...r, Taches, Taches_statut: Taches.map(n => t.statut[t.Nom.indexOf(n)]) };
+    });
+    return null;
+  }
+
   /** Applique une action Grist aux cartes ; renvoie sa valeur de retour. */
   function appliquer([nom, table, id, champs]) {
+    if (table === 'Taches' && nom === 'UpdateRecord') return modifierTache(id, champs);   // objet lié (#300)
     if (table !== 'EPICs') throw new Error('table inattendue : ' + table);
     if (champs && !Array.isArray(id)) champs = commeGristLesRenvoie(champs);
     if (nom === 'AddRecord') {

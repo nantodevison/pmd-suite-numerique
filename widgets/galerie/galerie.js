@@ -1143,7 +1143,6 @@ function panneauOuvert() { return AFFICHAGE.panneauOuvert(); }
    ══════════════════════════════════════════════════════════════ */
 
 const panneau = () => document.getElementById('fiche');
-const piedFiche = () => panneau().querySelector('.fiche-panneau-pied');
 
 /* Ouvrir, modifier, créer, sauvegarder : moteur commun avec la Liste
    (../_commun/moteur-fiche.js). Ici, seulement le dessin de la fiche. */
@@ -1209,8 +1208,6 @@ function remplirFiche({ id, nouvelle, vue }) {
     ? { id: null, [ETAT.colonnes.Description]: ETAT.modele, ...vue.affichees }
     : ETAT.lignes.find(l => l.id === id);
   if (!ligne) { fermerFiche(true); return; }   // ligne supprimée ou filtrée entre-temps
-  // Pied « Sauvegarder / Annuler » : masqué pendant une consultation (#240)
-  piedFiche().hidden = false;
 
   // (« enteteFiche » et non « libelle » : ce nom désigne déjà une fonction)
   const enteteFiche = document.getElementById('fiche-libelle');
@@ -1352,7 +1349,7 @@ function ligneEntete(colId, elements) {
    - au survol : tous les attributs de l'objet, avec leur libellé ;
    - au-delà de 2 lignes : « + n autres ▾ » ouvre la liste complète ;
    - objet de la même table que la Galerie : un clic ouvre sa fiche ;
-   - objet d'une autre table : un clic l'affiche en lecture seule (#240). */
+   - objet d'une autre table : un clic l'affiche à la place de la carte (#240). */
 
 /** Ligne d'objets liés de la colonne `colId` pour la carte `ligne`. */
 function ligneObjetsLies(colId, ligne) {
@@ -1469,7 +1466,7 @@ function dessinerObjetsLies(bloc, colId, ligne) {
     return;
   }
   // Tout objet d'une référence s'ouvre : sa fiche s'il est de la même table
-  // (#184), sinon sa fiche de consultation, en lecture seule (#240)
+  // (#184), sinon sa fiche de consultation, modifiable elle aussi (#240, #300)
   const ouvrable = Boolean(info(colId).tableVisee);
   const puces = objets.map(o => {
     const puce = document.createElement(ouvrable ? 'button' : 'span');
@@ -1577,11 +1574,55 @@ async function ouvrirObjetLie(idCarte, colId, rang) {
 
 /* ── Consultation d'un objet lié d'une autre table (#240) ────────
    Un clic sur une tâche d'un EPIC l'affiche dans la fiche, à la place de la
-   carte, en LECTURE SEULE, avec « ← Retour à « … » » (ou Échap). Le dessin
-   est commun (../_commun/consultation.js) : tout est déduit de la structure
-   de la table visée. La modification viendra avec #300.
-   ETAT.fiche.consultation = { table, id, colId } pendant la consultation ;
+   carte, avec « ← Retour à « … » » (ou Échap). Le dessin est commun
+   (../_commun/consultation.js) : tout est déduit de la structure de la table
+   visée.
+   Elle se modifie comme une carte (#300) : « ✓ Sauvegarder » écrit dans SA
+   table, et quitter une saisie en cours demande confirmation. La Galerie
+   écrit donc dans des tables qui ne lui sont pas associées ; les droits
+   d'accès de Grist s'appliquent, un refus s'affiche et la saisie est gardée.
+   ETAT.fiche.consultation = { table, id, colId, … } pendant la consultation ;
    ETAT.fiche.id reste celui de la carte, pour y revenir. */
+
+/**
+ * Menus des pastilles d'une AUTRE table (../_commun/edition.js) : même module
+ * que pour les cartes, avec la structure de cette table. Ni vue ni filtres :
+ * l'objet n'est pas une carte de la Galerie.
+ */
+function creerEditionObjet(doc, table) {
+  return Edition.creer({
+    etat: { table, doc, colonnes: {}, colonnesTable: [], lignes: [], filtres: [] },
+    info: (colId) => doc.colonne(table, colId),
+    prevenir: afficherToast,
+  });
+}
+
+/** Dessine l'objet consulté, avec pour titre la colonne qu'affiche la référence (ex. « Nom »). */
+function dessinerObjet(objet) {
+  const { table, id, colId, edition, doc } = ETAT.fiche.consultation;
+  Consultation.dessiner(document.getElementById('fiche-corps'), doc, table, objet, {
+    colTitre: info(colId).colAffichee,
+    masquees: ETAT.masquees[table],
+    edition: {
+      modifiable: edition.modifiable,
+      pastilles:  FICHE.pastilles,
+      noter:      FICHE.noter,
+      images:     (fichier) => Images.collerPour(fichier, ETAT.images, ETAT.doc, `${table} #${id}`),
+    },
+  });
+}
+
+/** Objet sauvegardé : relu dans Grist (formules à jour) et redessiné, sauf si une saisie a repris. */
+async function relireObjet() {
+  const { consultation } = ETAT.fiche;
+  try {
+    const objet = await Consultation.lire(consultation.doc, consultation.table, consultation.id);
+    if (objet && ETAT.fiche.consultation === consultation && !FICHE.modifiee()) dessinerObjet(objet);
+  } catch (err) {
+    // La sauvegarde, elle, a réussi : la fiche garde ce qui vient d'être saisi
+    console.warn('Galerie – objet lié non relu :', err);
+  }
+}
 
 /**
  * Affiche l'objet n° `id` de la colonne `colId` de la carte `idCarte`.
@@ -1590,14 +1631,15 @@ async function ouvrirObjetLie(idCarte, colId, rang) {
  */
 async function consulterObjet(idCarte, colId, id) {
   const tableVisee = info(colId).tableVisee;
-  const objet = ETAT.doc ? await Consultation.lire(ETAT.doc, tableVisee, id) : null;
+  const { doc } = ETAT;
+  const objet = doc ? await Consultation.lire(doc, tableVisee, id) : null;
   if (!objet) {
     afficherToast('⚠️ Cet élément est introuvable (supprimé entre-temps ?)', 3500);
     return;
   }
-  if (!FICHE.consulter(idCarte, { table: tableVisee, id, colId })) return;
+  if (!FICHE.consulter(idCarte, { table: tableVisee, id, colId, doc,
+    edition: creerEditionObjet(doc, tableVisee), apresSauvegarde: relireObjet })) return;
   const carte = ETAT.lignes.find(l => l.id === idCarte);
-  piedFiche().hidden = true;   // rien à sauvegarder
 
   // Barre de la fiche : « ← Retour à « carte » · Tâches #12 »
   const entete = document.getElementById('fiche-libelle');
@@ -1614,9 +1656,7 @@ async function consulterObjet(idCarte, colId, id) {
   numero.textContent = `· ${libelle(colId)} #${id}`;
   entete.replaceChildren(retour, numero);
 
-  // L'objet, avec pour titre la colonne qu'affiche la référence (ex. « Nom »)
-  Consultation.dessiner(document.getElementById('fiche-corps'), ETAT.doc, tableVisee, objet,
-    { colTitre: info(colId).colAffichee, masquees: ETAT.masquees[tableVisee] });
+  dessinerObjet(objet);
   document.getElementById('fiche-corps').scrollTop = 0;
 }
 
@@ -1996,13 +2036,13 @@ async function enregistrerReglages() {
       await grist.setOption('images', images);
       ETAT.images = images;
     }
-    // Colonnes masquées des objets liés (#300) : l'objet affiché est redessiné
+    // Colonnes masquées des objets liés (#300) : l'objet affiché est redessiné,
+    // sauf s'il a une saisie en cours, qui serait perdue
     const masquees = ongletObjetsLies().valeur();
     if (JSON.stringify(masquees) !== JSON.stringify(ETAT.masquees)) {
       await grist.setOption('colonnesMasquees', masquees);
       ETAT.masquees = masquees;
-      const { id: idCarte, consultation } = ETAT.fiche;
-      if (consultation) await consulterObjet(idCarte, consultation.colId, consultation.id);
+      if (ETAT.fiche.consultation && !ficheModifiee()) await relireObjet();
     }
     fenetreReglages().fermer({ forcer: true });
     Messages.reglagesAppliques();

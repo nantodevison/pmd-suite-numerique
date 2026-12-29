@@ -185,9 +185,11 @@ body .fiche-centre .fiche-contexte { grid-template-columns: max-content 1fr max-
   color: var(--text-muted, #718096);
 }
 
-/* ── Consultation d'un objet lié, en lecture seule (consultation.js, #240) ──
+/* ── Fiche d'un objet lié (consultation.js, #240, modifiable depuis #300) ──
    Titre, pastilles, paires « libellé : valeur », puis les textes en Markdown. */
-.consultation { display: flex; flex-direction: column; gap: 14px; }
+.consultation, .consultation-entete, .consultation-textes { display: flex; flex-direction: column; gap: 14px; }
+.consultation > div:empty { display: none; }   /* bloc sans contenu : pas d'espace perdu (div : le titre, un textarea, compte comme vide) */
+.consultation button.pastille { font-family: inherit; }
 .consultation-titre { overflow-wrap: anywhere; }
 .consultation-pastilles { display: flex; flex-wrap: wrap; gap: 6px; }
 .fiche-contexte.consultation-paires { display: flex; flex-wrap: wrap; gap: 7px 22px; }
@@ -217,8 +219,6 @@ body .fiche-centre .fiche-contexte { grid-template-columns: max-content 1fr max-
 }
 .fiche-panneau-libelle.en-consultation .fiche-retour { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .fiche-panneau-libelle.en-consultation > :last-child { flex-shrink: 0; }
-/* Pied masqué (consultation : rien à sauvegarder) ; sans cette règle, display: flex l'emporte sur hidden */
-.fiche-panneau-pied[hidden] { display: none; }
 
 .fiche-panneau-pied {
   display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0;   /* 3 boutons sur un écran étroit */

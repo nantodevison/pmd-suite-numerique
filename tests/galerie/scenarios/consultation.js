@@ -2,8 +2,8 @@
 // par ../_commun/consultation.js : clic sur une tâche de l'EPIC, barre
 // « ← Retour à « … » · Tâches #n », titre, pastilles (choix coloré, date,
 // références par la table visée ou par la colonne cachée de Grist, %),
-// paires, texte en Markdown, colonnes vides et pièce jointe omises, pied
-// masqué, lecture fraîche ; retour par le bouton ou Échap ; envoi de Grist
+// paires, texte en Markdown, colonnes vides en « + … », pièce jointe omise,
+// lecture fraîche ; retour par le bouton ou Échap ; envoi de Grist
 // pendant la consultation ; carte modifiée (confirmation) ; élément
 // introuvable ; Markdown piégé neutralisé ; fermeture.
 //
@@ -15,6 +15,7 @@ Banc.lancer(async () => {
   const { ok, attendre, $, $$ } = Banc;
   const visible = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const tache = (nom) => $$('#fiche-corps .fiche-lie').find(p => p.querySelector('.fiche-lie-nom').textContent === nom);
+  const piedFiche = () => $('#fiche .fiche-panneau-pied');
   const textes = (sel) => $$(sel).map(e => e.textContent).join('|');
   const echap = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
@@ -33,14 +34,14 @@ Banc.lancer(async () => {
     $('#fiche-libelle .fiche-retour')?.textContent === '← Retour à « Écrire la documentation »' && visible($('#fiche-libelle .fiche-retour')),
     $('#fiche-libelle')?.textContent);
   ok('barre : « · Tâches #1 »', $('#fiche-libelle .fiche-numero')?.textContent === '· Tâches #1', $('#fiche-libelle .fiche-numero')?.textContent);
-  ok('titre : la colonne qu\'affiche la référence (Nom)', $('#fiche-corps .consultation-titre')?.textContent === 'Rédiger le guide'
+  ok('titre : la colonne qu\'affiche la référence (Nom)', $('#fiche-corps .consultation-titre')?.value === 'Rédiger le guide'
     && visible($('#fiche-corps .consultation-titre')));
   ok('pastilles : choix et références seulement (statut, responsable, pilote)',
     textes('#fiche-corps .consultation-pastilles .pastille') === 'Fait|Personne 02|Personne 03',
     textes('#fiche-corps .consultation-pastilles .pastille'));
   const fait = $$('#fiche-corps .consultation-pastilles .pastille').find(p => p.textContent === 'Fait');
   ok('« Fait » aux couleurs de Grist', fait?.style.background === 'rgb(198, 246, 213)', fait?.style.background);
-  ok('pastille : bulle « libellé : valeur »', fait?.title === 'Statut : Fait', fait?.title);
+  ok('pastille : bulle « libellé : valeur », modifiable', fait?.title === 'Statut : Fait — cliquer pour modifier', fait?.title);
   ok('paires avec leur libellé : date, %, nombre (#300 ; titre, pièce jointe et colonnes internes omis)',
     textes('#fiche-corps .consultation-paires .fiche-contexte-paire') === 'Échéance01/01/2026|Avancement50 %|Durée (jours)3',
     textes('#fiche-corps .consultation-paires .fiche-contexte-paire'));
@@ -48,17 +49,17 @@ Banc.lancer(async () => {
     $('#fiche-corps .consultation-texte .fiche-libelle-texte')?.textContent === 'Note'
     && $('#fiche-corps .consultation-texte .fiche-md-rendu strong')?.textContent === 'Plan'
     && !!$('#fiche-corps .consultation-texte .fiche-md-rendu input[type="checkbox"]'));
-  ok('prévu pour #300 : chaque valeur porte sa colonne (data-col)',
+  ok('chaque valeur porte sa colonne (data-col)',
     $$('#fiche-corps .consultation [data-col]').map(e => e.dataset.col).join() === 'Nom,statut,Responsable,Pilote,Echeance,Avancement,Duree,Note',
     $$('#fiche-corps .consultation [data-col]').map(e => e.dataset.col).join());
-  ok('pied « Sauvegarder / Annuler » masqué', !visible(piedFiche()));
+  ok('pied visible, « Sauvegarder » grisé tant que rien n\'est modifié', visible(piedFiche()) && $('#fiche-sauver').disabled);
   ok('rien d\'écrit dans Grist', FAUX_GRIST.actions.length === 0);
 
   // Grist renvoie les cartes pendant la consultation : elle reste affichée
   await grist.docApi.applyUserActions([['UpdateRecord', 'EPICs', 2, { Objectif: 'Objectif changé' }]]);
   await attendre(200);
   ok('envoi de Grist : la consultation reste', ETAT.fiche.consultation?.id === 1
-    && $('#fiche-corps .consultation-titre')?.textContent === 'Rédiger le guide');
+    && $('#fiche-corps .consultation-titre')?.value === 'Rédiger le guide');
 
   // ── B. Retour à la carte : Échap, puis le bouton ──
   echap();
@@ -69,9 +70,9 @@ Banc.lancer(async () => {
     $('#fiche-libelle').textContent);
   tache('Relire le guide').click();
   await attendre(200);
-  ok('tâche n° 2 : titre et statut seuls (colonnes vides omises)',
-    $('#fiche-corps .consultation-titre')?.textContent === 'Relire le guide'
-    && textes('#fiche-corps .consultation-pastilles .pastille') === 'En cours'
+  ok('tâche n° 2 : statut, puis colonnes vides modifiables en « + … » ; nombres vides omis',
+    $('#fiche-corps .consultation-titre')?.value === 'Relire le guide'
+    && textes('#fiche-corps .consultation-pastilles .pastille') === 'En cours|+ Échéance|+ Responsable|+ Pilote|+ Note'
     && !$('#fiche-corps .consultation-paires') && !$('#fiche-corps .consultation-texte'),
     textes('#fiche-corps .consultation-pastilles .pastille'));
   $('#fiche-libelle .fiche-retour').click();
