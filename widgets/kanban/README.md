@@ -23,6 +23,7 @@ combinables, recherche, tri sur n'importe quelle colonne, vues enregistrées
 | [`../_commun/fiche.js`](../_commun/fiche.js), [`fiche.css`](../_commun/fiche.css) | Fiche partagée avec la Galerie : disposition côté / centre, Markdown, menus |
 | [`../_commun/moteur-fiche.js`](../_commun/moteur-fiche.js) | Ce qui se passe dans la fiche : ouvrir, modifier, créer, sauvegarder, question avant d'abandonner une saisie ; commun avec la [Galerie](../galerie/) et la [Liste](../liste/). Le Kanban y ajoute son dessin, l'avertissement d'enchaînement et « Créer et en ajouter une autre » |
 | [`../_commun/liens.js`](../_commun/liens.js), [`liens.css`](../_commun/liens.css) | Liens « Bloque / Bloquée par » entre cartes (bande « enchaînement », recherche, boucles) |
+| [`../_commun/enchainement.js`](../_commun/enchainement.js), [`enchainement.css`](../_commun/enchainement.css) | Schéma fléché des cartes liées (#311) : place des cartes et tracé des flèches, sans rien lire dans Grist |
 | [`../_commun/recherche.js`](../_commun/recherche.js) | Règle de recherche commune avec la Galerie : 🔍, menus et panneaux de recherche |
 | [`../_commun/filtres.js`](../_commun/filtres.js), [`filtres.css`](../_commun/filtres.css) | Filtres : règle (« ou » entre les valeurs, « et » entre les filtres, `(vide)`, colonnes réunies par « ou », #281), valeurs proposées (choix dans l'ordre de Grist et à leur couleur, #236), attributs d'une référence et leur mémoire, nouvelle carte d'après la vue (#186), panneau (étiquettes, « ＋ Filtre », éditeur) |
 | [`../_commun/moi.js`](../_commun/moi.js) | « Qui suis-je ? » : mémoire de la personne déclarée et valeur « 👤 Moi » des filtres, communes avec la Galerie (#297) ; le panneau « Qui suis-je ? » reste propre au Kanban |
@@ -579,6 +580,28 @@ de statut**, réglées dans ⚙ (étape ③, avec la couleur des statuts) : chaq
   « idée », « piste » → Autre ; sinon À faire, par prudence) et affichée en
   italique. « Appliquer » retient les classes affichées ; comme le reste de ⚙,
   elles ne sont gardées qu'après **Enregistrer** dans Grist.
+
+### Affichage « ⛓ Enchaînement » (#311)
+
+Dans la barre, le switch **📌 Kanban | ⛓ Enchaînement** change le dessin, pas
+les cartes : filtres, colonnes de la vue et recherche s'appliquent aux deux. Il
+n'apparaît que si une colonne de liens est associée dans ⚙. Le widget s'ouvre
+toujours en colonnes : le choix n'est retenu nulle part.
+
+- **Un cadre par EPIC**, par ordre alphabétique, puis « Sans EPIC » ;
+- en haut du cadre, les cartes sans lien, dans l'ordre du tri ; dessous, les
+  chaînes, de gauche à droite : une carte est à droite de toutes celles qui la
+  bloquent ;
+- bord gauche de la couleur du statut, carte **grisée** si sa classe est
+  Terminé (⚙ ③) ;
+- **en pointillés**, avec la raison, les cartes liées ajoutées pour ne pas
+  couper une chaîne. Même EPIC mais masquée par la vue : on suit aussi ses
+  liens. Autre EPIC ou autre projet : on s'arrête à elle, sinon un cadre
+  finirait par contenir tout le projet ;
+- une **boucle** est tracée en rouge, et un message nomme les cartes en cause ;
+- un clic ouvre la fiche, où se changent les liens. On ne peut ni déplacer une
+  carte, ni tracer un lien à la souris, ni ajouter une carte depuis le schéma
+  (sauf par **＋ Bloque…** dans la fiche).
 
 ### Avertissements
 

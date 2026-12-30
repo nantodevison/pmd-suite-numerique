@@ -68,6 +68,10 @@ const STATE = {
   // Vrai si la liste des projets n'a pas pu être lue (voir assurerReferences)
   projetIllisible: false,
 
+  // Dessin des cartes : 'kanban' (colonnes) ou 'schema' (enchaînement, #311).
+  // Retenu nulle part : le widget s'ouvre toujours en colonnes.
+  affichage: 'kanban',
+
   drag: { cardId: null, fromStatut: null, placeholder: null },
   colDrag: { statut: null },
 
@@ -267,7 +271,7 @@ Colonnes.surRetour(structureAJour);
 
 grist.onRecord((record) => {
   STATE.selectedId = record ? record.id : null;
-  document.querySelectorAll('.card').forEach(el => {
+  document.querySelectorAll('.card, .ench-carte').forEach(el => {
     el.classList.toggle('selected', Number(el.dataset.id) === STATE.selectedId);
   });
 });
@@ -1556,6 +1560,8 @@ function changerRecherche(texte) {
 
 function renderBoard() {
   const board = document.getElementById('board');
+  const defilement = lireDefilement(board);
+  board.classList.remove('en-schema');
   // Ouverture : ni cartes ni onglets tant que le projet et la vue ne sont pas connus (#369)
   if (!STATE.pret) {
     board.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div><p>Chargement…</p></div>`;
@@ -1568,6 +1574,7 @@ function renderBoard() {
   majBilanRecherche();
   majBoutonMoi();
   majFenetreVue();
+  majChoixAffichage();
 
   if (!STATE.mapping.titre || !STATE.mapping.statut) {
     board.innerHTML = `<div class="empty-state"><div class="empty-icon">⚙️</div><p>Configuration requise</p><p class="empty-hint">Cliquez sur ⚙ pour associer les colonnes.</p></div>`;
@@ -1584,6 +1591,12 @@ function renderBoard() {
   }
   // Des vues, mais aucune active : on demande laquelle afficher (#350)
   if (!rechercheActive() && UI_VUES && UI_VUES.dessinerChoix(board)) return;
+
+  if (enSchema()) {
+    dessinerSchema(board);
+    remettreDefilement(board, defilement);
+    return;
+  }
 
   const view = vueCourante();
   const filteredRecords = getFilteredRecords();
@@ -1641,13 +1654,129 @@ function renderBoard() {
     board.appendChild(col);
   });
 
-  if (board.children.length === 0) {
-    const aide = rechercheActive() ? 'Aucune carte du projet ne correspond à la recherche.'
-      : (filtreMoiActif() && !STATE.moi)
-      ? 'Le filtre « 👤 Moi » ne retient aucune carte tant que vous n\'avez pas indiqué qui vous êtes : cliquez sur « 👤 Qui suis-je ? », en haut à droite.'
-      : 'Aucune carte ne correspond aux filtres actifs.';
-    board.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p>Aucun résultat</p><p class="empty-hint">${aide}</p></div>`;
+  if (board.children.length === 0) dessinerAucunResultat(board);
+}
+
+/** Aucune carte à montrer, en colonnes comme en schéma : on dit pourquoi. */
+function dessinerAucunResultat(board) {
+  const aide = rechercheActive() ? 'Aucune carte du projet ne correspond à la recherche.'
+    : (filtreMoiActif() && !STATE.moi)
+    ? 'Le filtre « 👤 Moi » ne retient aucune carte tant que vous n\'avez pas indiqué qui vous êtes : cliquez sur « 👤 Qui suis-je ? », en haut à droite.'
+    : 'Aucune carte ne correspond aux filtres actifs.';
+  board.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p>Aucun résultat</p><p class="empty-hint">${aide}</p></div>`;
+}
+
+/* ── Affichage « ⛓ Enchaînement » (#311) ────────────────────────
+   Les mêmes cartes que le tableau (filtres, colonnes de la vue, recherche),
+   dessinées en schéma fléché : un cadre par EPIC. Le dessin lui-même est
+   dans ../_commun/enchainement.js ; ici, le choix des cartes de chaque cadre.
+
+   Cartes ajoutées, en pointillés, pour ne pas couper une chaîne :
+     - même EPIC, mais masquée par la vue : on continue de suivre ses liens ;
+     - autre EPIC ou autre projet : on la montre, sans aller plus loin
+       (sinon un cadre finirait par contenir tout le projet). */
+
+/** Vrai si le schéma est affiché (jamais sans colonnes de liens dans ⚙). */
+function enSchema() {
+  return STATE.affichage === 'schema' && liensAssocies();
+}
+
+/** Switch de la barre : masqué sans colonnes de liens, bouton actif enfoncé. */
+function majChoixAffichage() {
+  const zone = document.getElementById('choix-affichage');
+  if (!zone) return;
+  zone.hidden = !liensAssocies();
+  const actif = enSchema() ? 'schema' : 'kanban';
+  zone.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.affichage === actif)));
+}
+
+function changerAffichage(affichage) {
+  STATE.affichage = affichage;
+  renderBoard();
+}
+
+/** Nom de l'EPIC d'une carte ('' : aucun). */
+function nomEpic(record) {
+  const epic = getField(record, 'epic');
+  return !epic ? '' : typeof epic === 'number' ? getReferenceName('epic', epic) : String(epic);
+}
+
+function dessinerSchema(board) {
+  board.innerHTML = '';
+  board.classList.add('en-schema');
+  // Hors recherche, la vue masque aussi des statuts (▦ Colonnes)
+  const cartes = getFilteredRecords()
+    .filter(r => rechercheActive() || !raisonsHorsVue(r).length)
+    .sort(comparerCartes);
+  if (!cartes.length) { dessinerAucunResultat(board); return; }
+
+  const parEpic = new Map();
+  cartes.forEach(r => {
+    const nom = nomEpic(r);
+    if (!parEpic.has(nom)) parEpic.set(nom, []);
+    parEpic.get(nom).push(r);
+  });
+  // Ordre alphabétique, « Sans EPIC » à la fin
+  const noms = [...parEpic.keys()].sort((a, b) => (!a - !b) || a.localeCompare(b, 'fr', { numeric: true }));
+  noms.forEach(nom => board.appendChild(Enchainement.dessiner({
+    titre: STATE.mapping.epic ? (nom ? '🏷️ ' + nom : 'Sans EPIC') : '',
+    cartes: cartesDuCadre(parEpic.get(nom), nom),
+    surOuvrir: ouvrirDepuisSchema,
+  })));
+  board.querySelector(`.ench-carte[data-id="${STATE.selectedId}"]`)?.classList.add('selected');
+}
+
+/** Cartes d'un cadre, au format d'enchainement.js : celles de l'EPIC, puis les cartes liées ajoutées. */
+function cartesDuCadre(records, epic) {
+  const parId = new Map(STATE.records.map(r => [r.id, r]));
+  const duProjet = new Set(recordsDuProjet().map(r => r.id));
+  const ids = new Set(records.map(r => r.id));
+  const ailleurs = (id) => !duProjet.has(id) || nomEpic(parId.get(id)) !== epic;
+  // Un Set parcouru par for…of visite aussi les éléments ajoutés en route
+  for (const id of ids) {
+    const liens = INDEX_LIENS.get(id);
+    if (!liens || ailleurs(id)) continue;
+    [...liens.bloqueePar, ...liens.bloque].forEach(x => { if (INDEX_LIENS.has(x)) ids.add(x); });
   }
+
+  return [...ids].map(id => {
+    const record = parId.get(id);
+    const lue = INDEX_LIENS.get(id) || { titre: '', statut: '', bloque: [] };
+    const statut = record ? statutDe(record) : lue.statut;
+    let hors = '';
+    if (!duProjet.has(id)) hors = 'Autre projet';
+    else if (nomEpic(record) !== epic) hors = nomEpic(record) ? `EPIC « ${nomEpic(record)} »` : 'Sans EPIC';
+    else {
+      const raisons = raisonsHorsVue(record);
+      if (raisons.length) hors = `${Filtres.HORS_VUE} (${raisons.join(', ')})`;
+    }
+    return {
+      id, statut, hors,
+      titre:    String((record && getField(record, 'titre')) || lue.titre || ''),
+      bloque:   lue.bloque,
+      couleur:  couleurStatut(statut).accent,
+      terminee: Liens.classeDe(statut, STATE.classesStatut) === 'termine',
+    };
+  });
+}
+
+/** Clic sur une carte du schéma : sa fiche, si Grist a envoyé la carte au widget. */
+function ouvrirDepuisSchema(id) {
+  if (STATE.records.some(r => r.id === id)) openEditPanel(id);
+  else showToast(`La carte #${id} n'est pas dans ce Kanban : ouvrez-la depuis son projet.`, 3000);
+}
+
+/* Le schéma est redessiné à chaque changement dans Grist : on garde l'endroit
+   que l'on regardait (hauteur du tableau, décalage de chaque chaîne). */
+function lireDefilement(board) {
+  if (!board.classList.contains('en-schema')) return null;
+  return { haut: board.scrollTop, chaines: [...board.querySelectorAll('.ench-defile')].map(z => z.scrollLeft) };
+}
+
+function remettreDefilement(board, defilement) {
+  if (!defilement) return;
+  board.querySelectorAll('.ench-defile').forEach((z, i) => { z.scrollLeft = defilement.chaines[i] || 0; });
+  board.scrollTop = defilement.haut;
 }
 
 /* Avis « aucune carte de ce projet » (#248).
@@ -1726,6 +1855,7 @@ function remplirAide() {
         <li><strong>Tri</strong> : range les cartes de chaque colonne selon n'importe quelle colonne (échéance, priorité, titre, # numéro…), puis selon une deuxième à égalité. Les cartes sans valeur restent en bas.</li>
         <li><strong>🔍 Rechercher</strong> (en haut) : garde les cartes qui contiennent tous les mots tapés, dans n'importe quelle colonne, sans tenir compte des accents ni des majuscules ; <strong>#203</strong> retrouve une carte par son numéro. Elle porte sur toutes les cartes du projet : celles que la vue masque apparaissent en pointillés, avec la raison. Elle ne s'enregistre nulle part : Échap l'efface.</li>
         <li><strong>Cartes</strong> : glissez une carte dans une autre colonne pour changer son statut ; cliquez dessus pour ouvrir sa fiche. Dans la fiche, la bande <strong>⛔ Bloquée par / ➡️ Bloque</strong> relie la carte à celles qu'elle attend ou qu'elle retient ; dans la description, <strong>Ctrl + V</strong> (ou un glisser-déposer) ajoute une image, rangée dans la table « Images » (voir ⚙ ⑤).</li>
+        <li><strong>⛓ Enchaînement</strong> (dans la barre, si les liens sont associés dans ⚙ ②) : montre les mêmes cartes reliées par des flèches, un cadre par EPIC. Une carte est toujours à droite de celles qu'elle attend ; en pointillés, les cartes liées qui sont hors de la vue, d'un autre EPIC ou d'un autre projet. Cliquez sur une carte pour ouvrir sa fiche et changer ses liens ; <strong>📌 Kanban</strong> ramène aux colonnes.</li>
         <li><strong>⚠️ Deux « Enregistrer »</strong> : <strong>💾 Enregistrer</strong> garde les réglages dans la vue ; pour une vue 👥 partagée, le bouton <strong>Enregistrer</strong> de Grist, en haut à droite, l'inscrit ensuite dans le document, pour tous. Sans ce dernier clic, elle est perdue au rechargement de la page, comme les réglages de ⚙. Les vues 🔒 personnelles, les cartes, l'onglet actif et votre nom sont gardés aussitôt.</li>
       </ol>
       <p class="aide-plus"><a href="${URL_AIDE}" target="_blank" rel="noopener">📖 En savoir plus (mode d'emploi complet)</a></p>
@@ -3141,6 +3271,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-aide')        ?.addEventListener('click', ouvrirAide);
   document.getElementById('tri-bouton')      ?.addEventListener('click', () => ouvrirFenetreVue('tri'));
   document.getElementById('colonnes-bouton') ?.addEventListener('click', () => ouvrirFenetreVue('colonnes'));
+  // Switch « 📌 Kanban | ⛓ Enchaînement » (#311)
+  document.getElementById('choix-affichage') ?.addEventListener('click', (e) => {
+    const bouton = e.target.closest('button');
+    if (bouton) changerAffichage(bouton.dataset.affichage);
+  });
   // 🔍 Recherche (#209). Échap vide le champ, sans fermer la fiche ouverte.
   const champRecherche = document.getElementById('recherche');
   champRecherche?.addEventListener('input', (e) => changerRecherche(e.target.value));
