@@ -24,6 +24,7 @@
   cursor: pointer;
 }
 .ench-carte:hover { box-shadow: 0 4px 12px rgba(9, 30, 66, .15); }
+.ench-carte.selected { border-color: var(--accent, #667eea); }
 .ench-carte:focus-visible { outline: 2px solid var(--accent, #667eea); outline-offset: 2px; }
 
 /* Titre sur deux lignes au plus ; le texte complet est dans la bulle */

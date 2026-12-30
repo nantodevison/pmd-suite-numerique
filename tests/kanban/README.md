@@ -21,7 +21,7 @@ py tests/kanban/jouer.py --largeurs 1200 -v   # une largeur, toutes les lignes
 Le bilan s'affiche par scénario et par largeur (`BILAN 42 OK, 0 KO`), suivi des
 lignes en échec. Le code de sortie vaut 0 si tout est OK.
 
-## Ce qui est vérifié (587 vérifications par largeur)
+## Ce qui est vérifié (608 vérifications par largeur)
 
 | Scénario | Fonctions |
 |---|---|
@@ -29,6 +29,7 @@ lignes en échec. Le code de sortie vaut 0 si tout est OK.
 | `choix-vue` | Écran « Choisissez une vue » (#350) : sans vue retenue, après une suppression, vues du projet et leurs filtres en texte seul, choix retenu, création, Annuler, recherche depuis l'écran ; sans aucune vue, cartes et statuts du projet |
 | `vues` | Vues enregistrées (#196, #214) : créer une vue partagée ou perso, changer de vue, Annuler, colonnes de la vue, supprimer ; onglet actif et vues perso retenus par le navigateur (#202) |
 | `liens` | Bloque / Bloquée par (#183, #222) : badges ⛔ / ➡️, bande de la fiche, confirmation avant de terminer une carte bloquée, carte liée créée depuis la fiche, suppression d'une carte liée |
+| `enchainement` | Affichage « ⛓ Enchaînement » (#311) : switch, un cadre par EPIC, cartes liées hors de la vue, d'un autre EPIC ou projet en pointillés avec la raison, couleurs et classes de ⚙, vue filtrée, fiche, mise à jour, recherche, colonnes de liens non associées. Le dessin seul (positions, flèches) est vérifié par `py tests/enchainement/jouer.py` |
 | `tri-recherche` | Tri sur toute colonne et enregistré dans la vue (#211) ; recherche 🔍 (#209) : accents, tous les mots, #numéro, références, colonnes masquées |
 | `fiche` | Numéro #id (#203), couleur de statut choisie dans ⚙ (#212), cases à cocher de l'aperçu (#208), sauvegarde et fermeture de la fiche, saisie gardée si l'on reclique sur la même carte ou son ✏️ (#335), message qui ne cache pas « ✓ Sauvegarder » (fiche sur le côté ou au centre), Échap |
 | `images-collees` | Images collées dans la description (#330) : astuce, ligne ajoutée à la table « Images » (source « Taches #1 »), renvoi court, sauvegarde sans base64, aperçu ; onglet ⑤ Images de ⚙ : table d'office, « Aucune » enregistré, collage refusé avec un message, autres réglages intacts, « Aucune » gardé à la réouverture |

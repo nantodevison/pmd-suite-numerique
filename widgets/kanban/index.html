@@ -18,6 +18,8 @@
   <!-- Fiche partagée avec les autres widgets (mode URL uniquement) -->
   <link rel="stylesheet" href="../_commun/fiche.css" />
   <link rel="stylesheet" href="../_commun/liens.css" />
+  <!-- Schéma fléché des cartes liées (#311) -->
+  <link rel="stylesheet" href="../_commun/enchainement.css" />
   <link rel="stylesheet" href="../_commun/fenetre.css" />
   <!-- Petit message (toast) commun aux widgets (#249) -->
   <link rel="stylesheet" href="../_commun/messages.css" />
@@ -194,6 +196,24 @@ html, body { height: 100%; font-family: var(--font); font-size: 13px; color: var
   transition: margin-right .3s ease;
   /* les colonnes gèrent leur propre scroll vertical */
 }
+
+/* Affichage « ⛓ Enchaînement » (#311) : des cadres l'un sous l'autre, qui défilent
+   ensemble ; une chaîne trop longue défile à l'intérieur de son cadre */
+.board.en-schema { display: block; overflow-x: hidden; overflow-y: auto; padding-bottom: 14px; }
+
+/* Switch « 📌 Kanban | ⛓ Enchaînement » */
+.choix-affichage {
+  display: flex; flex-shrink: 0; margin-left: 4px; overflow: hidden;
+  border: 1.5px solid var(--border); border-radius: 8px;
+}
+.choix-affichage[hidden] { display: none; }
+.choix-affichage button {
+  padding: 5px 10px; border: none; background: var(--surface); cursor: pointer;
+  font-size: 12px; font-family: var(--font); color: var(--text-muted); white-space: nowrap;
+}
+.choix-affichage button:hover { color: var(--text); }
+.choix-affichage button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+.choix-affichage button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 
 /* scrollbar horizontale toujours visible */
 .board::-webkit-scrollbar { height: 10px; }
@@ -570,6 +590,13 @@ textarea.edit-control { resize: vertical; min-height: 90px; line-height: 1.5; }
       <button id="tri-bouton" class="filtre-ajouter resume-vue">⇅ Trier</button>
       <button id="colonnes-bouton" class="filtre-ajouter resume-vue">▦ Colonnes</button>
     </div>
+
+    <!-- Mêmes cartes, deux dessins (#311). Masqué tant que les colonnes
+         « Bloque / Bloquée par » ne sont pas associées dans ⚙ -->
+    <div class="choix-affichage" id="choix-affichage" role="group" aria-label="Affichage des cartes" hidden>
+      <button type="button" data-affichage="kanban" title="Cartes rangées en colonnes, par statut">📌 Kanban</button>
+      <button type="button" data-affichage="schema" title="Enchaînement des cartes liées (Bloque / Bloquée par), un cadre par EPIC">⛓ Enchaînement</button>
+    </div>
   </div>
 
   <!-- Board -->
@@ -605,6 +632,8 @@ textarea.edit-control { resize: vertical; min-height: 90px; line-height: 1.5; }
   <script src="../_commun/fenetre.js"></script>
   <!-- Liens « Bloque / Bloquée par » entre cartes (après fiche.js, dont il dépend) -->
   <script src="../_commun/liens.js"></script>
+  <!-- Schéma fléché des cartes liées (#311) -->
+  <script src="../_commun/enchainement.js"></script>
   <!-- Règle des filtres et attributs d'une référence (#191) -->
   <script src="../_commun/filtres.js"></script>
   <!-- « Qui suis-je ? » et « 👤 Moi », communs avec la Galerie (#297) -->
